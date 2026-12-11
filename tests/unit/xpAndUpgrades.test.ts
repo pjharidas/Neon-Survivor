@@ -305,11 +305,19 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(sim.activeCutscene?.mode).toBe('cinematic');
     expect(sim.activeCutscene?.id).toBe('run_start_1');
     expect(sim.activeCutscene?.beatIndex).toBe(0);
-    expect(sim.activeCutscene?.beatCount).toBe(2);
+    expect(sim.activeCutscene?.beatCount).toBe(4);
 
     sim.advanceCutscene();
     expect(sim.activeCutscene?.id).toBe('run_start_2');
     expect(sim.activeCutscene?.beatIndex).toBe(1);
+
+    sim.advanceCutscene();
+    expect(sim.activeCutscene?.id).toBe('run_start_3');
+    expect(sim.activeCutscene?.beatIndex).toBe(2);
+
+    sim.advanceCutscene();
+    expect(sim.activeCutscene?.id).toBe('run_start_4');
+    expect(sim.activeCutscene?.beatIndex).toBe(3);
 
     sim.advanceCutscene();
     expect(sim.activeCutscene).toBeNull();

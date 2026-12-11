@@ -68,6 +68,10 @@ export const App: React.FC = () => {
           onJoystickMove={(x, z) => controller.setJoystickVector(x, z)}
           onDash={() => controller.triggerDash()}
           onJump={() => controller.triggerJump()}
+          onBirdEye={() => controller.triggerBirdEye()}
+          onEarthquake={() => controller.triggerEarthquake()}
+          onLookDrag={(dx) => controller.addLookDelta(dx)}
+          onTouchFire={(held) => controller.setFireHeld(held)}
         />
       )}
 

@@ -2,6 +2,8 @@ import { ARENA_CONFIG, PLAYER_CONFIG, SIMULATION_CONFIG } from '../data/config';
 import { ENEMY_DEFINITIONS } from '../data/enemies';
 import type { RngSource } from '../core/rng';
 import type {
+  ArenaCoverPanel,
+  ArenaPylon,
   CorridorBarricade,
   EnemyArchetype,
   EnemyEntity,
@@ -14,9 +16,8 @@ import type {
 } from '../core/types';
 import { applyDamageToPlayer } from './combatSystem';
 import {
-  clampToWalkableSpace,
   GAUNTLET_LAYOUT,
-  resolveBarricadeCollision,
+  resolveMapObstacles,
   ZONE_A_BOUNDS
 } from './levelLayout';
 
@@ -197,7 +198,9 @@ export function updateEnemies(
   onEmergencyShieldBlast?: () => void,
   mines?: MineEntity[],
   sectorPhase: SectorStagePhase = 'arena_hold',
-  barricades?: readonly CorridorBarricade[]
+  barricades?: readonly CorridorBarricade[],
+  coverPanels?: readonly ArenaCoverPanel[],
+  pylons?: readonly ArenaPylon[]
 ): void {
   const kbDecay = Math.exp(-8.5 * dt);
 
@@ -373,24 +376,24 @@ export function updateEnemies(
       enemy.vz = 0;
     }
 
-    const nextPos = clampToWalkableSpace(
-      enemy.x + (enemy.vx + enemy.knockbackX) * dt,
-      enemy.z + (enemy.vz + enemy.knockbackZ) * dt,
-      sectorPhase,
-      0
-    );
-    if (barricades && barricades.length > 0 && !enemy.isFlying) {
-      const resolved = resolveBarricadeCollision(
-        nextPos.x,
-        nextPos.z,
+    const rawX = enemy.x + (enemy.vx + enemy.knockbackX) * dt;
+    const rawZ = enemy.z + (enemy.vz + enemy.knockbackZ) * dt;
+    if (!enemy.isFlying) {
+      const resolved = resolveMapObstacles(
+        rawX,
+        rawZ,
         enemy.hitRadius,
-        barricades
+        sectorPhase,
+        barricades,
+        coverPanels,
+        pylons
       );
       enemy.x = resolved.x;
       enemy.z = resolved.z;
     } else {
-      enemy.x = nextPos.x;
-      enemy.z = nextPos.z;
+      const flyResolved = resolveMapObstacles(rawX, rawZ, 0, sectorPhase);
+      enemy.x = flyResolved.x;
+      enemy.z = flyResolved.z;
     }
     enemy.knockbackX *= kbDecay;
     enemy.knockbackZ *= kbDecay;

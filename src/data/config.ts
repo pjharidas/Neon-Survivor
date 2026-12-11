@@ -39,7 +39,10 @@ export const PLAYER_CONFIG = {
   hitInvulnerabilityDuration: 0.45,
   baseDamageMultiplier: 1.0,
   baseCritChance: 0.15,
-  baseCritMultiplier: 1.75
+  baseCritMultiplier: 1.75,
+  birdEyeDurationSeconds: 3.0,
+  birdEyeBaseCooldownSeconds: 18.0,
+  birdEyeUpgradedCooldownSeconds: 11.0
 } as const;
 
 export const SIMULATION_CONFIG = {
@@ -66,6 +69,12 @@ export const SIMULATION_CONFIG = {
   eliteExplosionRadius: 3.3,
   eliteExplosionDamage: 22,
   eliteExplosionFuse: 0.8,
+  earthquakeKillsRequired: 500,
+  earthquakeDronePushDistance: 15.0,
+  earthquakeDroneKnockbackSpeed: 22.0,
+  earthquakeBossDamageRatio: 0.35,
+  earthquakeBossMinDamage: 500,
+  earthquakeBulwarkDamageRatio: 0.7,
   boostPadPositions: [
     [-8.5, -8.5],
     [8.5, -8.5],

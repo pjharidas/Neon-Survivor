@@ -4,6 +4,7 @@ import type { RngSource } from '../core/rng';
 import type {
   ArenaCoverPanel,
   ArenaPickup,
+  ArenaPylon,
   BossEntity,
   CorridorBarricade,
   EnemyEntity,
@@ -13,8 +14,7 @@ import type {
   SimEvent,
   WeaponLoadoutState
 } from '../core/types';
-import { isBlockedByCover } from './arenaDirector';
-import { FULL_GAUNTLET_PROJECTILE_BOUNDS, isPointInBarricade } from './levelLayout';
+import { FULL_GAUNTLET_PROJECTILE_BOUNDS, isPointInSolidObstacle } from './levelLayout';
 
 export interface CombatContext {
   player: PlayerState;
@@ -24,8 +24,11 @@ export interface CombatContext {
   projectiles: ProjectileEntity[];
   arenaPickups?: ArenaPickup[];
   coverPanels?: readonly ArenaCoverPanel[];
+  pylons?: readonly ArenaPylon[];
   barricades?: readonly CorridorBarricade[];
   projectileBounds?: LevelBounds;
+  aimYaw?: number;
+  fireHeld?: boolean;
   events: SimEvent[];
   rng?: RngSource;
   nextId: () => number;
@@ -165,66 +168,94 @@ function selectNearestTarget(
   enemies: readonly EnemyEntity[],
   boss: BossEntity | null,
   range: number,
-  previousTargetId: number | null
+  previousTargetId: number | null,
+  aimYaw?: number
 ): { id: number; x: number; y: number; z: number; isFlying: boolean } | null {
   let bestId: number | null = null;
   let bestX = 0;
   let bestY = 0.85;
   let bestZ = 0;
-  let bestDist = range;
+  let bestScore = Infinity;
   let bestIsFlying = false;
 
-  // Priority 1: nearest ground target
+  const hasLook = aimYaw !== undefined;
+  const lookX = hasLook ? -Math.sin(aimYaw) : 0;
+  const lookZ = hasLook ? -Math.cos(aimYaw) : -1;
+
+  const scoreTarget = (tx: number, tz: number, baseDist: number, isPrev: boolean): number => {
+    let s = isPrev ? baseDist * 0.9 : baseDist;
+    if (hasLook && baseDist > 0.2) {
+      const dot = ((tx - player.x) / baseDist) * lookX + ((tz - player.z) / baseDist) * lookZ;
+      if (dot > 0.35) {
+        s *= 0.62;
+      }
+    }
+    return s;
+  };
+
+  // Priority 1: ground target (prioritizing aim cone when present)
   for (const enemy of enemies) {
     if (enemy.hp <= 0 || enemy.isFlying) continue;
     const dist = Math.hypot(enemy.x - player.x, enemy.z - player.z);
-    const effective = enemy.id === previousTargetId ? dist * 0.9 : dist;
-    if (dist <= range && effective < bestDist) {
-      bestDist = effective;
-      bestId = enemy.id;
-      bestX = enemy.x;
-      bestY = 0.85;
-      bestZ = enemy.z;
+    if (dist <= range) {
+      const effective = scoreTarget(enemy.x, enemy.z, dist, enemy.id === previousTargetId);
+      if (effective < bestScore) {
+        bestScore = effective;
+        bestId = enemy.id;
+        bestX = enemy.x;
+        bestY = 0.85;
+        bestZ = enemy.z;
+      }
     }
   }
 
   if (boss && boss.active && boss.hp > 0 && !boss.isFlying) {
-    const dist = Math.hypot(boss.x - player.x, boss.z - player.z) - boss.hitRadius * 0.5;
-    const effective = previousTargetId === -999 ? dist * 0.9 : dist;
-    if (dist <= range && effective < bestDist) {
-      bestId = -999;
-      bestX = boss.x;
-      bestY = 0.9;
-      bestZ = boss.z;
+    const rawDist = Math.hypot(boss.x - player.x, boss.z - player.z);
+    const dist = rawDist - boss.hitRadius * 0.5;
+    if (dist <= range) {
+      const effective = scoreTarget(boss.x, boss.z, dist, previousTargetId === -999);
+      if (effective < bestScore) {
+        bestScore = effective;
+        bestId = -999;
+        bestX = boss.x;
+        bestY = 0.9;
+        bestZ = boss.z;
+      }
     }
   }
 
   // Priority 2: elevate anti-air Pulse Bolts when no ground targets are in range
   if (bestId === null) {
     const airRange = range + 4.5;
-    bestDist = airRange;
+    bestScore = Infinity;
     for (const enemy of enemies) {
       if (enemy.hp <= 0 || !enemy.isFlying) continue;
       const dist = Math.hypot(enemy.x - player.x, enemy.z - player.z);
-      const effective = enemy.id === previousTargetId ? dist * 0.9 : dist;
-      if (dist <= airRange && effective < bestDist) {
-        bestDist = effective;
-        bestId = enemy.id;
-        bestX = enemy.x;
-        bestY = enemy.altitude + 0.9;
-        bestZ = enemy.z;
-        bestIsFlying = true;
+      if (dist <= airRange) {
+        const effective = scoreTarget(enemy.x, enemy.z, dist, enemy.id === previousTargetId);
+        if (effective < bestScore) {
+          bestScore = effective;
+          bestId = enemy.id;
+          bestX = enemy.x;
+          bestY = enemy.altitude + 0.9;
+          bestZ = enemy.z;
+          bestIsFlying = true;
+        }
       }
     }
     if (boss && boss.active && boss.hp > 0 && boss.isFlying) {
-      const dist = Math.hypot(boss.x - player.x, boss.z - player.z) - boss.hitRadius * 0.5;
-      const effective = previousTargetId === -999 ? dist * 0.9 : dist;
-      if (dist <= airRange && effective < bestDist) {
-        bestId = -999;
-        bestX = boss.x;
-        bestY = boss.altitude + 0.8;
-        bestZ = boss.z;
-        bestIsFlying = true;
+      const rawDist = Math.hypot(boss.x - player.x, boss.z - player.z);
+      const dist = rawDist - boss.hitRadius * 0.5;
+      if (dist <= airRange) {
+        const effective = scoreTarget(boss.x, boss.z, dist, previousTargetId === -999);
+        if (effective < bestScore) {
+          bestScore = effective;
+          bestId = -999;
+          bestX = boss.x;
+          bestY = boss.altitude + 0.8;
+          bestZ = boss.z;
+          bestIsFlying = true;
+        }
       }
     }
   }
@@ -291,8 +322,11 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
     projectiles,
     arenaPickups,
     coverPanels,
+    pylons,
     barricades,
     projectileBounds,
+    aimYaw,
+    fireHeld,
     events,
     rng
   } = ctx;
@@ -314,13 +348,30 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         enemies,
         bossActive ? boss : null,
         weapons.pulseBolt.range,
-        ctx.lastPulseTargetId
+        ctx.lastPulseTargetId,
+        aimYaw
       );
-      if (target) {
-        ctx.lastPulseTargetId = target.id;
+      if (target || (fireHeld && aimYaw !== undefined)) {
+        const manualAimAngle = Math.atan2(-Math.sin(aimYaw ?? 0), -Math.cos(aimYaw ?? 0));
+        const baseAngle =
+          fireHeld && aimYaw !== undefined && !target
+            ? manualAimAngle
+            : fireHeld && aimYaw !== undefined && target
+              ? (() => {
+                  const tDist = Math.hypot(target.x - player.x, target.z - player.z) || 1;
+                  const dot =
+                    ((target.x - player.x) / tDist) * -Math.sin(aimYaw) +
+                    ((target.z - player.z) / tDist) * -Math.cos(aimYaw);
+                  return dot > 0.72
+                    ? Math.atan2(target.x - player.x, target.z - player.z)
+                    : manualAimAngle;
+                })()
+              : Math.atan2(target!.x - player.x, target!.z - player.z);
+        if (target) {
+          ctx.lastPulseTargetId = target.id;
+        }
         weapons.pulseBolt.cooldownTimer = weapons.pulseBolt.interval;
 
-        const baseAngle = Math.atan2(target.x - player.x, target.z - player.z);
         const count = weapons.pulseBolt.projectileCount;
         const spread = WEAPON_DEFAULTS.pulseBolt.spreadRadians;
         const batteryBoost = weapons.pulseBolt.phaseBatteryCharged ? 1.75 : 1.0;
@@ -329,9 +380,13 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
           events.push({ type: 'synergy_trigger', name: 'PHASE BATTERY', x: player.x, z: player.z });
         }
 
-        const hDist = Math.max(0.5, Math.hypot(target.x - player.x, target.z - player.z));
+        const isManualStraight = fireHeld && aimYaw !== undefined && (!target || baseAngle === manualAimAngle);
+        const hDist = target
+          ? Math.max(0.5, Math.hypot(target.x - player.x, target.z - player.z))
+          : 10;
         const travelTime = Math.max(0.08, hDist / weapons.pulseBolt.projectileSpeed);
-        const climbVy = target.isFlying ? (target.y - 0.85) / travelTime : 0;
+        const climbVy =
+          !isManualStraight && target?.isFlying ? (target.y - 0.85) / travelTime : 0;
 
         for (let i = 0; i < count; i++) {
           const offset = count > 1 ? (i - (count - 1) / 2) * spread : 0;
@@ -349,14 +404,23 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
             vz: dirZ * weapons.pulseBolt.projectileSpeed,
             radius: WEAPON_DEFAULTS.pulseBolt.projectileRadius,
             damage: Math.round(weapons.pulseBolt.damage * batteryBoost),
-            remainingLife: target.isFlying ? 1.7 : 1.4,
+            remainingLife: target?.isFlying ? 1.7 : 1.4,
             remainingPierce: weapons.pulseBolt.pierce,
             hitEnemyIds: [],
-            hitsFlying: target.isFlying
+            hitsFlying: Boolean(target?.isFlying)
           });
         }
 
-        events.push({ type: 'pulse_fire', x: player.x, z: player.z });
+        if (fireHeld && aimYaw !== undefined) {
+          player.facingX = -Math.sin(aimYaw);
+          player.facingZ = -Math.cos(aimYaw);
+        }
+        const gunTier = weapons.pulseBolt.evolved
+          ? 3
+          : weapons.pulseBolt.projectileCount > 1 || weapons.pulseBolt.pierce > 0
+            ? 2
+            : 1;
+        events.push({ type: 'pulse_fire', x: player.x, z: player.z, tier: gunTier });
       }
     }
   }
@@ -397,6 +461,7 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
           enemy.orbitHitCooldownTimer = WEAPON_DEFAULTS.arcOrbit.perTargetCooldown;
           applyKnockback(enemy, player.x, player.z, WEAPON_DEFAULTS.arcOrbit.knockbackForce);
           const hit = rollHitDamage(orbit.damage, player, rng);
+          events.push({ type: 'orbit_slice', x: enemy.x, z: enemy.z });
           damageEnemy(ctx, enemy, hit.amount, hit.isCrit);
         }
       }
@@ -746,10 +811,10 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
       // High-altitude enemy bolts don't hit ground pickups or player until descending near ground level
       if (proj.y > 1.75) continue;
 
-      // Retractable arena cover & corridor barricades block hostile bullets cleanly!
+      // Retractable arena cover, corridor barricades, gate pillars, Boss Chamber C pillars & pylons block ground-level projectiles
       if (
-        (coverPanels && coverPanels.length > 0 && isBlockedByCover(proj.x, proj.z, coverPanels)) ||
-        (barricades && barricades.length > 0 && isPointInBarricade(proj.x, proj.z, barricades))
+        proj.y <= 1.55 &&
+        isPointInSolidObstacle(proj.x, proj.z, barricades, coverPanels, pylons, 0.2)
       ) {
         events.push({ type: 'enemy_hit', x: proj.x, z: proj.z, isBoss: false });
         projectiles.splice(i, 1);

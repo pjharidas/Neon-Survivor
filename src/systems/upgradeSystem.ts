@@ -58,7 +58,7 @@ export function buildUpgradeChoiceView(
     statPreview = player.jumpMaxHeight < 2.4 ? '2.6u Jump' : '3.3u Jump';
   } else if (upgrade.id === 'recon_optics') {
     statPreview =
-      player.cameraViewLevel === 0 ? 'WIDE VIEW +12% RNG' : 'BIRD’S-EYE +12% RNG';
+      player.cameraViewLevel === 0 ? '3s SKY VIEW +12% RNG' : '11s SKY CD +12% RNG';
   }
 
   return {
@@ -252,6 +252,13 @@ export function applyUpgrade(
       break;
     case 'recon_optics':
       player.cameraViewLevel = Math.min(2, player.cameraViewLevel + 1);
+      player.birdEyeDuration = PLAYER_CONFIG.birdEyeDurationSeconds;
+      player.birdEyeMaxCooldown =
+        player.cameraViewLevel >= 2
+          ? PLAYER_CONFIG.birdEyeUpgradedCooldownSeconds
+          : PLAYER_CONFIG.birdEyeBaseCooldownSeconds;
+      player.birdEyeTimer = player.birdEyeDuration;
+      player.birdEyeCooldownTimer = 0;
       weapons.pulseBolt.range = Math.round(weapons.pulseBolt.range * 1.12 * 10) / 10;
       weapons.skyLance.range = Math.round(weapons.skyLance.range * 1.12 * 10) / 10;
       player.critChance = Math.min(0.65, player.critChance + 0.06);

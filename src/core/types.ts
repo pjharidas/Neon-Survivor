@@ -283,6 +283,13 @@ export interface PlayerState {
   upgradesTaken: number;
   evolutionStage: number;
   cameraViewLevel: number;
+  cameraYaw: number;
+  gunRecoilTimer: number;
+  birdEyeTimer: number;
+  birdEyeDuration: number;
+  birdEyeCooldownTimer: number;
+  birdEyeMaxCooldown: number;
+  earthquakeCharge: number;
   emergencyShieldAvailable: boolean;
   emergencyShieldUsed: boolean;
 }
@@ -468,7 +475,8 @@ export interface BossEntity {
 }
 
 export type SimEvent =
-  | { type: 'pulse_fire'; x: number; z: number }
+  | { type: 'pulse_fire'; x: number; z: number; tier?: number }
+  | { type: 'orbit_slice'; x: number; z: number }
   | { type: 'enemy_hit'; x: number; z: number; isBoss: boolean }
   | { type: 'damage_number'; x: number; z: number; amount: number; isCrit: boolean; isPlayer: boolean }
   | { type: 'enemy_spawn'; x: number; z: number; archetype: EnemyArchetype }
@@ -514,6 +522,15 @@ export type SimEvent =
   | { type: 'arena_phase_change'; phase: ArenaPhaseId; label: string }
   | { type: 'sector_unlocked'; arenaId: ArenaId }
   | { type: 'sector_changed'; arenaId: ArenaId }
+  | { type: 'bird_eye_start' }
+  | {
+      type: 'earthquake_trigger';
+      x: number;
+      z: number;
+      killedCount: number;
+      pushedDrones: number;
+      bossDamage: number;
+    }
   | { type: 'synergy_trigger'; name: string; x: number; z: number }
   | { type: 'victory' }
   | { type: 'game_over' };
@@ -624,6 +641,14 @@ export interface HudSnapshot {
   jumpMaxHeight: number;
   skyLanceUnlocked: boolean;
   skyLanceLocked: boolean;
+  birdEyeUnlocked: boolean;
+  birdEyeActive: boolean;
+  birdEyeRemaining: number;
+  birdEyeReady: boolean;
+  birdEyeCooldownRatio: number;
+  earthquakeCharge: number;
+  earthquakeMaxCharge: number;
+  earthquakeReady: boolean;
   momentumRatio: number;
   boostActive: boolean;
   emergencyShieldReady: boolean;

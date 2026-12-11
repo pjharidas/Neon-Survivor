@@ -38,6 +38,7 @@ export class AudioManager {
 
   private settings: GameSettings;
   private musicMode: MusicMode = 'none';
+  private musicIntensity: 1 | 2 | 3 | 4 = 1;
   private lookaheadTimer: number | null = null;
   private nextNoteTime = 0;
   private stepIndex = 0;
@@ -191,6 +192,10 @@ export class AudioManager {
     this.softClipCurve = null;
   }
 
+  public setMusicIntensity(stage: 1 | 2 | 3 | 4): void {
+    this.musicIntensity = stage;
+  }
+
   public setMusicMode(mode: MusicMode): void {
     if (this.musicMode === mode) {
       if (mode !== 'none' && this.lookaheadTimer === null) {
@@ -225,9 +230,24 @@ export class AudioManager {
 
     for (const event of events) {
       switch (event.type) {
-        case 'pulse_fire':
-          if (this.canTrigger('pulse_fire', 75)) {
-            this.playFilteredZap(780, 290, 0.065, 0.11);
+        case 'pulse_fire': {
+          const tier = event.tier ?? 1;
+          if (this.canTrigger('pulse_fire', 70)) {
+            if (tier >= 3) {
+              this.playFilteredZap(1080, 340, 0.085, 0.14);
+              this.playNoiseBurst(0, 0.05, 'bandpass', 2600, 1.8, 0.07);
+            } else if (tier === 2) {
+              this.playFilteredZap(920, 310, 0.075, 0.125);
+            } else {
+              this.playFilteredZap(760, 280, 0.065, 0.11);
+            }
+          }
+          break;
+        }
+        case 'orbit_slice':
+          if (this.canTrigger('orbit_slice', 85)) {
+            this.playNoiseBurst(0, 0.045, 'highpass', 3200, 2.0, 0.08);
+            this.playToneAt(0, 1320, 880, 0.05, 'sine', 0.11);
           }
           break;
         case 'sky_lance_fire':
@@ -412,6 +432,15 @@ export class AudioManager {
         case 'miniboss_defeat':
           this.playExplosion('large');
           this.playArpeggio([293.66, 440, 587.33, 880], 0.06, 0.18, 'triangle', true);
+          this.triggerHaptic('heavy');
+          break;
+        case 'bird_eye_start':
+          this.playNoiseBurst(0, 0.24, 'bandpass', 1800, 1.4, 0.1);
+          this.playArpeggio([587.33, 880, 1174.66], 0.055, 0.16, 'sine', true);
+          this.triggerHaptic('light');
+          break;
+        case 'earthquake_trigger':
+          this.playEarthquake();
           this.triggerHaptic('heavy');
           break;
         case 'boss_defeat':
@@ -627,8 +656,17 @@ export class AudioManager {
         return;
       }
 
+      const stageSteps =
+        this.musicIntensity === 1
+          ? 0.156
+          : this.musicIntensity === 2
+            ? 0.136
+            : this.musicIntensity === 3
+              ? 0.12
+              : 0.112;
+      const bossStep = Math.max(0.104, 0.12 - (this.musicIntensity - 1) * 0.005);
       const stepSeconds =
-        this.musicMode === 'menu' ? 0.156 : this.musicMode === 'boss' ? 0.113 : 0.127;
+        this.musicMode === 'menu' ? 0.156 : this.musicMode === 'boss' ? bossStep : stageSteps;
 
       // Catch up cleanly if frame lagged
       if (this.nextNoteTime < this.ctx.currentTime - 0.25) {
@@ -679,26 +717,73 @@ export class AudioManager {
     }
 
     const isBoss = this.musicMode === 'boss';
+    const intensity = isBoss ? Math.max(3, this.musicIntensity) : this.musicIntensity;
 
-    // Drums: Punchy synth kick on quarter beats (+ extra turnaround kick in boss mode)
-    if (beatStep % 4 === 0 || (isBoss && (beatStep === 6 || beatStep === 14))) {
-      this.playKickDrum(time, isBoss ? 0.32 : 0.27);
+    // Soft/calm synthwave in Stage 1 -> steadily builds to driving upbeat synthwave in Stages 3-4
+    if (intensity === 1) {
+      if (beatStep % 8 === 0) {
+        this.playKickDrum(time, 0.19);
+      }
+      if (beatStep === 8) {
+        this.playSnareDrum(time, 0.1);
+      }
+      if (beatStep % 4 === 2) {
+        this.playHiHat(time, 0.028);
+      }
+      if (beatStep % 2 === 0) {
+        const bassVol = beatStep % 4 === 0 ? 0.16 : 0.11;
+        this.playSynthBass(time, midiToHz(bar.bassMidi), stepSeconds * 1.7, bassVol, 660);
+      }
+      if (beatStep % 4 === 0 || beatStep === 14) {
+        const arpNote = bar.arpMidis[Math.floor(beatStep / 2) % bar.arpMidis.length]!;
+        this.playArpPluck(time, midiToHz(arpNote), stepSeconds * 2.2, 0.075, true);
+      }
+      return;
     }
 
-    // Snare on beats 2 & 4
+    if (intensity === 2) {
+      if (beatStep % 4 === 0) {
+        this.playKickDrum(time, 0.24);
+      }
+      if (beatStep === 4 || beatStep === 12) {
+        this.playSnareDrum(time, 0.14);
+      }
+      if (beatStep % 2 === 1) {
+        this.playHiHat(time, 0.036);
+      }
+      if (beatStep % 2 === 0) {
+        const lift = beatStep % 4 === 2 ? 12 : 0;
+        this.playSynthBass(
+          time,
+          midiToHz(bar.bassMidi + lift),
+          stepSeconds * 1.4,
+          beatStep % 4 === 0 ? 0.2 : 0.14,
+          beatStep % 4 === 0 ? 960 : 680
+        );
+      }
+      if (beatStep % 2 === 0) {
+        const arpNote = bar.arpMidis[Math.floor(beatStep / 2) % bar.arpMidis.length]!;
+        this.playArpPluck(time, midiToHz(arpNote), stepSeconds * 1.6, 0.085, true);
+      }
+      return;
+    }
+
+    // Stages 3-4 & Boss: energetic upbeat cyber-synthwave drive!
+    if (beatStep % 4 === 0 || ((isBoss || intensity >= 4) && (beatStep === 6 || beatStep === 14))) {
+      this.playKickDrum(time, isBoss ? 0.32 : 0.28);
+    }
+
     if (beatStep === 4 || beatStep === 12) {
-      this.playSnareDrum(time, isBoss ? 0.21 : 0.17);
+      this.playSnareDrum(time, isBoss ? 0.21 : 0.18);
     }
 
-    // Crisp off-beat hi-hats
     if (beatStep % 2 === 1) {
-      this.playHiHat(time, beatStep % 4 === 2 ? 0.065 : 0.042);
+      this.playHiHat(time, beatStep % 4 === 3 ? 0.068 : 0.045);
     }
 
-    // Rolling 16th-note LP-filtered synthwave bass (octave jump on offbeats)
     const octaveLift = beatStep % 4 === 2 || beatStep === 15 ? 12 : 0;
     const accent = beatStep === 0 || beatStep === 3 || beatStep === 6 || beatStep === 8 || beatStep === 11;
-    const cutoff = accent ? (isBoss ? 1550 : 1220) : 720;
+    const cutoff = accent ? (isBoss ? 1600 : 1340) : 780;
     this.playSynthBass(
       time,
       midiToHz(bar.bassMidi + octaveLift),
@@ -707,12 +792,38 @@ export class AudioManager {
       cutoff
     );
 
-    // Melodic neon arpeggio (higher octave tension in Boss mode)
-    if (beatStep % 2 === 0 || (isBoss && beatStep % 4 === 3)) {
+    if (beatStep % 2 === 0 || ((isBoss || intensity >= 4) && beatStep % 4 === 3)) {
       const arpNote = bar.arpMidis[Math.floor(beatStep / 2) % bar.arpMidis.length]!;
-      const midi = isBoss && beatStep % 4 === 3 ? arpNote + 1 : arpNote;
-      this.playArpPluck(time, midiToHz(midi), stepSeconds * 1.35, isBoss ? 0.11 : 0.085, true);
+      const midi = isBoss && beatStep % 4 === 3 ? arpNote + 12 : arpNote;
+      this.playArpPluck(time, midiToHz(midi), stepSeconds * 1.35, isBoss ? 0.11 : 0.09, true);
     }
+  }
+
+  private playEarthquake(): void {
+    const ctx = this.ctx;
+    const sfx = this.sfxBus;
+    if (!ctx || !sfx) return;
+
+    this.playExplosion('boss');
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(110, t);
+    osc.frequency.exponentialRampToValueAtTime(28, t + 0.9);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(380, t);
+    filter.frequency.exponentialRampToValueAtTime(75, t + 0.9);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.38, t + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(sfx);
+    osc.start(t);
+    osc.stop(t + 1.0);
+    this.playNoiseBurst(0.12, 0.78, 'lowpass', 620, 1.4, 0.26);
   }
 
   private playPadChord(time: number, midis: readonly number[], duration: number, peakGain: number): void {

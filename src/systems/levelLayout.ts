@@ -1,4 +1,6 @@
 import type {
+  ArenaCoverPanel,
+  ArenaPylon,
   CorridorBarricade,
   LevelBounds,
   SectorStagePhase
@@ -210,6 +212,141 @@ export function isPointInBarricade(
     if (!b) continue;
     if (Math.abs(x - b.x) <= b.halfW + pad && Math.abs(z - b.z) <= b.halfD + pad) {
       return true;
+    }
+  }
+  return false;
+}
+
+export const GATE_PILLAR_OBSTACLES: readonly CorridorBarricade[] = [
+  { id: -101, x: -5.15, z: GAUNTLET_LAYOUT.gate1Z, halfW: 0.65, halfD: 0.7 },
+  { id: -102, x: 5.15, z: GAUNTLET_LAYOUT.gate1Z, halfW: 0.65, halfD: 0.7 },
+  { id: -103, x: -5.15, z: GAUNTLET_LAYOUT.gate2Z, halfW: 0.65, halfD: 0.7 },
+  { id: -104, x: 5.15, z: GAUNTLET_LAYOUT.gate2Z, halfW: 0.65, halfD: 0.7 },
+  { id: -105, x: -5.15, z: GAUNTLET_LAYOUT.exitGateZ, halfW: 0.65, halfD: 0.7 },
+  { id: -106, x: 5.15, z: GAUNTLET_LAYOUT.exitGateZ, halfW: 0.65, halfD: 0.7 }
+];
+
+export const BOSS_CHAMBER_PILLARS: readonly CorridorBarricade[] = [
+  { id: -201, x: -9.2, z: -77.5, halfW: 1.35, halfD: 1.35 },
+  { id: -202, x: 9.2, z: -77.5, halfW: 1.35, halfD: 1.35 },
+  { id: -203, x: -9.2, z: -90.5, halfW: 1.35, halfD: 1.35 },
+  { id: -204, x: 9.2, z: -90.5, halfW: 1.35, halfD: 1.35 }
+];
+
+function pushOutAabb(
+  x: number,
+  z: number,
+  radius: number,
+  bx: number,
+  bz: number,
+  halfW: number,
+  halfD: number
+): { x: number; z: number } {
+  const dx = x - bx;
+  const dz = z - bz;
+  const minW = halfW + radius;
+  const minD = halfD + radius;
+  if (Math.abs(dx) < minW && Math.abs(dz) < minD) {
+    const penX = minW - Math.abs(dx);
+    const penZ = minD - Math.abs(dz);
+    if (penX < penZ) {
+      return { x: bx + (dx >= 0 ? minW : -minW), z };
+    }
+    return { x, z: bz + (dz >= 0 ? minD : -minD) };
+  }
+  return { x, z };
+}
+
+export function resolveMapObstacles(
+  x: number,
+  z: number,
+  radius: number,
+  phase: SectorStagePhase,
+  barricades?: readonly CorridorBarricade[],
+  coverPanels?: readonly ArenaCoverPanel[],
+  pylons?: readonly ArenaPylon[]
+): { x: number; z: number } {
+  let pos = clampToWalkableSpace(x, z, phase, radius);
+
+  if (barricades && barricades.length > 0) {
+    for (let i = 0; i < barricades.length; i++) {
+      const b = barricades[i];
+      if (!b) continue;
+      pos = pushOutAabb(pos.x, pos.z, radius, b.x, b.z, b.halfW, b.halfD);
+    }
+  }
+
+  for (let i = 0; i < GATE_PILLAR_OBSTACLES.length; i++) {
+    const g = GATE_PILLAR_OBSTACLES[i];
+    if (!g) continue;
+    pos = pushOutAabb(pos.x, pos.z, radius, g.x, g.z, g.halfW, g.halfD);
+  }
+
+  if (phase === 'corridor_run' || phase === 'boss_fight' || phase === 'sector_exit') {
+    for (let i = 0; i < BOSS_CHAMBER_PILLARS.length; i++) {
+      const col = BOSS_CHAMBER_PILLARS[i];
+      if (!col) continue;
+      pos = pushOutAabb(pos.x, pos.z, radius, col.x, col.z, col.halfW, col.halfD);
+    }
+  }
+
+  if (coverPanels && coverPanels.length > 0) {
+    for (let i = 0; i < coverPanels.length; i++) {
+      const cp = coverPanels[i];
+      if (!cp || !cp.raised) continue;
+      pos = pushOutAabb(pos.x, pos.z, radius, cp.x, cp.z, cp.halfW, cp.halfD);
+    }
+  }
+
+  if (pylons && pylons.length > 0) {
+    const pylonCoreR = 0.72 + radius;
+    for (let i = 0; i < pylons.length; i++) {
+      const py = pylons[i];
+      if (!py || !py.active) continue;
+      const dx = pos.x - py.x;
+      const dz = pos.z - py.z;
+      const d = Math.hypot(dx, dz);
+      if (d < pylonCoreR) {
+        if (d > 0.001) {
+          pos = {
+            x: py.x + (dx / d) * pylonCoreR,
+            z: py.z + (dz / d) * pylonCoreR
+          };
+        } else {
+          pos = { x: py.x + pylonCoreR, z: py.z };
+        }
+      }
+    }
+  }
+
+  return clampToWalkableSpace(pos.x, pos.z, phase, radius);
+}
+
+export function isPointInSolidObstacle(
+  x: number,
+  z: number,
+  barricades?: readonly CorridorBarricade[],
+  coverPanels?: readonly ArenaCoverPanel[],
+  pylons?: readonly ArenaPylon[],
+  pad = 0.22
+): boolean {
+  if (barricades && isPointInBarricade(x, z, barricades, pad)) return true;
+  if (isPointInBarricade(x, z, GATE_PILLAR_OBSTACLES, pad)) return true;
+  if (isPointInBarricade(x, z, BOSS_CHAMBER_PILLARS, pad)) return true;
+  if (coverPanels) {
+    for (let i = 0; i < coverPanels.length; i++) {
+      const cp = coverPanels[i];
+      if (!cp || !cp.raised) continue;
+      if (Math.abs(x - cp.x) <= cp.halfW + pad && Math.abs(z - cp.z) <= cp.halfD + pad) {
+        return true;
+      }
+    }
+  }
+  if (pylons) {
+    for (let i = 0; i < pylons.length; i++) {
+      const py = pylons[i];
+      if (!py || !py.active) continue;
+      if (Math.hypot(x - py.x, z - py.z) <= 0.72 + pad) return true;
     }
   }
   return false;

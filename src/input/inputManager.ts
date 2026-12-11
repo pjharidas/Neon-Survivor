@@ -3,6 +3,10 @@ export interface InputState {
   moveZ: number;
   dashPressed: boolean;
   jumpPressed: boolean;
+  lookDeltaX: number;
+  fireHeld: boolean;
+  earthquakePressed: boolean;
+  birdEyePressed: boolean;
 }
 
 export interface UpgradeHoldState {
@@ -17,6 +21,10 @@ export class InputManager {
   private joyZ = 0;
   private dashQueued = false;
   private jumpQueued = false;
+  private earthquakeQueued = false;
+  private birdEyeQueued = false;
+  private lookDeltaAccumX = 0;
+  private fireActive = false;
   private pauseHandler: (() => void) | null = null;
   private upgradePickHandler: ((index: number) => void) | null = null;
   private heldUpgradeSlot: number | null = null;
@@ -43,6 +51,14 @@ export class InputManager {
     }
     if (code === 'Escape') {
       this.pauseHandler?.();
+      return false;
+    }
+    if (code === 'KeyE') {
+      this.earthquakeQueued = true;
+      return false;
+    }
+    if (code === 'KeyV') {
+      this.birdEyeQueued = true;
       return false;
     }
 
@@ -79,6 +95,8 @@ export class InputManager {
     this.pressedKeys.clear();
     this.joyX = 0;
     this.joyZ = 0;
+    this.lookDeltaAccumX = 0;
+    this.fireActive = false;
     this.heldUpgradeSlot = null;
     this.heldUpgradeElapsed = 0;
     this.upgradeHoldConsumed = false;
@@ -101,6 +119,10 @@ export class InputManager {
     this.joyZ = 0;
     this.dashQueued = false;
     this.jumpQueued = false;
+    this.earthquakeQueued = false;
+    this.birdEyeQueued = false;
+    this.lookDeltaAccumX = 0;
+    this.fireActive = false;
     this.heldUpgradeSlot = null;
     this.heldUpgradeElapsed = 0;
     this.upgradeHoldConsumed = false;
@@ -162,6 +184,22 @@ export class InputManager {
     this.jumpQueued = true;
   }
 
+  public triggerEarthquake(): void {
+    this.earthquakeQueued = true;
+  }
+
+  public triggerBirdEye(): void {
+    this.birdEyeQueued = true;
+  }
+
+  public addLookDelta(dx: number): void {
+    this.lookDeltaAccumX += dx;
+  }
+
+  public setFireHeld(active: boolean): void {
+    this.fireActive = active;
+  }
+
   public consumeInput(): InputState {
     let kx = 0;
     let kz = 0;
@@ -181,9 +219,25 @@ export class InputManager {
     const moveZ = useJoystick ? this.joyZ : kz;
     const dashPressed = this.dashQueued;
     const jumpPressed = this.jumpQueued;
+    const earthquakePressed = this.earthquakeQueued;
+    const birdEyePressed = this.birdEyeQueued;
+    const lookDeltaX = this.lookDeltaAccumX;
+    const fireHeld = this.fireActive || this.pressedKeys.has('KeyF');
     this.dashQueued = false;
     this.jumpQueued = false;
+    this.earthquakeQueued = false;
+    this.birdEyeQueued = false;
+    this.lookDeltaAccumX = 0;
 
-    return { moveX, moveZ, dashPressed, jumpPressed };
+    return {
+      moveX,
+      moveZ,
+      dashPressed,
+      jumpPressed,
+      lookDeltaX,
+      fireHeld,
+      earthquakePressed,
+      birdEyePressed
+    };
   }
 }

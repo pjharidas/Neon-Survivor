@@ -107,6 +107,27 @@ test.describe('Neon Survivor Landscape Mobile E2E', () => {
     await page.waitForTimeout(150);
     await page.screenshot({ path: 'artifacts/screenshots/02b-corridor-run.png' });
 
+    // 3s Bird's-Eye Sky Flyover + 500-Kill Earthquake Superpower
+    await page.evaluate(() => {
+      window.__NEON_SURVIVOR_TEST__?.triggerBirdEye();
+      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(0.85, 0.04);
+    });
+    await expect(page.getByTestId('bird-eye-button')).toBeVisible();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: 'artifacts/screenshots/02c-bird-eye-sky.png' });
+
+    await page.evaluate(() => {
+      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(2.3, 0.04);
+      window.__NEON_SURVIVOR_TEST__?.chargeEarthquake(500);
+    });
+    await expect(page.getByTestId('earthquake-button')).toContainText('READY');
+    await page.getByTestId('earthquake-button').click();
+    await page.evaluate(() => {
+      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(0.08, 0.04);
+    });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: 'artifacts/screenshots/02d-earthquake.png' });
+
     // Pause & Resume freeze check
     await page.getByTestId('pause-button').click();
     await expect(page.getByTestId('pause-modal')).toBeVisible();
@@ -148,7 +169,7 @@ test.describe('Neon Survivor Landscape Mobile E2E', () => {
 
     // Defeat Boss -> Victory Results + Arena 2 Unlock
     await page.evaluate(() => {
-      window.__NEON_SURVIVOR_TEST__?.damageBoss(5000);
+      window.__NEON_SURVIVOR_TEST__?.damageBoss(99999);
     });
     await expect(page.getByTestId('results-modal')).toBeVisible();
     await expect(page.getByTestId('results-outcome')).toHaveText('VICTORY');

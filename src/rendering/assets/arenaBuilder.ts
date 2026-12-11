@@ -10,7 +10,7 @@ import type {
   GraphicsQuality,
   SectorStagePhase
 } from '../../core/types';
-import { GAUNTLET_LAYOUT } from '../../systems/levelLayout';
+import { BOSS_CHAMBER_PILLARS, GAUNTLET_LAYOUT } from '../../systems/levelLayout';
 import type { MaterialBank } from '../materials';
 
 export interface ArenaVisualHandle {
@@ -514,7 +514,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     }
   }
 
-  // Boss Chamber C Center Reactor Landmark
+  // Boss Chamber C Center Reactor Landmark & 4 Physical Cover Pillars
   const chamberReactorRing = new THREE.Mesh(outerRingGeo, arenaNeonSecondaryMat);
   chamberReactorRing.rotation.x = -Math.PI / 2;
   chamberReactorRing.position.set(0, 0.03, GAUNTLET_LAYOUT.zoneCCenterZ);
@@ -525,6 +525,21 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   chamberReactorGlow.position.set(0, 0.04, GAUNTLET_LAYOUT.zoneCCenterZ);
   chamberReactorGlow.scale.set(1.3, 1.3, 1);
   group.add(chamberReactorGlow);
+
+  const chamberPillarGeo = track(new THREE.BoxGeometry(2.7, 2.2, 2.7));
+  const chamberPillarCapGeo = track(new THREE.BoxGeometry(2.8, 0.16, 2.8));
+  for (const col of BOSS_CHAMBER_PILLARS) {
+    const colGrp = new THREE.Group();
+    colGrp.position.set(col.x, 0, col.z);
+    const body = new THREE.Mesh(chamberPillarGeo, materials.charcoalArmor);
+    body.position.y = 1.1;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    const cap = new THREE.Mesh(chamberPillarCapGeo, arenaNeonSecondaryMat);
+    cap.position.y = 2.25;
+    colGrp.add(body, cap);
+    group.add(colGrp);
+  }
 
   // Blast Gate 1 (z = -20.0), Blast Gate 2 (z = -66.5), Exit Gate 3 (z = -102.0) + Extraction Portal
   const buildBlastGate = (zPos: number, isExit = false): THREE.Group => {

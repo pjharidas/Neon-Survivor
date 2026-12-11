@@ -13,16 +13,20 @@ import { WEAPON_DEFAULTS } from '../data/weapons';
 import type { WavePhase } from '../data/waves';
 import {
   AERIAL_HARVESTER_DEFEAT_BEAT,
+  AERIAL_HARVESTER_PHASE2_BEAT,
   AERIAL_HARVESTER_SPAWN_SEQUENCE,
   BOSS_PHASE2_SEQUENCE,
   BOSS_PHASE3_SEQUENCE,
   BOSS_SPAWN_SEQUENCE,
   CRITICAL_HP_SEQUENCE,
   FOUNDRY_BREAKER_DEFEAT_BEAT,
+  FOUNDRY_BREAKER_PHASE2_BEAT,
   FOUNDRY_BREAKER_SPAWN_SEQUENCE,
   getArenaIntroSequence,
+  getCorridorBreachBeat,
   getEvolutionCutscene,
   getLevelStoryBeat,
+  getSectorClearedSequence,
   VICTORY_FINALE_SEQUENCE,
   type StoryCutsceneBeat,
   type StoryCutsceneSequence
@@ -67,7 +71,7 @@ import {
   getActiveZoneBounds,
   getGoalDistanceMeters,
   getProjectileBounds,
-  resolveBarricadeCollision
+  resolveMapObstacles
 } from '../systems/levelLayout';
 import { applyUpgrade, rollUpgradeChoices, syncWeaponEvolutions } from '../systems/upgradeSystem';
 import {
@@ -144,6 +148,7 @@ export class GameSimulation {
   private foundryBreakerSpawned = false;
   private survived2mRewarded = false;
   private criticalHpCutsceneTriggered = false;
+  private inEarthquake = false;
   public newlyDiscoveredStories: string[] = [];
   private persistentData: PersistentData;
   private readonly events: SimEvent[] = [];
@@ -350,6 +355,7 @@ export class GameSimulation {
     this.arenaDirector.state.northGateOpen = true;
     this.events.push({ type: 'boss_warning' });
     this.setAlertBanner(`GATE 1 OPEN // SPRINT NORTH: ${this.currentArena.corridorName.toUpperCase()}`);
+    this.triggerCutscene(getCorridorBreachBeat(this.currentArena.id));
     this.spawnRandomArenaPickup(0, -28);
   }
 
@@ -404,6 +410,10 @@ export class GameSimulation {
     });
     this.player.upgradesTaken += 1;
     this.events.push({ type: 'upgrade_selected', upgradeId: chosen.id });
+    if (chosen.id === 'recon_optics') {
+      this.events.push({ type: 'bird_eye_start' });
+      this.setAlertBanner('BIRD’S-EYE VIEW // 3s SKY RECON');
+    }
     for (const evo of syncWeaponEvolutions(this.weapons, this.upgradeStacks)) {
       this.events.push({
         type: 'weapon_evolved',
@@ -514,7 +524,16 @@ export class GameSimulation {
 
   public step(
     rawDt: number,
-    input: { moveX: number; moveZ: number; dashPressed: boolean; jumpPressed?: boolean },
+    input: {
+      moveX: number;
+      moveZ: number;
+      dashPressed: boolean;
+      jumpPressed?: boolean;
+      lookDeltaX?: number;
+      fireHeld?: boolean;
+      earthquakePressed?: boolean;
+      birdEyePressed?: boolean;
+    },
     onRunFinished?: (summary: RunSummary) => void
   ): SimEvent[] {
     if (this.fsm.state !== 'PLAYING') {
@@ -548,6 +567,19 @@ export class GameSimulation {
     this.elapsedSeconds += dt;
     this.sectorElapsedSeconds += dt;
     this.updateTimers(dt, freezeUpgradeTimer);
+
+    if (input.lookDeltaX && Math.abs(input.lookDeltaX) > 0.001) {
+      this.player.cameraYaw -= input.lookDeltaX * 0.0045;
+    }
+    if (input.birdEyePressed) {
+      this.triggerBirdEyeView();
+    }
+    if (input.earthquakePressed) {
+      this.triggerEarthquake(onRunFinished);
+      if (this.fsm.state !== 'PLAYING') {
+        return this.flushEvents();
+      }
+    }
 
     if (
       this.currentArena.enableJump &&
@@ -720,7 +752,9 @@ export class GameSimulation {
       () => this.fireEmergencyShieldBlast(),
       this.mines,
       this.sectorPhase,
-      this.corridorBarricades
+      this.corridorBarricades,
+      this.arenaDirector.state.coverPanels,
+      this.arenaDirector.state.pylons
     );
 
     if (this.boss && this.boss.active) {
@@ -731,18 +765,27 @@ export class GameSimulation {
         bounds: activeBounds,
         onEmergencyShieldBlast: () => this.fireEmergencyShieldBlast()
       });
-      if (this.boss.kind === 'reactor_warden' && this.boss.phase > prevPhase) {
-        if (this.boss.phase === 2) {
-          this.setAlertBanner('WARDEN-09 // PHASE II LIMITERS OFF');
-          this.triggerCutsceneSequence(BOSS_PHASE2_SEQUENCE);
-        } else if (this.boss.phase === 3) {
-          this.weapons.skyLance.unlocked = true;
-          this.setAlertBanner('WARDEN-09 // OVERLOAD ANCHORS');
-          this.triggerCutsceneSequence(BOSS_PHASE3_SEQUENCE);
+      if (this.boss.phase > prevPhase) {
+        if (this.boss.kind === 'reactor_warden') {
+          if (this.boss.phase === 2) {
+            this.setAlertBanner('WARDEN-09 // PHASE II LIMITERS OFF');
+            this.triggerCutsceneSequence(BOSS_PHASE2_SEQUENCE);
+          } else if (this.boss.phase === 3) {
+            this.weapons.skyLance.unlocked = true;
+            this.setAlertBanner('WARDEN-09 // OVERLOAD ANCHORS');
+            this.triggerCutsceneSequence(BOSS_PHASE3_SEQUENCE);
+          }
+        } else if (this.boss.kind === 'foundry_breaker' && this.boss.phase === 2) {
+          this.setAlertBanner('FOUNDRY BREAKER // OVERHEAT ENRAGE');
+          this.triggerCutscene(FOUNDRY_BREAKER_PHASE2_BEAT);
+        } else if (this.boss.kind === 'aerial_harvester' && this.boss.phase === 2) {
+          this.setAlertBanner('AERIAL HARVESTER // TURBINE SURGE');
+          this.triggerCutscene(AERIAL_HARVESTER_PHASE2_BEAT);
         }
       }
     }
 
+    const preCombatEventLen = this.events.length;
     this.lastPulseTargetId = updateCombat(dt, {
       player: this.player,
       weapons: this.weapons,
@@ -751,8 +794,11 @@ export class GameSimulation {
       projectiles: this.projectiles,
       arenaPickups: this.arenaPickups,
       coverPanels: this.arenaDirector.state.coverPanels,
+      pylons: this.arenaDirector.state.pylons,
       barricades: this.corridorBarricades,
       projectileBounds: getProjectileBounds(this.sectorPhase),
+      aimYaw: this.player.cameraYaw,
+      fireHeld: input.fireHeld,
       events: this.events,
       rng: this.rng,
       nextId: () => this.nextEntityId++,
@@ -760,6 +806,12 @@ export class GameSimulation {
       onEnemyKilled: (enemy) => this.handleEnemyKilled(enemy),
       onBossDefeated: () => this.handleBossDefeated(onRunFinished)
     });
+    for (let evIdx = preCombatEventLen; evIdx < this.events.length; evIdx++) {
+      if (this.events[evIdx]?.type === 'pulse_fire') {
+        this.player.gunRecoilTimer = 0.14;
+        break;
+      }
+    }
 
     if (this.fsm.state !== 'PLAYING') {
       return this.flushEvents();
@@ -933,6 +985,23 @@ export class GameSimulation {
       jumpMaxHeight: this.player.jumpMaxHeight,
       skyLanceUnlocked: this.weapons.skyLance.unlocked,
       skyLanceLocked,
+      birdEyeUnlocked: this.player.cameraViewLevel >= 1,
+      birdEyeActive: this.player.birdEyeTimer > 0,
+      birdEyeRemaining: this.player.birdEyeTimer,
+      birdEyeReady:
+        this.player.cameraViewLevel >= 1 &&
+        this.player.birdEyeTimer <= 0 &&
+        this.player.birdEyeCooldownTimer <= 0,
+      birdEyeCooldownRatio:
+        1 -
+        Math.min(
+          1,
+          this.player.birdEyeCooldownTimer / Math.max(0.1, this.player.birdEyeMaxCooldown)
+        ),
+      earthquakeCharge: this.player.earthquakeCharge,
+      earthquakeMaxCharge: SIMULATION_CONFIG.earthquakeKillsRequired,
+      earthquakeReady:
+        this.player.earthquakeCharge >= SIMULATION_CONFIG.earthquakeKillsRequired,
       momentumRatio: this.player.momentum,
       boostActive: this.player.boostTimer > 0,
       emergencyShieldReady: this.player.emergencyShieldAvailable,
@@ -1015,6 +1084,210 @@ export class GameSimulation {
     this.player.x = 0;
     this.player.z = GAUNTLET_LAYOUT.bossTriggerZ - 1.0;
     this.enterBossChamber();
+  }
+
+  public chargeEarthquakeForTest(amount: number = SIMULATION_CONFIG.earthquakeKillsRequired): void {
+    this.player.earthquakeCharge = Math.max(
+      0,
+      Math.min(SIMULATION_CONFIG.earthquakeKillsRequired, amount)
+    );
+  }
+
+  public triggerBirdEyeForTest(): boolean {
+    if (this.player.cameraViewLevel < 1) {
+      this.player.cameraViewLevel = 1;
+      this.player.birdEyeMaxCooldown = PLAYER_CONFIG.birdEyeBaseCooldownSeconds;
+    }
+    this.player.birdEyeCooldownTimer = 0;
+    this.player.birdEyeTimer = 0;
+    return this.triggerBirdEyeView();
+  }
+
+  public setCameraYawForTest(yaw: number): void {
+    this.player.cameraYaw = yaw;
+  }
+
+  public triggerBirdEyeView(): boolean {
+    if (
+      this.fsm.state !== 'PLAYING' ||
+      this.player.cameraViewLevel < 1 ||
+      this.player.birdEyeTimer > 0 ||
+      this.player.birdEyeCooldownTimer > 0
+    ) {
+      return false;
+    }
+    this.player.birdEyeTimer = this.player.birdEyeDuration;
+    this.events.push({ type: 'bird_eye_start' });
+    this.setAlertBanner('BIRD’S-EYE VIEW // 3s SKY RECON');
+    return true;
+  }
+
+  public triggerEarthquake(onRunFinished?: (summary: RunSummary) => void): boolean {
+    if (
+      this.fsm.state !== 'PLAYING' ||
+      this.player.earthquakeCharge < SIMULATION_CONFIG.earthquakeKillsRequired
+    ) {
+      return false;
+    }
+
+    this.player.earthquakeCharge = 0;
+    this.inEarthquake = true;
+    // Clear active hostile gunfire & mines across the map
+    this.projectiles = this.projectiles.filter((p) => p.fromPlayer);
+    this.mines = [];
+
+    let killedCount = 0;
+    let pushedDrones = 0;
+    let bossDamage = 0;
+
+    const px = this.player.x;
+    const pz = this.player.z;
+
+    const snapshot = [...this.enemies];
+    for (const enemy of snapshot) {
+      if (!enemy || enemy.hp <= 0) continue;
+      const isDrone = enemy.isFlying || enemy.archetype === 'aegis_node';
+
+      if (isDrone) {
+        if (enemy.hp <= enemy.maxHp * 0.5) {
+          const dmg = Math.max(1, Math.ceil(enemy.hp));
+          enemy.hp = 0;
+          killedCount += 1;
+          this.events.push({
+            type: 'damage_number',
+            x: enemy.x,
+            z: enemy.z,
+            amount: dmg,
+            isCrit: true,
+            isPlayer: false
+          });
+          this.handleEnemyKilled(enemy);
+        } else {
+          const prevHp = enemy.hp;
+          enemy.hp = Math.max(1, Math.floor(enemy.maxHp * 0.5));
+          const dmg = Math.max(1, Math.round(prevHp - enemy.hp));
+          enemy.hitFlashTimer = 0.28;
+          pushedDrones += 1;
+
+          const dx = enemy.x - px;
+          const dz = enemy.z - pz;
+          const d = Math.hypot(dx, dz) || 0.001;
+          const dirX = d > 0.01 ? dx / d : 0;
+          const dirZ = d > 0.01 ? dz / d : -1;
+          const pushedPos = resolveMapObstacles(
+            enemy.x + dirX * SIMULATION_CONFIG.earthquakeDronePushDistance,
+            enemy.z + dirZ * SIMULATION_CONFIG.earthquakeDronePushDistance,
+            0,
+            this.sectorPhase
+          );
+          enemy.x = pushedPos.x;
+          enemy.z = pushedPos.z;
+          enemy.knockbackX = dirX * SIMULATION_CONFIG.earthquakeDroneKnockbackSpeed;
+          enemy.knockbackZ = dirZ * SIMULATION_CONFIG.earthquakeDroneKnockbackSpeed;
+
+          this.events.push({
+            type: 'damage_number',
+            x: enemy.x,
+            z: enemy.z,
+            amount: dmg,
+            isCrit: true,
+            isPlayer: false
+          });
+        }
+      } else if (enemy.archetype === 'bulwark') {
+        const dmg = Math.max(1, Math.round(enemy.maxHp * SIMULATION_CONFIG.earthquakeBulwarkDamageRatio));
+        enemy.hp -= dmg;
+        enemy.hitFlashTimer = 0.25;
+        this.events.push({
+          type: 'damage_number',
+          x: enemy.x,
+          z: enemy.z,
+          amount: dmg,
+          isCrit: true,
+          isPlayer: false
+        });
+        if (enemy.hp <= 0) {
+          killedCount += 1;
+          this.handleEnemyKilled(enemy);
+        } else {
+          const dx = enemy.x - px;
+          const dz = enemy.z - pz;
+          const d = Math.hypot(dx, dz) || 0.001;
+          const pushed = resolveMapObstacles(
+            enemy.x + (dx / d) * 8.0,
+            enemy.z + (dz / d) * 8.0,
+            enemy.hitRadius,
+            this.sectorPhase,
+            this.corridorBarricades,
+            this.arenaDirector.state.coverPanels,
+            this.arenaDirector.state.pylons
+          );
+          enemy.x = pushed.x;
+          enemy.z = pushed.z;
+          enemy.knockbackX = (dx / d) * 14.0;
+          enemy.knockbackZ = (dz / d) * 14.0;
+        }
+      } else {
+        // Small ground bots: instant seismic annihilation
+        const dmg = Math.max(1, Math.ceil(enemy.hp));
+        enemy.hp = 0;
+        killedCount += 1;
+        this.events.push({
+          type: 'damage_number',
+          x: enemy.x,
+          z: enemy.z,
+          amount: dmg,
+          isCrit: true,
+          isPlayer: false
+        });
+        this.handleEnemyKilled(enemy);
+      }
+    }
+
+    if (this.boss && this.boss.active && this.boss.hp > 0) {
+      bossDamage = Math.max(
+        SIMULATION_CONFIG.earthquakeBossMinDamage,
+        Math.round(this.boss.maxHp * SIMULATION_CONFIG.earthquakeBossDamageRatio)
+      );
+      this.boss.hp = Math.max(0, this.boss.hp - bossDamage);
+      this.boss.hitFlashTimer = 0.35;
+      const bdx = this.boss.x - px;
+      const bdz = this.boss.z - pz;
+      const bd = Math.hypot(bdx, bdz) || 0.001;
+      const pushedBoss = resolveMapObstacles(
+        this.boss.x + (bdx / bd) * 4.5,
+        this.boss.z + (bdz / bd) * 4.5,
+        this.boss.hitRadius,
+        this.sectorPhase
+      );
+      this.boss.x = pushedBoss.x;
+      this.boss.z = pushedBoss.z;
+      this.events.push({
+        type: 'damage_number',
+        x: this.boss.x,
+        z: this.boss.z,
+        amount: bossDamage,
+        isCrit: true,
+        isPlayer: false
+      });
+      if (this.boss.hp <= 0) {
+        this.boss.defeated = true;
+        this.boss.active = false;
+        this.handleBossDefeated(onRunFinished);
+      }
+    }
+
+    this.inEarthquake = false;
+    this.events.push({
+      type: 'earthquake_trigger',
+      x: px,
+      z: pz,
+      killedCount,
+      pushedDrones,
+      bossDamage
+    });
+    this.setAlertBanner('EARTHQUAKE // SEISMIC OBLITERATION');
+    return true;
   }
 
   public spawnArenaPickupForTest(kind: ArenaPickupKind, x: number, z: number): ArenaPickup {
@@ -1188,6 +1461,20 @@ export class GameSimulation {
     if (this.player.boostTimer > 0) {
       this.player.boostTimer = Math.max(0, this.player.boostTimer - dt);
     }
+    if (this.player.gunRecoilTimer > 0) {
+      this.player.gunRecoilTimer = Math.max(0, this.player.gunRecoilTimer - dt);
+    }
+    if (this.player.birdEyeTimer > 0) {
+      this.player.birdEyeTimer = Math.max(0, this.player.birdEyeTimer - dt);
+      if (this.player.birdEyeTimer <= 0) {
+        this.player.birdEyeCooldownTimer = this.player.birdEyeMaxCooldown;
+      }
+    } else if (this.player.birdEyeCooldownTimer > 0) {
+      this.player.birdEyeCooldownTimer = Math.max(
+        0,
+        this.player.birdEyeCooldownTimer - dt * this.player.globalRechargeMultiplier
+      );
+    }
     if (this.pendingChoices.length > 0 && !freezeUpgradeTimer && this.persistentData.settings.upgradePauseMode !== 'pause') {
       this.upgradeChoiceTimer = Math.max(0, this.upgradeChoiceTimer - dt);
       if (this.upgradeChoiceTimer <= 0) {
@@ -1264,8 +1551,12 @@ export class GameSimulation {
     }
 
     const len = Math.hypot(input.moveX, input.moveZ);
-    const nx = len > 0.01 ? input.moveX / len : 0;
-    const nz = len > 0.01 ? input.moveZ / len : 0;
+    const rawNx = len > 0.01 ? input.moveX / len : 0;
+    const rawNz = len > 0.01 ? input.moveZ / len : 0;
+    const cosY = Math.cos(p.cameraYaw);
+    const sinY = Math.sin(p.cameraYaw);
+    const nx = rawNx * cosY + rawNz * sinY;
+    const nz = -rawNx * sinY + rawNz * cosY;
 
     if (len > 0.05) {
       p.facingX = nx;
@@ -1328,18 +1619,15 @@ export class GameSimulation {
       p.vz = nz * effectiveSpeed;
     }
 
-    const clamped = clampToWalkableSpace(
+    const finalPos = resolveMapObstacles(
       p.x + p.vx * dt,
       p.z + p.vz * dt,
-      this.sectorPhase
+      0.62,
+      this.sectorPhase,
+      this.corridorBarricades,
+      this.arenaDirector.state.coverPanels,
+      this.arenaDirector.state.pylons
     );
-    const resolved = resolveBarricadeCollision(
-      clamped.x,
-      clamped.z,
-      0.55,
-      this.corridorBarricades
-    );
-    const finalPos = clampToWalkableSpace(resolved.x, resolved.z, this.sectorPhase);
     p.x = finalPos.x;
     p.z = finalPos.z;
   }
@@ -1665,6 +1953,19 @@ export class GameSimulation {
     }
     this.kills += 1;
     this.enemyScore += enemy.scoreReward;
+    if (!this.inEarthquake) {
+      const prevCharge = this.player.earthquakeCharge;
+      this.player.earthquakeCharge = Math.min(
+        SIMULATION_CONFIG.earthquakeKillsRequired,
+        this.player.earthquakeCharge + 1
+      );
+      if (
+        prevCharge < SIMULATION_CONFIG.earthquakeKillsRequired &&
+        this.player.earthquakeCharge >= SIMULATION_CONFIG.earthquakeKillsRequired
+      ) {
+        this.setAlertBanner('EARTHQUAKE CHARGED // PRESS E OR TAP QUAKE');
+      }
+    }
 
     if (this.kills >= this.nextEliteAtKills && !this.boss) {
       this.nextEliteAtKills += SIMULATION_CONFIG.eliteKillInterval;
@@ -1809,6 +2110,9 @@ export class GameSimulation {
       this.setAlertBanner('SECTOR CLEARED // ENTER NORTH EXTRACTION GATE');
       this.spawnArenaPickupForTest('magnet', 0, GAUNTLET_LAYOUT.zoneCCenterZ - 8);
       this.spawnArenaPickupForTest('repair', 3, GAUNTLET_LAYOUT.zoneCCenterZ - 6);
+      if (!this.persistentData.settings.skipCutscenes) {
+        this.triggerCutsceneSequence(getSectorClearedSequence(this.currentArena.id));
+      }
       return;
     }
 
@@ -1940,6 +2244,13 @@ export class GameSimulation {
       upgradesTaken: 0,
       evolutionStage: 0,
       cameraViewLevel: 0,
+      cameraYaw: 0,
+      gunRecoilTimer: 0,
+      birdEyeTimer: 0,
+      birdEyeDuration: PLAYER_CONFIG.birdEyeDurationSeconds,
+      birdEyeCooldownTimer: 0,
+      birdEyeMaxCooldown: PLAYER_CONFIG.birdEyeBaseCooldownSeconds,
+      earthquakeCharge: 0,
       emergencyShieldAvailable: false,
       emergencyShieldUsed: false
     };

@@ -113,78 +113,78 @@ export const MINI_BOSS_CONFIG = {
   foundryBreaker: {
     spawnSeconds: 150,
     name: 'FOUNDRY BREAKER',
-    maxHp: 620,
-    moveSpeed: 2.35,
-    hitRadius: 1.48,
-    contactDamage: 18,
-    hammerRadius: 5.4,
-    hammerDamage: 22,
-    coreDischargeRadius: 4.8,
-    coreDischargeDamage: 24,
-    chargeSpeed: 12.5,
+    maxHp: 2200,
+    moveSpeed: 2.85,
+    hitRadius: 2.15,
+    contactDamage: 24,
+    hammerRadius: 6.4,
+    hammerDamage: 28,
+    coreDischargeRadius: 5.6,
+    coreDischargeDamage: 30,
+    chargeSpeed: 14.5,
     chargeDuration: 0.78,
-    scrapRadius: 2.2,
-    scrapDamage: 20
+    scrapRadius: 2.5,
+    scrapDamage: 24
   },
   aerialHarvester: {
     spawnSeconds: 300,
     name: 'AERIAL HARVESTER',
-    maxHp: 780,
-    moveSpeed: 2.8,
+    maxHp: 2600,
+    moveSpeed: 3.2,
     altitude: 3.8,
-    hitRadius: 1.45,
-    contactDamage: 14,
-    diveRadius: 3.6,
-    diveDamage: 22,
-    sweepLength: 11.5,
-    sweepDamage: 18
+    hitRadius: 2.1,
+    contactDamage: 20,
+    diveRadius: 4.4,
+    diveDamage: 28,
+    sweepLength: 13.5,
+    sweepDamage: 24
   }
 } as const;
 
 export const BOSS_CONFIG = {
   name: 'REACTOR WARDEN',
-  maxHp: 1800,
-  moveSpeed: 2.1,
-  hitRadius: 1.75,
-  contactDamage: 20,
-  recoveryDuration: 1.35,
-  chaseDuration: 1.8,
+  maxHp: 4600,
+  moveSpeed: 2.55,
+  hitRadius: 2.65,
+  contactDamage: 28,
+  recoveryDuration: 0.95,
+  chaseDuration: 1.45,
   volley: {
-    windupDuration: 0.75,
-    projectileCount: 5,
-    spreadRadians: 0.72,
-    projectileSpeed: 5.2,
-    projectileDamage: 12,
-    projectileRadius: 0.3
+    windupDuration: 0.72,
+    projectileCount: 7,
+    spreadRadians: 0.85,
+    projectileSpeed: 6.2,
+    projectileDamage: 16,
+    projectileRadius: 0.34
   },
   groundPulse: {
-    windupDuration: 1.1,
-    radius: 4.6,
-    damage: 22
+    windupDuration: 1.0,
+    radius: 5.8,
+    damage: 28
   },
   charge: {
-    windupDuration: 0.9,
-    speed: 14.0,
+    windupDuration: 0.85,
+    speed: 16.0,
     duration: 0.85,
-    laneHalfWidth: 1.65,
-    damage: 24
+    laneHalfWidth: 1.85,
+    damage: 30
   },
   sweeper: {
-    windupDuration: 0.95,
+    windupDuration: 0.9,
     duration: 2.4,
-    angularSpeed: 2.25,
-    length: 13.0,
-    damage: 20
+    angularSpeed: 2.55,
+    length: 15.0,
+    damage: 25
   },
   energyWall: {
-    windupDuration: 1.0,
+    windupDuration: 0.95,
     duration: 3.4,
-    halfLength: 8.5,
-    damage: 18
+    halfLength: 9.2,
+    damage: 22
   },
   reactorCollapse: {
-    windupDuration: 1.5,
+    windupDuration: 1.4,
     safeRadius: 5.4,
-    damage: 28
+    damage: 34
   }
 } as const;

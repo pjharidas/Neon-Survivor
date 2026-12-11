@@ -1,5 +1,6 @@
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { getArenaDefinition } from '../data/arenas';
 import { SIMULATION_CONFIG } from '../data/config';
 import { PersistenceService } from '../core/persistence';
 import type {
@@ -26,6 +27,10 @@ export interface NeonSurvivorTestBridge {
   setElapsedSeconds: (seconds: number) => void;
   openCorridor: () => void;
   enterBossChamber: () => void;
+  chargeEarthquake: (amount?: number) => void;
+  triggerEarthquake: () => boolean;
+  triggerBirdEye: () => boolean;
+  setCameraYaw: (yaw: number) => void;
   triggerBoss: () => void;
   triggerMiniBoss: (kind: Exclude<BossKind, 'reactor_warden'>) => void;
   damageBoss: (amount: number) => void;
@@ -56,6 +61,8 @@ export class GameController {
   private menuClock = 0;
   private capListenersCleanup: (() => void) | null = null;
   private quickPickCleanup: (() => void) | null = null;
+  private pointerControlCleanup: (() => void) | null = null;
+  private canvasContainer: HTMLElement | null = null;
   private upgradeHoldSlot: number | null = null;
   private upgradeHoldRatio = 0;
   private readonly pendingVisualEvents: SimEvent[] = [];
@@ -72,11 +79,13 @@ export class GameController {
     }
 
     this.scene = new SceneManager(container, this.persistentData.settings.quality);
+    this.canvasContainer = container;
     this.scene.setQuality(
       this.persistentData.settings.quality,
       this.persistentData.settings.batterySaver
     );
     this.scene.setArenaTheme(this.persistentData.selectedArena);
+    this.audio.setMusicIntensity(getArenaDefinition(this.persistentData.selectedArena).number);
     if (overlayCanvas) {
       this.overlay = new CombatOverlay2D(overlayCanvas);
     }
@@ -100,6 +109,79 @@ export class GameController {
       };
       window.addEventListener('keydown', onQuickPickKey);
       this.quickPickCleanup = () => window.removeEventListener('keydown', onQuickPickKey);
+
+      let lastMouseX: number | null = null;
+      const isInteractiveTarget = (target: EventTarget | null): boolean =>
+        target instanceof Element &&
+        Boolean(target.closest('.hud-interactive, .joystick-zone, button, input, a'));
+
+      const onPointerDown = (e: PointerEvent): void => {
+        if (e.pointerType !== 'mouse') return;
+        if (this.simulation.state !== 'PLAYING' || this.simulation.activeCutscene) return;
+        if (isInteractiveTarget(e.target)) return;
+        if (e.button === 0) {
+          this.input.setFireHeld(true);
+          try {
+            if (document.pointerLockElement !== container) {
+              const maybePromise = container.requestPointerLock?.() as unknown;
+              if (maybePromise && typeof (maybePromise as Promise<void>).catch === 'function') {
+                void (maybePromise as Promise<void>).catch(() => {});
+              }
+            }
+          } catch {
+            // Pointer lock optional (e.g. headless or restricted embedded views)
+          }
+        }
+        lastMouseX = e.clientX;
+      };
+      const onPointerUp = (e: PointerEvent): void => {
+        if (e.pointerType !== 'mouse') return;
+        this.input.setFireHeld(false);
+        lastMouseX = null;
+      };
+      const onPointerMove = (e: PointerEvent): void => {
+        if (e.pointerType !== 'mouse') return;
+        if (this.simulation.state !== 'PLAYING' || this.simulation.activeCutscene) {
+          lastMouseX = null;
+          return;
+        }
+        const locked = document.pointerLockElement === container;
+        const onHudLookLayer =
+          e.target instanceof Element &&
+          Boolean(e.target.closest('.hud-layer')) &&
+          !isInteractiveTarget(e.target);
+        if (!locked) {
+          if (
+            isInteractiveTarget(e.target) ||
+            (!onHudLookLayer &&
+              e.target !== container &&
+              e.target !== overlayCanvas &&
+              !container.contains(e.target as Node))
+          ) {
+            lastMouseX = null;
+            return;
+          }
+        }
+        const dx =
+          locked && typeof e.movementX === 'number'
+            ? e.movementX
+            : lastMouseX !== null
+              ? e.clientX - lastMouseX
+              : 0;
+        lastMouseX = e.clientX;
+        if (Math.abs(dx) > 0 && Math.abs(dx) < 120) {
+          this.input.addLookDelta(dx);
+        }
+      };
+
+      window.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointermove', onPointerMove);
+      this.pointerControlCleanup = () => {
+        window.removeEventListener('pointerdown', onPointerDown);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointermove', onPointerMove);
+      };
     }
 
     this.setupLifecycleListeners();
@@ -119,8 +201,11 @@ export class GameController {
     this.input.detach();
     this.quickPickCleanup?.();
     this.quickPickCleanup = null;
+    this.pointerControlCleanup?.();
+    this.pointerControlCleanup = null;
     this.capListenersCleanup?.();
     this.capListenersCleanup = null;
+    this.canvasContainer = null;
     this.scene?.dispose();
     this.scene = null;
     this.overlay?.clear();
@@ -156,6 +241,7 @@ export class GameController {
     this.upgradeHoldRatio = 0;
     this.pendingVisualEvents.length = 0;
     this.simulation.startNewRun();
+    this.audio.setMusicIntensity(getArenaDefinition(this.simulation.currentArena.id).number);
     this.audio.setMusicMode('gameplay');
     this.publishSnapshot();
   }
@@ -169,6 +255,7 @@ export class GameController {
     this.persistence.save(this.persistentData);
     this.simulation.updatePersistentData(this.persistentData);
     this.scene?.setArenaTheme(id);
+    this.audio.setMusicIntensity(getArenaDefinition(id).number);
     this.publishSnapshot();
   }
 
@@ -240,6 +327,24 @@ export class GameController {
   public triggerJump(): void {
     this.audio.unlock();
     this.input.triggerJump();
+  }
+
+  public triggerBirdEye(): void {
+    this.audio.unlock();
+    this.input.triggerBirdEye();
+  }
+
+  public triggerEarthquake(): void {
+    this.audio.unlock();
+    this.input.triggerEarthquake();
+  }
+
+  public addLookDelta(dx: number): void {
+    this.input.addLookDelta(dx);
+  }
+
+  public setFireHeld(active: boolean): void {
+    this.input.setFireHeld(active);
   }
 
   public advanceCutscene(): void {
@@ -393,6 +498,14 @@ export class GameController {
     }
 
     const nextState = this.simulation.state;
+    if (
+      (nextState !== 'PLAYING' || this.simulation.activeCutscene) &&
+      typeof document !== 'undefined' &&
+      this.canvasContainer &&
+      document.pointerLockElement === this.canvasContainer
+    ) {
+      document.exitPointerLock?.();
+    }
     const isMenu = nextState === 'MAIN_MENU';
     const renderEvents =
       this.pendingVisualEvents.length > 0
@@ -448,7 +561,9 @@ export class GameController {
         e.type === 'upgrade_expired' ||
         e.type === 'story_cutscene' ||
         e.type === 'sector_unlocked' ||
-        e.type === 'sector_changed'
+        e.type === 'sector_changed' ||
+        e.type === 'bird_eye_start' ||
+        e.type === 'earthquake_trigger'
     );
     if (
       prevState !== nextState ||
@@ -478,6 +593,7 @@ export class GameController {
         this.scene?.setArenaTheme(ev.arenaId);
         this.scene?.clearDynamicEntities();
         this.overlay?.clear();
+        this.audio.setMusicIntensity(getArenaDefinition(ev.arenaId).number);
         this.audio.setMusicMode('gameplay');
       }
     }
@@ -588,6 +704,32 @@ export class GameController {
       },
       enterBossChamber: () => {
         this.simulation.enterBossChamberForTest();
+        this.publishSnapshot();
+      },
+      chargeEarthquake: (amount?: number) => {
+        this.simulation.chargeEarthquakeForTest(amount);
+        this.publishSnapshot();
+      },
+      triggerEarthquake: () => {
+        const triggered = this.simulation.triggerEarthquake((summary) =>
+          this.handleRunFinished(summary)
+        );
+        const events = this.simulation.flushEvents();
+        this.audio.handleEvents(events);
+        this.pendingVisualEvents.push(...events);
+        this.publishSnapshot();
+        return triggered;
+      },
+      triggerBirdEye: () => {
+        const triggered = this.simulation.triggerBirdEyeForTest();
+        const events = this.simulation.flushEvents();
+        this.audio.handleEvents(events);
+        this.pendingVisualEvents.push(...events);
+        this.publishSnapshot();
+        return triggered;
+      },
+      setCameraYaw: (yaw: number) => {
+        this.simulation.setCameraYawForTest(yaw);
         this.publishSnapshot();
       },
       triggerBoss: () => {

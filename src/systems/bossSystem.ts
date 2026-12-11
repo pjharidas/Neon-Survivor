@@ -280,6 +280,22 @@ export function updateBoss(
         for (const a of boss.anchors) a.active = true;
       }
     }
+  } else if (boss.phase === 1) {
+    // Phase 2 Enrage at <= 50% HP for Foundry Breaker & Aerial Harvester
+    const hpRatio = boss.hp / Math.max(1, boss.maxHp);
+    if (hpRatio <= 0.5) {
+      boss.phase = 2;
+      boss.phaseState = 'CHASE';
+      boss.stateTimer = 0.7;
+      boss.nextAttackIndex = 0;
+      events.push({
+        type: 'boss_phase_change',
+        kind: boss.kind,
+        phase: 2,
+        x: boss.x,
+        z: boss.z
+      });
+    }
   }
 
   boss.stateTimer -= dt;
@@ -339,11 +355,12 @@ export function updateBoss(
       }
 
       boss.facingAngle = Math.atan2(dirX, dirZ);
+      const miniEnrageMult = boss.phase >= 2 ? 1.22 : 1.0;
       const moveSpeed =
         boss.kind === 'foundry_breaker'
-          ? MINI_BOSS_CONFIG.foundryBreaker.moveSpeed
+          ? MINI_BOSS_CONFIG.foundryBreaker.moveSpeed * miniEnrageMult
           : boss.kind === 'aerial_harvester'
-            ? MINI_BOSS_CONFIG.aerialHarvester.moveSpeed
+            ? MINI_BOSS_CONFIG.aerialHarvester.moveSpeed * miniEnrageMult
             : BOSS_CONFIG.moveSpeed * (boss.phase >= 2 ? 1.15 : 1.0);
 
       if (boss.isFlying && distToPlayer < 6.5) {
@@ -431,6 +448,9 @@ export function updateBoss(
             boss.targetZ = clampZ(player.z);
             break;
         }
+        if (boss.kind !== 'reactor_warden' && boss.phase >= 2) {
+          boss.stateTimer *= 0.8;
+        }
         events.push({ type: 'boss_attack', attack, x: boss.x, z: boss.z });
       }
       break;
@@ -496,7 +516,8 @@ export function updateBoss(
         case 'tracking_volley':
           if (!boss.volleyFired) {
             boss.volleyFired = true;
-            spawnBoltsFan(3, 0.38, 6.2, 13, true);
+            const count = boss.kind === 'aerial_harvester' && boss.phase >= 2 ? 5 : 3;
+            spawnBoltsFan(count, 0.52, 6.4, 15, true);
           }
           break;
 
@@ -687,7 +708,8 @@ export function updateBoss(
           if (!boss.volleyFired) {
             boss.volleyFired = true;
             if (opts.enemies && opts.rng) {
-              for (let i = 0; i < 2; i++) {
+              const deployCount = boss.phase >= 2 ? 3 : 2;
+              for (let i = 0; i < deployCount; i++) {
                 spawnEnemy(
                   opts.enemies,
                   opts.rng,
@@ -731,8 +753,9 @@ export function updateBoss(
       if (boss.stateTimer <= 0) {
         boss.wallActive = false;
         boss.phaseState = 'RECOVERY';
-        boss.stateTimer =
-          boss.currentAttack === 'dive_strike' ? 1.6 : BOSS_CONFIG.recoveryDuration;
+        const baseRec =
+          boss.currentAttack === 'dive_strike' ? 1.5 : BOSS_CONFIG.recoveryDuration;
+        boss.stateTimer = boss.kind !== 'reactor_warden' && boss.phase >= 2 ? baseRec * 0.8 : baseRec;
       }
       break;
     }

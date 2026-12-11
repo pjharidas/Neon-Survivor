@@ -124,7 +124,7 @@ export class SceneManager {
     this.scene.background = new THREE.Color(PALETTE.abyssVoid);
     this.scene.fog = new THREE.FogExp2(PALETTE.abyssVoid, 0.011);
 
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 160);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 220);
 
     // Mobile-friendly lighting rig: ambient + hemisphere + key directional + magenta rim + player cyan glow
     const ambient = new THREE.AmbientLight(0x28385c, 0.58);
@@ -378,7 +378,7 @@ export class SceneManager {
     this.dirLight.position.set(lightFocusX + 14, 28, lightFocusZ + 12);
     this.dirLight.target.position.set(lightFocusX, 0, lightFocusZ);
     this.dirLight.target.updateMatrixWorld();
-    this.syncPlayer(state.player, state.elapsedSeconds, dt);
+    this.syncPlayer(state.player, state.weapons, state.elapsedSeconds, dt);
     this.syncEnemies(state.enemies, state.elapsedSeconds);
     this.syncBoss(state.boss, state.elapsedSeconds);
     this.syncXpFragments(state.xpFragments, state.elapsedSeconds);
@@ -395,15 +395,20 @@ export class SceneManager {
     this.vfx.update(dt);
 
     for (const ev of state.events) {
-      if (
+      if (ev.type === 'earthquake_trigger') {
+        this.shakeTimer = 0.95;
+        this.shakeStrength = 0.24;
+      } else if (
         ev.type === 'player_hit' ||
         ev.type === 'nova_burst' ||
         ev.type === 'boss_ground_pulse_hit' ||
         ev.type === 'volatile_explode'
       ) {
-        this.shakeTimer = 0.14;
-        this.shakeStrength =
-          ev.type === 'boss_ground_pulse_hit' || ev.type === 'volatile_explode' ? 0.085 : 0.05;
+        this.shakeTimer = Math.max(this.shakeTimer, 0.14);
+        this.shakeStrength = Math.max(
+          this.shakeStrength,
+          ev.type === 'boss_ground_pulse_hit' || ev.type === 'volatile_explode' ? 0.085 : 0.05
+        );
       }
     }
 
@@ -420,6 +425,10 @@ export class SceneManager {
           : 1.0;
 
     if (state.isMenuPreview) {
+      if (this.camera.fov !== 42) {
+        this.camera.fov = 42;
+        this.camera.updateProjectionMatrix();
+      }
       const orbitAngle = state.elapsedSeconds * 0.18;
       const dist = 29 * aspectZoom;
       this.camera.position.set(
@@ -431,52 +440,71 @@ export class SceneManager {
       return;
     }
 
-    const alpha = 1 - Math.exp(-8.5 * Math.max(0.001, dt));
-    const viewLevel = Math.max(0, Math.min(2, state.player.cameraViewLevel ?? 0));
-    const focusX = state.player.x;
-    const corridorLeadZ =
-      (state.sectorPhase === 'corridor_run' || state.sectorPhase === 'sector_exit') &&
-      viewLevel === 0
-        ? -2.6
-        : 0;
-    const focusZ = state.player.z + corridorLeadZ;
+    const alpha = 1 - Math.exp(-9.5 * Math.max(0.001, dt));
+    const yaw = state.player.cameraYaw ?? 0;
+    const fwdX = -Math.sin(yaw);
+    const fwdZ = -Math.cos(yaw);
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
+
+    // 3-Second Bird's-Eye Sky Flyover vs Low-Angle Over-the-Shoulder Default Action Camera
+    const birdTimer = state.player.birdEyeTimer ?? 0;
+    const birdDur = Math.max(0.1, state.player.birdEyeDuration || 3.0);
+    const isBirdActive = birdTimer > 0;
+    let birdLift = 0;
+    let swoopX = 0;
+    let swoopZ = 0;
+    if (isBirdActive) {
+      const p = 1 - Math.max(0, Math.min(1, birdTimer / birdDur));
+      birdLift = Math.pow(Math.sin(p * Math.PI), 0.45);
+      swoopX = Math.sin(p * Math.PI * 1.35) * 7.5 * birdLift;
+      swoopZ = (Math.cos(p * Math.PI * 1.15) - 1) * 4.5 * birdLift;
+    }
+
+    const lookAhead = 4.0 * (1 - birdLift * 0.85);
+    const focusX = state.player.x + fwdX * lookAhead;
+    const focusZ = state.player.z + fwdZ * lookAhead;
     this.camTarget.x += (focusX - this.camTarget.x) * alpha;
     this.camTarget.z += (focusZ - this.camTarget.z) * alpha;
 
-    // Close Hero default camera -> smoothly elevates to Tactical Recon (1) -> Bird's-Eye View (2)
-    let targetLookY = 0.9;
-    if (viewLevel >= 2) {
-      this.targetCamOffset.set(0, 27.5, 13.0);
-      targetLookY = 0.4;
-    } else if (viewLevel === 1) {
-      this.targetCamOffset.set(0, 18.5, 13.5);
-      targetLookY = 0.6;
-    } else {
-      this.targetCamOffset.set(0, 11.2, 11.4);
-      targetLookY = 0.9;
+    const shoulderDist = 8.4 + 14.0 * birdLift;
+    const shoulderHeight = 5.4 + 32.5 * birdLift;
+    const shoulderRight = 1.15 * (1 - birdLift) + swoopX;
+    this.targetCamOffset.set(
+      (-fwdX * shoulderDist + rightX * shoulderRight) * aspectZoom,
+      shoulderHeight * aspectZoom,
+      (-fwdZ * shoulderDist + rightZ * shoulderRight + swoopZ) * aspectZoom
+    );
+    const targetLookY = 1.45 * (1 - birdLift) + 0.3 * birdLift;
+
+    const camAlpha = 1 - Math.exp(-(isBirdActive ? 5.5 : 8.0) * Math.max(0.001, dt));
+    this.camOffset.lerp(this.targetCamOffset, camAlpha);
+    this.camLookY += (targetLookY - this.camLookY) * camAlpha;
+
+    const desiredFov = 42 + 12 * birdLift;
+    if (Math.abs(this.camera.fov - desiredFov) > 0.15) {
+      this.camera.fov += (desiredFov - this.camera.fov) * Math.min(1, dt * 8);
+      this.camera.updateProjectionMatrix();
     }
-    const camYAlpha = 1 - Math.exp(-3.5 * Math.max(0.001, dt));
-    this.camOffset.lerp(this.targetCamOffset, camYAlpha);
-    this.camLookY += (targetLookY - this.camLookY) * camYAlpha;
 
     const inCinema = state.activeCutscene?.mode === 'cinematic';
     const targetZoom = state.activeCutscene && !inCinema ? state.activeCutscene.cameraZoom : 1.0;
     const zoomAlpha = 1 - Math.exp(-5.5 * Math.max(0.001, dt));
     this.cutsceneZoomFactor += (targetZoom - this.cutsceneZoomFactor) * zoomAlpha;
-    const totalZoom = aspectZoom * this.cutsceneZoomFactor;
+    const totalZoom = this.cutsceneZoomFactor;
 
     let sx = 0;
     let sz = 0;
     if (this.shakeTimer > 0 && !inCinema) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-      sx = Math.sin(state.elapsedSeconds * 65) * this.shakeStrength * (this.shakeTimer / 0.14);
-      sz = Math.cos(state.elapsedSeconds * 55) * this.shakeStrength * (this.shakeTimer / 0.14);
+      sx = Math.sin(state.elapsedSeconds * 65) * this.shakeStrength * (this.shakeTimer / 0.25);
+      sz = Math.cos(state.elapsedSeconds * 55) * this.shakeStrength * (this.shakeTimer / 0.25);
     }
 
     this.normalCamPos.set(
-      this.camTarget.x + this.camOffset.x * totalZoom + sx,
-      this.camTarget.y + this.camOffset.y * totalZoom,
-      this.camTarget.z + this.camOffset.z * totalZoom + sz
+      state.player.x + this.camOffset.x * totalZoom + sx,
+      this.camOffset.y * totalZoom,
+      state.player.z + this.camOffset.z * totalZoom + sz
     );
 
     const blendAlpha = 1 - Math.exp(-5.0 * Math.max(0.001, dt));
@@ -484,19 +512,42 @@ export class SceneManager {
     const smoothBlend =
       this.cinematicBlend * this.cinematicBlend * (3 - 2 * this.cinematicBlend);
 
+    let dutchRoll = 0;
     if (inCinema && state.activeCutscene) {
       this.cinemaClock += dt;
       const t = this.cinemaClock;
+      const shot = state.activeCutscene.beatIndex % 3;
       const focus = state.activeCutscene.cameraFocus;
       if (focus === 'boss' && state.boss && state.boss.active) {
-        this.lastCinemaLook.set(state.boss.x, 1.9, state.boss.z);
-        this.lastCinemaOffset.set(Math.sin(t * 0.45) * 2.5, 6.4, 11.2);
+        this.lastCinemaLook.set(state.boss.x, 2.2, state.boss.z);
+        if (shot === 0) {
+          this.lastCinemaOffset.set(Math.sin(t * 0.65) * 6.5, 4.8, Math.cos(t * 0.65) * 9.5);
+          dutchRoll = 0.045;
+        } else if (shot === 1) {
+          this.lastCinemaOffset.set(-5.2, 2.4 + Math.sin(t * 0.8) * 1.8, 8.8);
+          dutchRoll = -0.04;
+        } else {
+          this.lastCinemaOffset.set(Math.sin(t * 0.5) * 9.5, 8.4, 11.2);
+        }
       } else if (focus === 'arena') {
-        this.lastCinemaLook.set(0, 2.0, -4.0);
-        this.lastCinemaOffset.set(Math.sin(t * 0.25) * 9.5, 11.5, 17.5);
+        this.lastCinemaLook.set(state.player.x * 0.35, 2.2, state.player.z - 8.0);
+        this.lastCinemaOffset.set(Math.sin(t * 0.35) * 12.5, 11.5 - Math.sin(t * 0.4) * 3.0, 17.5);
+        dutchRoll = Math.sin(t * 0.4) * 0.03;
       } else {
-        this.lastCinemaLook.set(state.player.x, 1.2, state.player.z);
-        this.lastCinemaOffset.set(4.2 + Math.sin(t * 0.55) * 1.4, 5.4, 7.4);
+        this.lastCinemaLook.set(state.player.x, 1.3, state.player.z);
+        if (shot === 0) {
+          // Dramatic low 140-degree orbit around Kai with subtle Dutch tilt
+          const orb = t * 0.75 - 0.9;
+          this.lastCinemaOffset.set(Math.sin(orb) * 6.2, 3.6, Math.cos(orb) * 6.2);
+          dutchRoll = 0.04;
+        } else if (shot === 1) {
+          // Rising crane reveal from ground height
+          this.lastCinemaOffset.set(-4.4, 2.1 + (t % 4) * 1.1, 6.2);
+          dutchRoll = -0.035;
+        } else {
+          // High skyline swoop closing in on Kai
+          this.lastCinemaOffset.set(7.2 - Math.sin(t * 0.6) * 2.5, 7.6, 8.4);
+        }
       }
     }
 
@@ -512,6 +563,9 @@ export class SceneManager {
         smoothBlend
       );
       this.camera.lookAt(this.finalLookTarget);
+      if (Math.abs(dutchRoll) > 0.001) {
+        this.camera.rotateZ(dutchRoll * smoothBlend);
+      }
       return;
     }
 
@@ -519,9 +573,40 @@ export class SceneManager {
     this.camera.lookAt(this.camTarget.x, this.camLookY, this.camTarget.z);
   }
 
-  private syncPlayer(player: PlayerState, elapsed: number, _dt: number): void {
+  private syncPlayer(
+    player: PlayerState,
+    weapons: WeaponLoadoutState,
+    elapsed: number,
+    _dt: number
+  ): void {
     const angle = Math.atan2(player.facingX, player.facingZ);
     this.playerVisual.group.rotation.y = angle;
+
+    // Visible Gun Upgrades, Recoil Kickback & Muzzle Flash
+    const hasLeftGun = weapons.pulseBolt.projectileCount > 1;
+    const hasRailBarrel =
+      weapons.pulseBolt.pierce > 0 ||
+      weapons.pulseBolt.evolved ||
+      weapons.pulseBolt.damage > 20;
+    const recoilNorm = Math.max(0, Math.min(1, (player.gunRecoilTimer ?? 0) / 0.14));
+
+    if (this.playerVisual.rightGunGroup) {
+      this.playerVisual.rightGunGroup.position.z = 0.28 - recoilNorm * 0.12;
+      this.playerVisual.rightGunGroup.rotation.x = -recoilNorm * 0.35;
+    }
+    if (this.playerVisual.railUpgradeGroup) {
+      this.playerVisual.railUpgradeGroup.visible = hasRailBarrel;
+    }
+    if (this.playerVisual.muzzleFlashMesh) {
+      this.playerVisual.muzzleFlashMesh.visible = recoilNorm > 0.55;
+      const fs = 0.9 + recoilNorm * 0.7;
+      this.playerVisual.muzzleFlashMesh.scale.set(fs, fs, fs);
+    }
+    if (this.playerVisual.leftGunGroup) {
+      this.playerVisual.leftGunGroup.visible = hasLeftGun;
+      this.playerVisual.leftGunGroup.position.z = 0.24 - recoilNorm * 0.12;
+      this.playerVisual.leftGunGroup.rotation.x = -recoilNorm * 0.35;
+    }
 
     const speed = Math.hypot(player.vx, player.vz);
     let bob = 0;

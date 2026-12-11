@@ -11,6 +11,10 @@ interface HudProps {
   onJoystickMove: (x: number, z: number) => void;
   onDash: () => void;
   onJump: () => void;
+  onBirdEye?: () => void;
+  onEarthquake?: () => void;
+  onLookDrag?: (dx: number) => void;
+  onTouchFire?: (held: boolean) => void;
 }
 
 export const Hud: React.FC<HudProps> = ({
@@ -19,10 +23,16 @@ export const Hud: React.FC<HudProps> = ({
   onPause,
   onJoystickMove,
   onDash,
-  onJump
+  onJump,
+  onBirdEye,
+  onEarthquake,
+  onLookDrag,
+  onTouchFire
 }) => {
   const joyRef = useRef<HTMLDivElement | null>(null);
   const activePointerId = useRef<number | null>(null);
+  const lookPointerId = useRef<number | null>(null);
+  const lookLastX = useRef<number>(0);
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const arenaDef = getArenaDefinition(snapshot.arenaId);
@@ -59,6 +69,39 @@ export const Hud: React.FC<HudProps> = ({
 
   return (
     <div className="hud-layer" data-testid="gameplay-hud">
+      {!hideControls && (
+        <>
+          <div className="aim-reticle" aria-hidden="true" />
+          <div
+            className="touch-look-zone"
+            onPointerDown={(e) => {
+              if (e.pointerType !== 'touch') return;
+              lookPointerId.current = e.pointerId;
+              lookLastX.current = e.clientX;
+              onTouchFire?.(true);
+            }}
+            onPointerMove={(e) => {
+              if (e.pointerType !== 'touch' || lookPointerId.current !== e.pointerId) return;
+              const dx = e.clientX - lookLastX.current;
+              lookLastX.current = e.clientX;
+              if (Math.abs(dx) > 0.2) {
+                onLookDrag?.(dx * 1.45);
+              }
+            }}
+            onPointerUp={(e) => {
+              if (lookPointerId.current === e.pointerId) {
+                lookPointerId.current = null;
+                onTouchFire?.(false);
+              }
+            }}
+            onPointerCancel={() => {
+              lookPointerId.current = null;
+              onTouchFire?.(false);
+            }}
+          />
+        </>
+      )}
+
       {/* Top Bar */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div className="hud-top-row">
@@ -396,7 +439,47 @@ export const Hud: React.FC<HudProps> = ({
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+            <button
+              type="button"
+              data-testid="earthquake-button"
+              className={`quake-btn hud-interactive ${snapshot.earthquakeReady ? 'ready' : 'cooling'}`}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onEarthquake?.();
+              }}
+            >
+              <span>QUAKE</span>
+              <span className="tabular" style={{ fontSize: 9 }}>
+                {snapshot.earthquakeReady
+                  ? 'READY'
+                  : `${snapshot.earthquakeCharge}/${snapshot.earthquakeMaxCharge}`}
+              </span>
+            </button>
+
+            {snapshot.birdEyeUnlocked && (
+              <button
+                type="button"
+                data-testid="bird-eye-button"
+                className={`sky-btn hud-interactive ${
+                  snapshot.birdEyeActive ? 'active' : snapshot.birdEyeReady ? '' : 'cooling'
+                }`}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  onBirdEye?.();
+                }}
+              >
+                <span>SKY</span>
+                <span className="tabular" style={{ fontSize: 9 }}>
+                  {snapshot.birdEyeActive
+                    ? `${snapshot.birdEyeRemaining.toFixed(1)}s`
+                    : snapshot.birdEyeReady
+                      ? '3s'
+                      : `${Math.round(snapshot.birdEyeCooldownRatio * 100)}%`}
+                </span>
+              </button>
+            )}
+
             {snapshot.jumpUnlocked && (
               <button
                 type="button"

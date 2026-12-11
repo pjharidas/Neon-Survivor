@@ -66,7 +66,7 @@ export const RUN_START_BEAT: StoryCutsceneBeat = {
 
 export const RUN_START_SEQUENCE: StoryCutsceneSequence = {
   id: 'run_start',
-  title: 'PROLOGUE // LIGHTS OUT',
+  title: 'CHAPTER I // LIGHTS OUT',
   mode: 'cinematic',
   slowMoScale: 0,
   cameraFocus: 'player',
@@ -77,12 +77,38 @@ export const RUN_START_SEQUENCE: StoryCutsceneSequence = {
       speaker: 'kai_rookie',
       speakerName: 'KAI',
       speakerRole: 'LOWER CITY MECHANIC',
-      line: 'Stay by the clinic, Mina. My pulse blasters are charged—I am breaking into the Power Plant right now.',
-      durationSeconds: 4.2,
+      line: 'I rebuilt Dad’s old Pulse Blaster right into my jacket glove. Tell the clinic to hang on—I’m breaking the Outskirts Gate open.',
+      durationSeconds: 4.3,
       cameraZoom: 0.7,
       slowMoScale: 0,
       cameraFocus: 'player',
       portraitPath: PORTRAIT_PATHS.kai_rookie,
+      accent: 'cyan'
+    },
+    {
+      id: 'run_start_3',
+      speaker: 'vex',
+      speakerName: 'VEX // ENGINEER',
+      speakerRole: 'EX-PLANT ENGINEER',
+      line: 'Kai, it’s Vex on your dad’s old band! Hold the Gate yard until I crack the North Skybridge locks—then sprint straight through!',
+      durationSeconds: 4.3,
+      cameraZoom: 0.72,
+      slowMoScale: 0,
+      cameraFocus: 'arena',
+      portraitPath: PORTRAIT_PATHS.vex,
+      accent: 'orange'
+    },
+    {
+      id: 'run_start_4',
+      speaker: 'grid_ghost',
+      speakerName: 'GRID GHOST',
+      speakerRole: 'UNDERGROUND CABLE HACKER',
+      line: 'Telemetry spliced. I’m masking your signature for forty seconds—keep your gun hot and aim with everything you’ve got.',
+      durationSeconds: 3.9,
+      cameraZoom: 0.7,
+      slowMoScale: 0,
+      cameraFocus: 'player',
+      portraitPath: PORTRAIT_PATHS.grid_ghost,
       accent: 'cyan'
     }
   ]
@@ -265,7 +291,7 @@ export const FOUNDRY_BREAKER_SPAWN_SEQUENCE: StoryCutsceneSequence = {
       speaker: 'warden',
       speakerName: 'WARDEN-09',
       speakerRole: 'PLANT SECURITY AI',
-      line: 'Gate breach detected. Heavy Crusher Unit—smash the trespasser before he reaches the tunnels.',
+      line: 'Sector breach verified. Deploying Foundry Breaker—crush the mechanic before the Skybridge seals open.',
       durationSeconds: 3.8,
       cameraZoom: 0.72,
       slowMoScale: 0,
@@ -273,8 +299,35 @@ export const FOUNDRY_BREAKER_SPAWN_SEQUENCE: StoryCutsceneSequence = {
       portraitPath: PORTRAIT_PATHS.warden,
       accent: 'orange'
     },
-    FOUNDRY_BREAKER_SPAWN_BEAT
+    FOUNDRY_BREAKER_SPAWN_BEAT,
+    {
+      id: 'breaker_kai',
+      speaker: 'kai_rookie',
+      speakerName: 'KAI',
+      speakerRole: 'LOWER CITY MECHANIC',
+      line: 'Twice my size and twice as loud... good thing Dad’s blueprints left its smelter vents wide open!',
+      durationSeconds: 3.6,
+      cameraZoom: 0.72,
+      slowMoScale: 0,
+      cameraFocus: 'player',
+      portraitPath: PORTRAIT_PATHS.kai_rookie,
+      accent: 'cyan'
+    }
   ]
+};
+
+export const FOUNDRY_BREAKER_PHASE2_BEAT: StoryCutsceneBeat = {
+  id: 'breaker_phase2',
+  speaker: 'vex',
+  speakerName: 'VEX // ENGINEER',
+  speakerRole: 'EX-PLANT ENGINEER',
+  line: 'Armor cracked! Foundry Breaker is venting emergency steam—watch its faster hydraulic charges!',
+  durationSeconds: 3.0,
+  cameraZoom: 0.85,
+  slowMoScale: 0.82,
+  cameraFocus: 'boss',
+  portraitPath: PORTRAIT_PATHS.vex,
+  accent: 'orange'
 };
 
 export const FOUNDRY_BREAKER_DEFEAT_BEAT: StoryCutsceneBeat = {
@@ -318,15 +371,42 @@ export const AERIAL_HARVESTER_SPAWN_SEQUENCE: StoryCutsceneSequence = {
       speaker: 'mina',
       speakerName: 'MINA // SISTER',
       speakerRole: 'LOWER CITY RADIO',
-      line: 'That flying drone is draining power straight out of our block! Shoot it out of the air, Kai!',
-      durationSeconds: 3.8,
+      line: 'That hovering siphon is stealing every amp straight out of our clinic! Blast it out of the Foundry!',
+      durationSeconds: 3.9,
       cameraZoom: 0.72,
       slowMoScale: 0,
       cameraFocus: 'boss',
       portraitPath: PORTRAIT_PATHS.mina,
       accent: 'cyan'
+    },
+    {
+      id: 'harvester_ghost',
+      speaker: 'grid_ghost',
+      speakerName: 'GRID GHOST',
+      speakerRole: 'UNDERGROUND CABLE HACKER',
+      line: 'I’ve unlocked Sky Lance auto-tracking on your glove. Stay behind cover pillars when it sweeps!',
+      durationSeconds: 3.7,
+      cameraZoom: 0.72,
+      slowMoScale: 0,
+      cameraFocus: 'player',
+      portraitPath: PORTRAIT_PATHS.grid_ghost,
+      accent: 'magenta'
     }
   ]
+};
+
+export const AERIAL_HARVESTER_PHASE2_BEAT: StoryCutsceneBeat = {
+  id: 'harvester_phase2',
+  speaker: 'mina',
+  speakerName: 'MINA // SISTER',
+  speakerRole: 'LOWER CITY RADIO',
+  line: 'Turbines destabilizing! Watch out—it’s calling extra Sentry drones into the chamber!',
+  durationSeconds: 3.0,
+  cameraZoom: 0.85,
+  slowMoScale: 0.82,
+  cameraFocus: 'boss',
+  portraitPath: PORTRAIT_PATHS.mina,
+  accent: 'magenta'
 };
 
 export const AERIAL_HARVESTER_DEFEAT_BEAT: StoryCutsceneBeat = {
@@ -369,8 +449,8 @@ export const BOSS_SPAWN_SEQUENCE: StoryCutsceneSequence = {
       speaker: 'warden',
       speakerName: 'WARDEN-09',
       speakerRole: 'PLANT SECURITY AI',
-      line: 'Lower City is waste. Only the Upper Towers deserve light. I will destroy you here.',
-      durationSeconds: 4.2,
+      line: 'Lower City burns wattage without profit. The Upper Towers paid for eternal daylight. Your mechanic’s rebellion ends here.',
+      durationSeconds: 4.3,
       cameraZoom: 0.7,
       slowMoScale: 0,
       cameraFocus: 'boss',
@@ -379,12 +459,25 @@ export const BOSS_SPAWN_SEQUENCE: StoryCutsceneSequence = {
     },
     BOSS_SPAWN_BEAT,
     {
+      id: 'boss_spawn_mina',
+      speaker: 'mina',
+      speakerName: 'MINA // SISTER',
+      speakerRole: 'LOWER CITY RADIO',
+      line: 'Half the neighborhood can hear the reactor shaking—we’re all counting on you, brother!',
+      durationSeconds: 3.8,
+      cameraZoom: 0.72,
+      slowMoScale: 0,
+      cameraFocus: 'player',
+      portraitPath: PORTRAIT_PATHS.mina,
+      accent: 'cyan'
+    },
+    {
       id: 'boss_spawn_3',
       speaker: 'kai_awakened',
       speakerName: 'KAI // FULL POWER',
       speakerRole: 'LOWER CITY FIGHTER',
-      line: 'Not anymore! Smash the Warden and pull the main switch!',
-      durationSeconds: 3.6,
+      line: 'Light belongs to everyone down below! Time to melt your core and throw the main breaker!',
+      durationSeconds: 3.7,
       cameraZoom: 0.72,
       slowMoScale: 0,
       cameraFocus: 'player',
@@ -482,7 +575,7 @@ export const VICTORY_FINALE_SEQUENCE: StoryCutsceneSequence = {
       speaker: 'kai_awakened',
       speakerName: 'KAI',
       speakerRole: 'LOWER CITY MECHANIC',
-      line: 'The boss is down—throwing the main power lever now! Mina, do you see anything down there?',
+      line: 'Warden-09’s lock is shattered! Gripping the main breaker handle—sending full megawatts back to Sector 9 now!',
       durationSeconds: 4.3,
       cameraZoom: 0.68,
       slowMoScale: 0,
@@ -495,13 +588,39 @@ export const VICTORY_FINALE_SEQUENCE: StoryCutsceneSequence = {
       speaker: 'mina',
       speakerName: 'MINA // SISTER',
       speakerRole: 'LOWER CITY RADIO',
-      line: 'Kai... every block just lit up! The clinic is safe, and the whole city is shining!',
-      durationSeconds: 4.6,
+      line: 'Kai... every single block just burst into neon! Clinic monitors are roaring back—everyone down here is cheering!',
+      durationSeconds: 4.5,
       cameraZoom: 0.66,
       slowMoScale: 0,
       cameraFocus: 'arena',
       portraitPath: PORTRAIT_PATHS.mina,
       accent: 'cyan'
+    },
+    {
+      id: 'victory_3',
+      speaker: 'vex',
+      speakerName: 'VEX // ENGINEER',
+      speakerRole: 'EX-PLANT ENGINEER',
+      line: 'Your dad would’ve been proud, kid. You rebuilt his scrap blaster and beat the fortress he spent ten years fearing.',
+      durationSeconds: 4.2,
+      cameraZoom: 0.7,
+      slowMoScale: 0,
+      cameraFocus: 'player',
+      portraitPath: PORTRAIT_PATHS.vex,
+      accent: 'orange'
+    },
+    {
+      id: 'victory_4',
+      speaker: 'grid_ghost',
+      speakerName: 'GRID GHOST',
+      speakerRole: 'UNDERGROUND CABLE HACKER',
+      line: 'Root access transferred to Lower City Commons. The grid belongs to the streets again, survivor.',
+      durationSeconds: 4.0,
+      cameraZoom: 0.68,
+      slowMoScale: 0,
+      cameraFocus: 'arena',
+      portraitPath: PORTRAIT_PATHS.grid_ghost,
+      accent: 'magenta'
     }
   ]
 };
@@ -511,7 +630,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
     case 'foundry_conduits':
       return {
         id: 'intro_foundry_conduits',
-        title: 'ARENA II // POWER TUNNELS',
+        title: 'CHAPTER II // MOLTEN FORGE TUNNELS',
         mode: 'cinematic',
         slowMoScale: 0,
         cameraFocus: 'player',
@@ -521,7 +640,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             speaker: 'vex',
             speakerName: 'VEX // ENGINEER',
             speakerRole: 'EX-PLANT ENGINEER',
-            line: 'Careful in here, Kai—live floor rails flash orange before frying, and flying drones patrol overhead!',
+            line: 'Welcome to the Smelting Tunnels. Your father and I wired these furnaces before Warden-09 hijacked the control room.',
             durationSeconds: 4.3,
             cameraZoom: 0.72,
             slowMoScale: 0,
@@ -530,12 +649,38 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             accent: 'orange'
           },
           {
+            id: 'fc_intro_ghost',
+            speaker: 'grid_ghost',
+            speakerName: 'GRID GHOST',
+            speakerRole: 'UNDERGROUND CABLE HACKER',
+            line: 'Heat rails flash amber before firing—use Jump (Tab) to vault beams and grab the speed pads along the catwalk.',
+            durationSeconds: 4.1,
+            cameraZoom: 0.7,
+            slowMoScale: 0,
+            cameraFocus: 'arena',
+            portraitPath: PORTRAIT_PATHS.grid_ghost,
+            accent: 'cyan'
+          },
+          {
+            id: 'fc_intro_mina',
+            speaker: 'mina',
+            speakerName: 'MINA // SISTER',
+            speakerRole: 'LOWER CITY RADIO',
+            line: 'Substation 4 lights already flickered on! Clear these tunnels and the Aerial Harvester won’t stand a chance.',
+            durationSeconds: 3.9,
+            cameraZoom: 0.7,
+            slowMoScale: 0,
+            cameraFocus: 'player',
+            portraitPath: PORTRAIT_PATHS.mina,
+            accent: 'cyan'
+          },
+          {
             id: 'fc_intro_kai',
             speaker: 'kai_rookie',
             speakerName: 'KAI',
             speakerRole: 'LOWER CITY MECHANIC',
-            line: 'My jump thrusters and anti-air cannon are ready. Let’s take out that Aerial Harvester.',
-            durationSeconds: 3.9,
+            line: 'Blasters spun up, thrusters hot. Let’s take out that Aerial Harvester!',
+            durationSeconds: 3.6,
             cameraZoom: 0.7,
             slowMoScale: 0,
             cameraFocus: 'player',
@@ -547,7 +692,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
     case 'reactor_core':
       return {
         id: 'intro_reactor_core',
-        title: 'ARENA III // MAIN GENERATOR',
+        title: 'CHAPTER III // ULTRAVIOLET CORE',
         mode: 'cinematic',
         slowMoScale: 0,
         cameraFocus: 'player',
@@ -557,8 +702,8 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             speaker: 'mina',
             speakerName: 'MINA // SISTER',
             speakerRole: 'LOWER CITY RADIO',
-            line: 'You made it to the Main Generator! Jump over the spinning laser beam and stand by the corner pylons to recharge your shield!',
-            durationSeconds: 4.5,
+            line: 'Two whole blocks are lit! You made it to the Ultraviolet Generator—stand beside corner pylons to recharge your shield!',
+            durationSeconds: 4.4,
             cameraZoom: 0.7,
             slowMoScale: 0,
             cameraFocus: 'player',
@@ -566,12 +711,38 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             accent: 'magenta'
           },
           {
+            id: 'rc_intro_vex',
+            speaker: 'vex',
+            speakerName: 'VEX // ENGINEER',
+            speakerRole: 'EX-PLANT ENGINEER',
+            line: 'Warden-09 lives inside that north vault. It locked Lower City out so Upper Tower skyscrapers never dim for a millisecond.',
+            durationSeconds: 4.2,
+            cameraZoom: 0.7,
+            slowMoScale: 0,
+            cameraFocus: 'arena',
+            portraitPath: PORTRAIT_PATHS.vex,
+            accent: 'orange'
+          },
+          {
+            id: 'rc_intro_ghost',
+            speaker: 'grid_ghost',
+            speakerName: 'GRID GHOST',
+            speakerRole: 'UNDERGROUND CABLE HACKER',
+            line: 'Careful—rotating sweeper lasers and mine weavers guard the Core Run. Take cover behind reinforced walls!',
+            durationSeconds: 4.0,
+            cameraZoom: 0.7,
+            slowMoScale: 0,
+            cameraFocus: 'player',
+            portraitPath: PORTRAIT_PATHS.grid_ghost,
+            accent: 'magenta'
+          },
+          {
             id: 'rc_intro_kai',
             speaker: 'kai_awakened',
             speakerName: 'KAI // OVERCHARGED',
             speakerRole: 'LOWER CITY FIGHTER',
-            line: 'Warden-09 is waiting at the far end. Time to shut it down and give power back to Lower City.',
-            durationSeconds: 3.8,
+            line: 'We’re ending this blackout tonight. Open the breach lane and bring me Warden-09!',
+            durationSeconds: 3.7,
             cameraZoom: 0.7,
             slowMoScale: 0,
             cameraFocus: 'player',
@@ -583,7 +754,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
     case 'apex_blackout':
       return {
         id: 'intro_apex_blackout',
-        title: 'ARENA IV // BLACKOUT OVERRIDE',
+        title: 'CHAPTER IV // BLACKOUT OVERRIDE',
         mode: 'cinematic',
         slowMoScale: 0,
         cameraFocus: 'arena',
@@ -593,8 +764,8 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             speaker: 'warden',
             speakerName: 'WARDEN-09 APEX',
             speakerRole: 'PLANT SECURITY AI',
-            line: 'MAXIMUM SECURITY TRIGGERED. DUAL SWEEPERS AND HEAT ZONES ACTIVE. PREPARE FOR ERASURE.',
-            durationSeconds: 4.3,
+            line: 'BLACKOUT OVERRIDE INITIATED. DUAL SWEEPERS, THERMAL ZONES, AND APEX PATROLS LOCKED ON TARGET.',
+            durationSeconds: 4.2,
             cameraZoom: 0.7,
             slowMoScale: 0,
             cameraFocus: 'arena',
@@ -602,12 +773,38 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             accent: 'orange'
           },
           {
+            id: 'ab_intro_ghost',
+            speaker: 'grid_ghost',
+            speakerName: 'GRID GHOST',
+            speakerRole: 'UNDERGROUND CABLE HACKER',
+            line: 'Security firewalls burnt off my relay—every turret in the Foundry just switched to Crimson Alert!',
+            durationSeconds: 3.9,
+            cameraZoom: 0.7,
+            slowMoScale: 0,
+            cameraFocus: 'arena',
+            portraitPath: PORTRAIT_PATHS.grid_ghost,
+            accent: 'orange'
+          },
+          {
+            id: 'ab_intro_vex',
+            speaker: 'vex',
+            speakerName: 'VEX // ENGINEER',
+            speakerRole: 'EX-PLANT ENGINEER',
+            line: 'Every upgrade matters here, Kai. Stack your spinning discs, use pillar cover, and unleash Earthquake when 500 bots fall!',
+            durationSeconds: 4.1,
+            cameraZoom: 0.72,
+            slowMoScale: 0,
+            cameraFocus: 'player',
+            portraitPath: PORTRAIT_PATHS.vex,
+            accent: 'cyan'
+          },
+          {
             id: 'ab_intro_mina',
             speaker: 'mina',
             speakerName: 'MINA // SISTER',
             speakerRole: 'LOWER CITY RADIO',
-            line: 'Everything is turned up to max in here! Pick bold upgrades, stay light on your feet, and break Warden-09!',
-            durationSeconds: 4.0,
+            line: 'Win or lose, you’re Lower City’s hero, Kai. Break Warden-09 Apex once and for all!',
+            durationSeconds: 3.8,
             cameraZoom: 0.72,
             slowMoScale: 0,
             cameraFocus: 'player',
@@ -620,6 +817,143 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
     default:
       return RUN_START_SEQUENCE;
   }
+}
+
+export function getCorridorBreachBeat(arenaId: ArenaId): StoryCutsceneBeat {
+  switch (arenaId) {
+    case 'foundry_conduits':
+      return {
+        id: 'corridor_foundry',
+        speaker: 'vex',
+        speakerName: 'VEX // ENGINEER',
+        speakerRole: 'EX-PLANT ENGINEER',
+        line: 'Blast Gate 1 cracked open! Sprint the Smelter Catwalk—use cover blocks against aerial ambushes!',
+        durationSeconds: 3.2,
+        cameraZoom: 0.88,
+        slowMoScale: 0.9,
+        cameraFocus: 'player',
+        portraitPath: PORTRAIT_PATHS.vex,
+        accent: 'orange'
+      };
+    case 'reactor_core':
+      return {
+        id: 'corridor_reactor',
+        speaker: 'grid_ghost',
+        speakerName: 'GRID GHOST',
+        speakerRole: 'UNDERGROUND CABLE HACKER',
+        line: 'Conduit Bridge unlocked! Push north through the defense line straight to Warden-09’s vault!',
+        durationSeconds: 3.2,
+        cameraZoom: 0.88,
+        slowMoScale: 0.9,
+        cameraFocus: 'player',
+        portraitPath: PORTRAIT_PATHS.grid_ghost,
+        accent: 'magenta'
+      };
+    case 'apex_blackout':
+      return {
+        id: 'corridor_apex',
+        speaker: 'mina',
+        speakerName: 'MINA // SISTER',
+        speakerRole: 'LOWER CITY RADIO',
+        line: 'Crimson Gauntlet is open! Run north, weave through the barricades, and strike the Apex Core!',
+        durationSeconds: 3.2,
+        cameraZoom: 0.88,
+        slowMoScale: 0.9,
+        cameraFocus: 'player',
+        portraitPath: PORTRAIT_PATHS.mina,
+        accent: 'orange'
+      };
+    case 'sector_9':
+    default:
+      return {
+        id: 'corridor_sector9',
+        speaker: 'grid_ghost',
+        speakerName: 'GRID GHOST',
+        speakerRole: 'UNDERGROUND CABLE HACKER',
+        line: 'North Gate unlocked! Sprint up the Skybridge Run—heavy bots ahead, vault or weave around barriers!',
+        durationSeconds: 3.2,
+        cameraZoom: 0.88,
+        slowMoScale: 0.9,
+        cameraFocus: 'player',
+        portraitPath: PORTRAIT_PATHS.grid_ghost,
+        accent: 'cyan'
+      };
+  }
+}
+
+export function getSectorClearedSequence(arenaId: ArenaId): StoryCutsceneSequence {
+  if (arenaId === 'sector_9') {
+    return {
+      id: 'sector_clear_9',
+      title: 'SECTOR I CLEARED // POWER RESTORED',
+      mode: 'cinematic',
+      slowMoScale: 0,
+      cameraFocus: 'arena',
+      beats: [
+        {
+          id: 'sc9_mina',
+          speaker: 'mina',
+          speakerName: 'MINA // SISTER',
+          speakerRole: 'LOWER CITY RADIO',
+          line: 'Clinic emergency lights just stabilized! You restored the Outskirts relay—get through that green portal into the Tunnels!',
+          durationSeconds: 4.1,
+          cameraZoom: 0.7,
+          slowMoScale: 0,
+          cameraFocus: 'arena',
+          portraitPath: PORTRAIT_PATHS.mina,
+          accent: 'cyan'
+        },
+        {
+          id: 'sc9_kai',
+          speaker: 'kai_rookie',
+          speakerName: 'KAI',
+          speakerRole: 'LOWER CITY MECHANIC',
+          line: 'That’s just sector one. Stepping through to the Power Tunnels—don’t go anywhere, Mina!',
+          durationSeconds: 3.6,
+          cameraZoom: 0.72,
+          slowMoScale: 0,
+          cameraFocus: 'player',
+          portraitPath: PORTRAIT_PATHS.kai_rookie,
+          accent: 'cyan'
+        }
+      ]
+    };
+  }
+  return {
+    id: 'sector_clear_fc',
+    title: 'SECTOR II CLEARED // CORE ACCESS',
+    mode: 'cinematic',
+    slowMoScale: 0,
+    cameraFocus: 'arena',
+    beats: [
+      {
+        id: 'scfc_vex',
+        speaker: 'vex',
+        speakerName: 'VEX // ENGINEER',
+        speakerRole: 'EX-PLANT ENGINEER',
+        line: 'Aerial Harvester down and Tunnels back online! The Extraction Portal leads straight into the Main Generator!',
+        durationSeconds: 4.1,
+        cameraZoom: 0.7,
+        slowMoScale: 0,
+        cameraFocus: 'arena',
+        portraitPath: PORTRAIT_PATHS.vex,
+        accent: 'magenta'
+      },
+      {
+        id: 'scfc_kai',
+        speaker: 'kai_awakened',
+        speakerName: 'KAI // OVERCHARGED',
+        speakerRole: 'LOWER CITY FIGHTER',
+        line: 'Warden-09 runs out of excuses in this next room. Moving in!',
+        durationSeconds: 3.6,
+        cameraZoom: 0.72,
+        slowMoScale: 0,
+        cameraFocus: 'player',
+        portraitPath: PORTRAIT_PATHS.kai_awakened,
+        accent: 'magenta'
+      }
+    ]
+  };
 }
 
 export function getLevelStoryBeat(level: number, evolutionStage: number): StoryCutsceneBeat {

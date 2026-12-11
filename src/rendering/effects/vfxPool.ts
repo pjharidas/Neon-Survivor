@@ -77,6 +77,8 @@ export class VfxPool {
   private readonly pulseBoltGeo: THREE.BufferGeometry;
   private readonly enemyBoltGeo: THREE.BufferGeometry;
   private readonly orbitBladeGeo: THREE.BufferGeometry;
+  private readonly orbitDiscHubGeo: THREE.BufferGeometry;
+  private readonly orbitDiscSawGeo: THREE.BufferGeometry;
   private readonly shardGeo: THREE.BufferGeometry;
   private readonly ringGeo: THREE.BufferGeometry;
   private readonly telegraphCircleGeo: THREE.BufferGeometry;
@@ -104,7 +106,7 @@ export class VfxPool {
 
   private readonly playerBolts: THREE.Mesh[] = [];
   private readonly enemyBolts: THREE.Mesh[] = [];
-  private readonly orbitBlades: THREE.Mesh[] = [];
+  private readonly orbitBlades: THREE.Group[] = [];
   private readonly orbitGuideRing: THREE.Mesh;
   private readonly playerShieldRing: THREE.Mesh;
   private readonly playerOverdriveRing: THREE.Mesh;
@@ -150,8 +152,9 @@ export class VfxPool {
     this.pulseBoltGeo = new THREE.OctahedronGeometry(0.26, 0);
     this.pulseBoltGeo.scale(0.68, 0.68, 2.2);
     this.enemyBoltGeo = new THREE.OctahedronGeometry(0.26, 0);
-    this.orbitBladeGeo = new THREE.OctahedronGeometry(0.32, 0);
-    this.orbitBladeGeo.scale(1.65, 0.45, 0.72);
+    this.orbitBladeGeo = new THREE.RingGeometry(0.3, 0.56, 8);
+    this.orbitDiscHubGeo = new THREE.CylinderGeometry(0.2, 0.24, 0.08, 8);
+    this.orbitDiscSawGeo = new THREE.TorusGeometry(0.42, 0.055, 4, 8);
     this.shardGeo = new THREE.TetrahedronGeometry(0.18, 0);
     this.ringGeo = new THREE.RingGeometry(0.82, 1.0, 24);
     this.telegraphCircleGeo = new THREE.CircleGeometry(1, 28);
@@ -236,14 +239,19 @@ export class VfxPool {
     }
 
     for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(this.orbitBladeGeo, this.orbitBladeMat);
+      const discGrp = new THREE.Group();
+      const hub = new THREE.Mesh(this.orbitDiscHubGeo, this.materials.charcoalArmor);
+      const blade = new THREE.Mesh(this.orbitBladeGeo, this.orbitBladeMat);
+      blade.rotation.x = -Math.PI / 2;
+      const sawTooth = new THREE.Mesh(this.orbitDiscSawGeo, this.orbitBladeMat);
+      sawTooth.rotation.x = Math.PI / 2;
       const halo = new THREE.Mesh(this.haloPlaneGeo, this.materials.glowCyanMat);
       halo.rotation.x = -Math.PI / 2;
-      halo.scale.set(1.85, 1.35, 1);
-      m.add(halo);
-      m.visible = false;
-      this.group.add(m);
-      this.orbitBlades.push(m);
+      halo.scale.set(1.9, 1.9, 1);
+      discGrp.add(hub, blade, sawTooth, halo);
+      discGrp.visible = false;
+      this.group.add(discGrp);
+      this.orbitBlades.push(discGrp);
     }
 
     this.orbitGuideRing = new THREE.Mesh(
@@ -852,6 +860,10 @@ export class VfxPool {
     this.orbitGuideRing.position.set(playerX, 0.08, playerZ);
     this.orbitGuideRing.scale.set(effectiveRadius, effectiveRadius, 1);
 
+    const discColor = orbit.evolved || orbit.damage >= 24 ? PALETTE.secondaryMagenta : PALETTE.primaryCyan;
+    this.orbitBladeMat.color.setHex(discColor);
+    const discScale = Math.max(1, Math.min(1.45, orbit.radius / 2.25));
+
     for (let i = 0; i < this.orbitBlades.length; i++) {
       const blade = this.orbitBlades[i];
       if (!blade) continue;
@@ -863,7 +875,8 @@ export class VfxPool {
           0.85,
           playerZ + Math.sin(a) * effectiveRadius
         );
-        blade.rotation.y = -a;
+        blade.rotation.y = orbit.angle * 9.0 + i;
+        blade.scale.set(discScale, 1, discScale);
       } else {
         blade.visible = false;
       }
@@ -1093,6 +1106,19 @@ export class VfxPool {
           this.spawnRing(ev.x, ev.z, PALETTE.xpTeal, 0.4, 1.8, 0.22);
           break;
         case 'upgrade_selected':
+          break;
+        case 'orbit_slice':
+          this.spawnBurst(ev.x, 0.78, ev.z, Math.round(5 * burstScale), 4.6, 0.22, 'cyan');
+          break;
+        case 'bird_eye_start':
+          this.spawnRing(0, 0, PALETTE.xpTeal, 0.6, 4.5, 0.4);
+          break;
+        case 'earthquake_trigger':
+          this.spawnBurst(ev.x, 1.0, ev.z, Math.round(36 * burstScale), 11.5, 0.72, 'orange');
+          this.spawnRing(ev.x, ev.z, 0xffd166, 0.8, 18.0, 0.65);
+          this.spawnRing(ev.x, ev.z, PALETTE.dangerOrange, 0.6, 13.0, 0.55);
+          this.spawnRing(ev.x, ev.z, PALETTE.criticalRed, 0.5, 8.0, 0.45);
+          this.spawnFlash(ev.x, 0.22, ev.z, PALETTE.dangerOrange, 2.0, 18.0, 0.55);
           break;
         case 'hero_evolved':
           this.spawnRing(ev.x, ev.z, PALETTE.primaryCyan, 0.6, 4.8, 0.45);
@@ -1386,6 +1412,8 @@ export class VfxPool {
     this.pulseBoltGeo.dispose();
     this.enemyBoltGeo.dispose();
     this.orbitBladeGeo.dispose();
+    this.orbitDiscHubGeo.dispose();
+    this.orbitDiscSawGeo.dispose();
     this.shardGeo.dispose();
     this.ringGeo.dispose();
     this.telegraphCircleGeo.dispose();

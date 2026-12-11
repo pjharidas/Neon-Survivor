@@ -18,6 +18,10 @@ export interface AnimatedEntityMesh {
   rightWing?: THREE.Object3D;
   leftLimb?: THREE.Object3D;
   rightLimb?: THREE.Object3D;
+  rightGunGroup?: THREE.Group;
+  leftGunGroup?: THREE.Group;
+  railUpgradeGroup?: THREE.Group;
+  muzzleFlashMesh?: THREE.Mesh;
   groundGlow?: THREE.Mesh;
 }
 
@@ -73,6 +77,10 @@ export class CharacterMeshFactory {
     wingBlade: THREE.BufferGeometry;
     crownHorn: THREE.BufferGeometry;
     haloRing: THREE.BufferGeometry;
+    gunBody: THREE.BufferGeometry;
+    gunBarrel: THREE.BufferGeometry;
+    railCoil: THREE.BufferGeometry;
+    muzzleFlash: THREE.BufferGeometry;
   };
 
   private scrapperGeos?: {
@@ -180,7 +188,11 @@ export class CharacterMeshFactory {
         visor: this.track(new THREE.BoxGeometry(0.42, 0.11, 0.24)),
         wingBlade: this.track(new THREE.BoxGeometry(0.75, 0.06, 0.18)),
         crownHorn: this.track(new THREE.ConeGeometry(0.07, 0.34, 4)),
-        haloRing: this.track(new THREE.TorusGeometry(0.56, 0.04, 4, 12))
+        haloRing: this.track(new THREE.TorusGeometry(0.56, 0.04, 4, 12)),
+        gunBody: this.track(new THREE.BoxGeometry(0.11, 0.14, 0.42)),
+        gunBarrel: this.track(new THREE.CylinderGeometry(0.032, 0.042, 0.34, 6)),
+        railCoil: this.track(new THREE.BoxGeometry(0.14, 0.07, 0.48)),
+        muzzleFlash: this.track(new THREE.OctahedronGeometry(0.11, 0))
       };
     }
 
@@ -248,11 +260,34 @@ export class CharacterMeshFactory {
     );
     thrusterMesh.scale.set(1.1, 1.0, 1.1);
 
-    // Humanized arms & warm skin hands
+    // Humanized arms & warm skin hands + 3D Pulse Blasters (evolving with gun upgrades)
     addPart(g.arm, this.materials.heroJacket, [-0.37, 1.12, 0.04], [0.18, 0, 0.16]);
     addPart(g.hand, this.materials.heroSkin, [-0.41, 0.86, 0.11]);
-    addPart(g.arm, this.materials.heroJacket, [0.37, 1.12, 0.04], [-0.18, 0, -0.16]);
-    addPart(g.hand, this.materials.heroSkin, [0.41, 0.86, -0.02]);
+    addPart(g.arm, this.materials.heroJacket, [0.37, 1.12, 0.08], [0.45, 0, -0.14]);
+    addPart(g.hand, this.materials.heroSkin, [0.41, 0.96, 0.18]);
+
+    const rightGunGroup = new THREE.Group();
+    rightGunGroup.position.set(0.41, 0.98, 0.28);
+    addPart(g.gunBody, this.materials.charcoalArmor, [0, 0, 0.04], undefined, rightGunGroup, false);
+    addPart(g.gunBarrel, this.materials.cyanEmissive, [0, 0.02, 0.24], [Math.PI / 2, 0, 0], rightGunGroup, false);
+
+    const railUpgradeGroup = new THREE.Group();
+    railUpgradeGroup.visible = false;
+    addPart(g.railCoil, this.materials.magentaEmissive, [0, 0.04, 0.26], undefined, railUpgradeGroup, false);
+    rightGunGroup.add(railUpgradeGroup);
+
+    const muzzleFlashMesh = new THREE.Mesh(g.muzzleFlash, this.materials.orangeEmissive);
+    muzzleFlashMesh.position.set(0, 0.02, 0.46);
+    muzzleFlashMesh.visible = false;
+    rightGunGroup.add(muzzleFlashMesh);
+    group.add(rightGunGroup);
+
+    const leftGunGroup = new THREE.Group();
+    leftGunGroup.position.set(-0.41, 0.92, 0.24);
+    leftGunGroup.visible = false;
+    addPart(g.gunBody, this.materials.charcoalArmor, [0, 0, 0.04], undefined, leftGunGroup, false);
+    addPart(g.gunBarrel, this.materials.magentaEmissive, [0, 0.02, 0.24], [Math.PI / 2, 0, 0], leftGunGroup, false);
+    group.add(leftGunGroup);
 
     // Humanized head group (scaled chibi -> heroic by SyncPlayer)
     const headGroup = new THREE.Group();
@@ -343,6 +378,10 @@ export class CharacterMeshFactory {
       rightWing,
       leftLimb: leftLegPivot,
       rightLimb: rightLegPivot,
+      rightGunGroup,
+      leftGunGroup,
+      railUpgradeGroup,
+      muzzleFlashMesh,
       groundGlow
     };
   }
@@ -793,10 +832,11 @@ export class CharacterMeshFactory {
     }
     const g = this.breakerGeos;
     const group = new THREE.Group();
+    group.scale.setScalar(1.48);
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
 
-    const groundGlow = this.addGroundGlow(group, 4.4, this.materials.glowOrangeMat);
+    const groundGlow = this.addGroundGlow(group, 6.2, this.materials.glowOrangeMat);
 
     const torso = new THREE.Mesh(g.body, this.materials.villainArmor);
     torso.position.set(0, 1.35, 0);
@@ -863,10 +903,11 @@ export class CharacterMeshFactory {
     }
     const g = this.harvesterGeos;
     const group = new THREE.Group();
+    group.scale.setScalar(1.52);
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
 
-    const groundGlow = this.addGroundGlow(group, 4.2, this.materials.glowMagentaMat);
+    const groundGlow = this.addGroundGlow(group, 6.0, this.materials.glowMagentaMat);
     const tether = new THREE.Mesh(g.tether, this.materials.violetEmissive);
     tether.position.set(0, -1.7, 0);
     group.add(tether);
@@ -926,10 +967,11 @@ export class CharacterMeshFactory {
     }
     const g = this.bossGeos;
     const group = new THREE.Group();
+    group.scale.setScalar(1.58);
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
 
-    const groundGlow = this.addGroundGlow(group, 5.6, this.materials.glowOrangeMat);
+    const groundGlow = this.addGroundGlow(group, 7.6, this.materials.glowOrangeMat);
 
     const addPart = (
       geo: THREE.BufferGeometry,

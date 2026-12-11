@@ -121,6 +121,8 @@ describe('Campaign Gauntlet Runner & Multi-Biome Arenas', () => {
     const events = sim.step(0.05, { moveX: 0, moveZ: 0, dashPressed: false });
     expect(events.some((e) => e.type === 'sector_unlocked' && e.arenaId === 'foundry_conduits')).toBe(true);
     expect(sim.sectorPhase).toBe('sector_exit');
+    expect(sim.activeCutscene?.mode).toBe('cinematic');
+    sim.dismissCutscene();
 
     // Step north into Extraction Portal -> seamlessly transitions to Sector 2 carrying upgrades & camera view
     const levelBeforeTransition = sim.player.level;
