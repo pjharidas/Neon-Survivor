@@ -75,8 +75,8 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(arena1Roll.some((u) => u.id === 'sky_lance_overclock')).toBe(false);
   });
 
-  it('applies exact buff and trade-off effects for all 21 upgrades including Bird’s-Eye View', () => {
-    expect(UPGRADE_POOL.length).toBe(21);
+  it('applies exact buff and trade-off effects for all 23 upgrades including Bird’s-Eye View and Gun Unlocks', () => {
+    expect(UPGRADE_POOL.length).toBe(23);
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(606),
       arenaId: 'foundry_conduits'
@@ -188,6 +188,12 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(sim.player.critChance).toBeCloseTo(baseCrit + 0.06, 3);
     expect(applyUpgrade('recon_optics', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.cameraViewLevel).toBe(2);
+
+    // Gun Unlocks: Neon SMG & Rail Cannon
+    expect(applyUpgrade('gun_unlock_smg', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.pulseBolt.unlockedGuns).toContain('neon_smg');
+    expect(applyUpgrade('gun_unlock_rail', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.pulseBolt.unlockedGuns).toContain('rail_cannon');
 
     sim.player.hp = 70;
     sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false });

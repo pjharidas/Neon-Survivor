@@ -65,6 +65,11 @@ test.describe('Neon Survivor Landscape Mobile E2E', () => {
     await expect(page.getByTestId('story-cutscene')).toBeHidden();
     await expect(page.getByTestId('gameplay-hud')).toBeVisible();
     await expect(page.getByTestId('hud-objective')).toBeVisible();
+    await expect(page.getByTestId('gun-rack')).toBeVisible();
+    await expect(page.getByTestId('fire-button')).toBeVisible();
+    await page.getByTestId('gun-slot-scatter_shotgun').click();
+    await expect(page.getByTestId('gun-slot-scatter_shotgun')).toHaveClass(/active/);
+    await page.getByTestId('gun-slot-pulse_rifle').click();
     await expect(page.getByTestId('hud-xp-hint')).toHaveCount(0);
     await expect(page.getByTestId('hud-momentum')).toHaveCount(0);
 

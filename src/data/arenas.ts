@@ -83,22 +83,22 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     corridorName: 'SKYBRIDGE RUN',
     bossChamberName: 'CRUSHER YARD',
     corridorBarricades: [
-      { x: -2.2, z: -29, halfW: 1.45, halfD: 0.75 },
-      { x: 2.2, z: -43, halfW: 1.45, halfD: 0.75 },
-      { x: -1.8, z: -56, halfW: 1.45, halfD: 0.75 }
+      { x: -2.8, z: -40, halfW: 1.75, halfD: 0.85 },
+      { x: 2.8, z: -54, halfW: 1.75, halfD: 0.85 },
+      { x: -2.4, z: -67, halfW: 1.75, halfD: 0.85 }
     ],
     corridorBoostPads: [
-      [2.5, -28],
-      [-2.5, -47]
+      [3.4, -38],
+      [-3.4, -58]
     ],
     bossChamberBoostPads: [
-      [-9, -84],
-      [9, -84]
+      [-13.5, -101.8],
+      [13.5, -101.8]
     ],
     corridorAmbushes: [
-      { id: 's9_amb1', triggerZ: -24, spawns: [{ archetype: 'scrapper', count: 4 }] },
-      { id: 's9_amb2', triggerZ: -39, spawns: [{ archetype: 'scrapper', count: 3 }, { archetype: 'needle', count: 2 }] },
-      { id: 's9_amb3', triggerZ: -54, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'scrapper', count: 3 }] }
+      { id: 's9_amb1', triggerZ: -34, spawns: [{ archetype: 'scrapper', count: 4 }] },
+      { id: 's9_amb2', triggerZ: -49, spawns: [{ archetype: 'scrapper', count: 3 }, { archetype: 'needle', count: 2 }] },
+      { id: 's9_amb3', triggerZ: -64, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'scrapper', count: 3 }] }
     ],
     bossKind: 'foundry_breaker',
     bossName: 'FOUNDRY BREAKER',
@@ -109,14 +109,14 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     enableJump: false,
     enableSkyLance: false,
     boostPadPositions: [
-      [-9.5, 0],
-      [9.5, 0]
+      [-13.5, 0],
+      [13.5, 0]
     ],
     hazards: {
       conduits: false,
-      cover: false,
-      pylons: false,
-      launchPad: false,
+      cover: true,
+      pylons: true,
+      launchPad: true,
       sweeper: false,
       dualSweeper: false,
       dangerZone: false
@@ -198,25 +198,25 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     corridorName: 'CONDUIT GAUNTLET',
     bossChamberName: 'SKY DECK',
     corridorBarricades: [
-      { x: 2.1, z: -28, halfW: 1.5, halfD: 0.8 },
-      { x: -2.1, z: -39, halfW: 1.5, halfD: 0.8 },
-      { x: 0, z: -52, halfW: 1.85, halfD: 0.85 }
+      { x: 2.8, z: -39, halfW: 1.75, halfD: 0.85 },
+      { x: -2.8, z: -52, halfW: 1.75, halfD: 0.85 },
+      { x: 0, z: -65, halfW: 2.0, halfD: 0.9 }
     ],
     corridorBoostPads: [
-      [-2.6, -27],
-      [2.6, -42],
-      [-2.6, -57]
+      [-3.5, -37],
+      [3.5, -53],
+      [-3.5, -67]
     ],
     bossChamberBoostPads: [
-      [-9.5, -77],
-      [9.5, -77],
-      [-9.5, -91],
-      [9.5, -91]
+      [-13.5, -93],
+      [13.5, -93],
+      [-13.5, -110.5],
+      [13.5, -110.5]
     ],
     corridorAmbushes: [
-      { id: 'fc_amb1', triggerZ: -25, spawns: [{ archetype: 'needle', count: 3 }, { archetype: 'sentry', count: 1 }] },
-      { id: 'fc_amb2', triggerZ: -40, spawns: [{ archetype: 'aegis_node', count: 1 }, { archetype: 'scrapper', count: 4 }, { archetype: 'sentry', count: 1 }] },
-      { id: 'fc_amb3', triggerZ: -55, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'sentry', count: 2 }] }
+      { id: 'fc_amb1', triggerZ: -35, spawns: [{ archetype: 'needle', count: 3 }, { archetype: 'sentry', count: 1 }] },
+      { id: 'fc_amb2', triggerZ: -50, spawns: [{ archetype: 'aegis_node', count: 1 }, { archetype: 'scrapper', count: 4 }, { archetype: 'sentry', count: 1 }] },
+      { id: 'fc_amb3', triggerZ: -65, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'sentry', count: 2 }] }
     ],
     bossKind: 'aerial_harvester',
     bossName: 'AERIAL HARVESTER',
@@ -227,16 +227,16 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     enableJump: true,
     enableSkyLance: true,
     boostPadPositions: [
-      [-8.5, -8.5],
-      [8.5, -8.5],
-      [-8.5, 8.5],
-      [8.5, 8.5]
+      [-12.0, -12.0],
+      [12.0, -12.0],
+      [-12.0, 12.0],
+      [12.0, 12.0]
     ],
     hazards: {
       conduits: true,
       cover: true,
-      pylons: false,
-      launchPad: false,
+      pylons: true,
+      launchPad: true,
       sweeper: false,
       dualSweeper: false,
       dangerZone: false
@@ -324,26 +324,26 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     corridorName: 'REACTOR CAUSEWAY',
     bossChamberName: 'WARDEN SANCTUM',
     corridorBarricades: [
-      { x: -2.0, z: -27, halfW: 1.55, halfD: 0.85 },
-      { x: 2.0, z: -38, halfW: 1.55, halfD: 0.85 },
-      { x: -2.0, z: -49, halfW: 1.55, halfD: 0.85 },
-      { x: 2.0, z: -59, halfW: 1.55, halfD: 0.85 }
+      { x: -2.6, z: -38, halfW: 1.75, halfD: 0.9 },
+      { x: 2.6, z: -49, halfW: 1.75, halfD: 0.9 },
+      { x: -2.6, z: -60, halfW: 1.75, halfD: 0.9 },
+      { x: 2.6, z: -70, halfW: 1.75, halfD: 0.9 }
     ],
     corridorBoostPads: [
-      [2.5, -27],
-      [-2.5, -43],
-      [2.5, -58]
+      [3.4, -37],
+      [-3.4, -54],
+      [3.4, -69]
     ],
     bossChamberBoostPads: [
-      [-9.5, -77],
-      [9.5, -77],
-      [-9.5, -91],
-      [9.5, -91]
+      [-13.5, -93],
+      [13.5, -93],
+      [-13.5, -110.5],
+      [13.5, -110.5]
     ],
     corridorAmbushes: [
-      { id: 'rc_amb1', triggerZ: -25, spawns: [{ archetype: 'scrapper', count: 4 }, { archetype: 'mine_weaver', count: 1 }] },
-      { id: 'rc_amb2', triggerZ: -41, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'aegis_node', count: 1 }, { archetype: 'sentry', count: 2 }] },
-      { id: 'rc_amb3', triggerZ: -56, spawns: [{ archetype: 'needle', count: 3, isElite: false }, { archetype: 'bulwark', count: 1, isElite: true }] }
+      { id: 'rc_amb1', triggerZ: -35, spawns: [{ archetype: 'scrapper', count: 4 }, { archetype: 'mine_weaver', count: 1 }] },
+      { id: 'rc_amb2', triggerZ: -51, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'aegis_node', count: 1 }, { archetype: 'sentry', count: 2 }] },
+      { id: 'rc_amb3', triggerZ: -66, spawns: [{ archetype: 'needle', count: 3, isElite: false }, { archetype: 'bulwark', count: 1, isElite: true }] }
     ],
     bossKind: 'reactor_warden',
     bossName: 'WARDEN-09',
@@ -354,10 +354,10 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     enableJump: true,
     enableSkyLance: true,
     boostPadPositions: [
-      [-8.5, -8.5],
-      [8.5, -8.5],
-      [-8.5, 8.5],
-      [8.5, 8.5]
+      [-12.0, -12.0],
+      [12.0, -12.0],
+      [-12.0, 12.0],
+      [12.0, 12.0]
     ],
     hazards: {
       conduits: true,
@@ -459,26 +459,26 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     corridorName: 'NIGHTMARE EXPRESSWAY',
     bossChamberName: 'APEX CORE',
     corridorBarricades: [
-      { x: 0, z: -28, halfW: 1.85, halfD: 0.85 },
-      { x: -2.3, z: -40, halfW: 1.5, halfD: 0.85 },
-      { x: 2.3, z: -51, halfW: 1.5, halfD: 0.85 },
-      { x: 0, z: -60, halfW: 1.85, halfD: 0.85 }
+      { x: 0, z: -38, halfW: 2.0, halfD: 0.9 },
+      { x: -2.8, z: -49, halfW: 1.75, halfD: 0.9 },
+      { x: 2.8, z: -60, halfW: 1.75, halfD: 0.9 },
+      { x: 0, z: -70, halfW: 2.0, halfD: 0.9 }
     ],
     corridorBoostPads: [
-      [-3.0, -28],
-      [3.0, -45],
-      [-3.0, -59]
+      [-3.8, -38],
+      [3.8, -55],
+      [-3.8, -70]
     ],
     bossChamberBoostPads: [
-      [-9.5, -77],
-      [9.5, -77],
-      [-9.5, -91],
-      [9.5, -91]
+      [-13.5, -93],
+      [13.5, -93],
+      [-13.5, -110.5],
+      [13.5, -110.5]
     ],
     corridorAmbushes: [
-      { id: 'ab_amb1', triggerZ: -25, spawns: [{ archetype: 'needle', count: 4 }, { archetype: 'mine_weaver', count: 2 }] },
-      { id: 'ab_amb2', triggerZ: -41, spawns: [{ archetype: 'bulwark', count: 1, isElite: true }, { archetype: 'aegis_node', count: 2 }, { archetype: 'sentry', count: 2 }] },
-      { id: 'ab_amb3', triggerZ: -56, spawns: [{ archetype: 'bulwark', count: 2 }, { archetype: 'sentry', count: 3 }] }
+      { id: 'ab_amb1', triggerZ: -35, spawns: [{ archetype: 'needle', count: 4 }, { archetype: 'mine_weaver', count: 2 }] },
+      { id: 'ab_amb2', triggerZ: -51, spawns: [{ archetype: 'bulwark', count: 1, isElite: true }, { archetype: 'aegis_node', count: 2 }, { archetype: 'sentry', count: 2 }] },
+      { id: 'ab_amb3', triggerZ: -66, spawns: [{ archetype: 'bulwark', count: 2 }, { archetype: 'sentry', count: 3 }] }
     ],
     bossKind: 'reactor_warden',
     bossName: 'WARDEN-09 APEX',
@@ -489,10 +489,10 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     enableJump: true,
     enableSkyLance: true,
     boostPadPositions: [
-      [-8.5, -8.5],
-      [8.5, -8.5],
-      [-8.5, 8.5],
-      [8.5, 8.5]
+      [-12.0, -12.0],
+      [12.0, -12.0],
+      [-12.0, 12.0],
+      [12.0, 12.0]
     ],
     hazards: {
       conduits: true,

@@ -54,6 +54,9 @@ export function buildUpgradeChoiceView(
   } else if (upgrade.id === 'nova_amplifier' && !weapons.novaBurst.unlocked) {
     isNewWeapon = true;
     statPreview = 'NEW WEAPON';
+  } else if (upgrade.id === 'gun_unlock_smg' || upgrade.id === 'gun_unlock_rail') {
+    isNewWeapon = true;
+    statPreview = 'NEW GUN';
   } else if (upgrade.id === 'jump_thrusters') {
     statPreview = player.jumpMaxHeight < 2.4 ? '2.6u Jump' : '3.3u Jump';
   } else if (upgrade.id === 'recon_optics') {
@@ -99,6 +102,8 @@ export function rollUpgradeChoices(
     const priorityIds: UpgradeId[] = [];
     if (!weapons.arcOrbit.unlocked) priorityIds.push('orbit_shard');
     if (!weapons.novaBurst.unlocked) priorityIds.push('nova_amplifier');
+    if (!weapons.pulseBolt.unlockedGuns.includes('neon_smg')) priorityIds.push('gun_unlock_smg');
+    if (!weapons.pulseBolt.unlockedGuns.includes('rail_cannon')) priorityIds.push('gun_unlock_rail');
     priorityIds.push('twin_discharge');
 
     const priorityCandidates = copy.filter((u) => priorityIds.includes(u.id));
@@ -262,6 +267,20 @@ export function applyUpgrade(
       weapons.pulseBolt.range = Math.round(weapons.pulseBolt.range * 1.12 * 10) / 10;
       weapons.skyLance.range = Math.round(weapons.skyLance.range * 1.12 * 10) / 10;
       player.critChance = Math.min(0.65, player.critChance + 0.06);
+      break;
+    case 'gun_unlock_smg':
+      if (!weapons.pulseBolt.unlockedGuns.includes('neon_smg')) {
+        weapons.pulseBolt.unlockedGuns.push('neon_smg');
+      }
+      weapons.pulseBolt.activeGun = 'neon_smg';
+      weapons.pulseBolt.cooldownTimer = Math.min(weapons.pulseBolt.cooldownTimer, 0.1);
+      break;
+    case 'gun_unlock_rail':
+      if (!weapons.pulseBolt.unlockedGuns.includes('rail_cannon')) {
+        weapons.pulseBolt.unlockedGuns.push('rail_cannon');
+      }
+      weapons.pulseBolt.activeGun = 'rail_cannon';
+      weapons.pulseBolt.cooldownTimer = Math.min(weapons.pulseBolt.cooldownTimer, 0.1);
       break;
   }
 

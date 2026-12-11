@@ -13,12 +13,15 @@ import { GameSimulation } from '../../src/gameplay/simulation';
 import {
   BOSS_CHAMBER_PILLARS,
   GATE_PILLAR_OBSTACLES,
+  GAUNTLET_LAYOUT,
   resolveMapObstacles
 } from '../../src/systems/levelLayout';
 import { applyUpgrade } from '../../src/systems/upgradeSystem';
+import { applyDamageToPlayer, updateCombat } from '../../src/systems/combatSystem';
+import type { SimEvent } from '../../src/core/types';
 
 describe('v3.0.0 Superpower, Bird-Eye Flyover, Bosses, Map Obstacles & Story', () => {
-  it('charges Earthquake at 500 kills, annihilates small bots, halves & pushes drones, damages bosses, and does not self-recharge', () => {
+  it('charges Earthquake at 100 kills, annihilates small bots, halves & pushes drones, damages bosses, and does not self-recharge', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(5001),
       bossSpawnSeconds: 9999
@@ -26,10 +29,10 @@ describe('v3.0.0 Superpower, Bird-Eye Flyover, Bosses, Map Obstacles & Story', (
     sim.startNewRun(5001, 'sector_9');
     sim.dismissCutscene();
 
-    // Refuses activation below 500 kills
-    sim.chargeEarthquakeForTest(499);
+    // Refuses activation below 100 kills
+    sim.chargeEarthquakeForTest(99);
     expect(sim.triggerEarthquake()).toBe(false);
-    expect(sim.player.earthquakeCharge).toBe(499);
+    expect(sim.player.earthquakeCharge).toBe(99);
 
     sim.enemies = [];
     const scrapper = sim.spawnEnemyForTest('scrapper');
@@ -59,7 +62,7 @@ describe('v3.0.0 Superpower, Bird-Eye Flyover, Bosses, Map Obstacles & Story', (
     sim.dismissCutscene();
     const startBossHp = sim.boss!.hp;
 
-    sim.chargeEarthquakeForTest(500);
+    sim.chargeEarthquakeForTest(100);
     const events = (() => {
       const ok = sim.triggerEarthquake();
       expect(ok).toBe(true);
@@ -184,5 +187,194 @@ describe('v3.0.0 Superpower, Bird-Eye Flyover, Bosses, Map Obstacles & Story', (
     }
     expect(getSectorClearedSequence('sector_9').beats.length).toBeGreaterThanOrEqual(2);
     expect(VICTORY_FINALE_SEQUENCE.beats.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('emits audible damage events on shield absorb (shield_hit), shield depletion (shield_break), and HP damage (player_hit)', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(3010),
+      bossSpawnSeconds: 9999
+    });
+    sim.startNewRun(3010, 'sector_9');
+    sim.dismissCutscene();
+
+    sim.player.maxShield = 30;
+    sim.player.shield = 30;
+    sim.player.invulnerableTimer = 0;
+
+    // 1) Partial shield absorb emits shield_hit (not silent)
+    const shieldHitEvents: SimEvent[] = [];
+    expect(applyDamageToPlayer(sim.player, 10, shieldHitEvents)).toBe(true);
+    expect(sim.player.shield).toBe(20);
+    expect(shieldHitEvents.some((e) => e.type === 'shield_hit')).toBe(true);
+    expect(shieldHitEvents.some((e) => e.type === 'shield_break')).toBe(false);
+    expect(shieldHitEvents.some((e) => e.type === 'player_hit')).toBe(false);
+
+    // 2) Full remaining shield depleted exactly emits shield_break without player_hit
+    sim.player.invulnerableTimer = 0;
+    const shieldBreakEvents: SimEvent[] = [];
+    expect(applyDamageToPlayer(sim.player, 20, shieldBreakEvents)).toBe(true);
+    expect(sim.player.shield).toBe(0);
+    expect(shieldBreakEvents.some((e) => e.type === 'shield_break')).toBe(true);
+    expect(shieldBreakEvents.some((e) => e.type === 'shield_hit')).toBe(false);
+
+    // 3) Unshielded hit emits player_hit
+    sim.player.invulnerableTimer = 0;
+    const hpHitEvents: SimEvent[] = [];
+    expect(applyDamageToPlayer(sim.player, 12, hpHitEvents)).toBe(true);
+    expect(hpHitEvents.some((e) => e.type === 'player_hit')).toBe(true);
+  });
+
+  it('provides switchable 3D gun arsenal, unlock upgrades, aim lock, and vertical cameraPitch aiming', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(3100),
+      bossSpawnSeconds: 9999
+    });
+    sim.startNewRun(3100, 'sector_9');
+    sim.dismissCutscene();
+
+    // Starts with Pulse Carbine active & Scatter Shotgun unlocked
+    expect(sim.weapons.pulseBolt.activeGun).toBe('pulse_rifle');
+    expect(sim.weapons.pulseBolt.unlockedGuns).toEqual(['pulse_rifle', 'scatter_shotgun']);
+
+    // Cycle to Scatter Shotgun -> emits gun_switch & fires 5-pellet volley when holding fire
+    sim.weapons.pulseBolt.cooldownTimer = 0;
+    const switchEvents = sim.step(0.05, {
+      moveX: 0,
+      moveZ: 0,
+      dashPressed: false,
+      cycleGunDelta: 1,
+      fireHeld: true
+    });
+    expect(sim.weapons.pulseBolt.activeGun).toBe('scatter_shotgun');
+    expect(switchEvents.some((e) => e.type === 'gun_switch' && e.gunType === 'scatter_shotgun')).toBe(true);
+    expect(switchEvents.some((e) => e.type === 'pulse_fire' && e.gunType === 'scatter_shotgun')).toBe(true);
+    expect(sim.projectiles.filter((p) => p.fromPlayer && p.gunType === 'scatter_shotgun').length).toBe(5);
+    expect(sim.player.gunAimLockTimer).toBeGreaterThan(0);
+
+    // Unlock Neon SMG & Rail Cannon via upgrade cards
+    const smgStacks: Record<string, number> = {};
+    expect(applyUpgrade('gun_unlock_smg', sim.player, sim.weapons, smgStacks)).toBe(true);
+    expect(sim.weapons.pulseBolt.unlockedGuns).toContain('neon_smg');
+    expect(sim.weapons.pulseBolt.activeGun).toBe('neon_smg');
+
+    expect(applyUpgrade('gun_unlock_rail', sim.player, sim.weapons, smgStacks)).toBe(true);
+    expect(sim.weapons.pulseBolt.unlockedGuns).toContain('rail_cannon');
+    expect(sim.weapons.pulseBolt.activeGun).toBe('rail_cannon');
+
+    // Vertical look clamping [-0.42, 0.88] + looking up pitches manual shots upward (hitsFlying)
+    sim.step(0.05, { moveX: 0, moveZ: 0, dashPressed: false, lookDeltaY: -1000 });
+    expect(sim.player.cameraPitch).toBe(-0.42);
+    sim.weapons.pulseBolt.cooldownTimer = 0;
+    sim.projectiles.length = 0;
+    sim.step(0.05, { moveX: 0, moveZ: 0, dashPressed: false, fireHeld: true });
+    const railProj = sim.projectiles.find((p) => p.fromPlayer && p.gunType === 'rail_cannon');
+    expect(railProj).toBeDefined();
+    expect(railProj!.vy).toBeGreaterThan(5);
+    expect(railProj!.hitsFlying).toBe(true);
+    expect(railProj!.remainingPierce).toBeGreaterThanOrEqual(4);
+
+    sim.step(0.05, { moveX: 0, moveZ: 0, dashPressed: false, lookDeltaY: 2000 });
+    expect(sim.player.cameraPitch).toBe(0.88);
+  });
+
+  it('provides 60x60 arena, 6 permanent cover bunkers blocking hostile bolts, shootable barrels, supply nodes & true manual aim', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(3200),
+      bossSpawnSeconds: 9999
+    });
+    sim.startNewRun(3200, 'sector_9');
+    sim.dismissCutscene();
+
+    // Bigger 60x60 arena + 6 always-raised cover bunkers
+    expect(GAUNTLET_LAYOUT.zoneAHalfW).toBe(28.4);
+    expect(sim.arenaDirector.state.coverPanels.length).toBe(6);
+    expect(sim.arenaDirector.state.coverPanels.every((c) => c.raised)).toBe(true);
+
+    // Enemy bullet hitting a cover bunker is blocked
+    const bunker = sim.arenaDirector.state.coverPanels[0]!;
+    sim.projectiles.push({
+      id: 88801,
+      fromPlayer: false,
+      x: bunker.x,
+      y: 0.9,
+      z: bunker.z,
+      vx: 0,
+      vy: 0,
+      vz: 4,
+      radius: 0.25,
+      damage: 15,
+      remainingLife: 2,
+      remainingPierce: 0,
+      hitEnemyIds: []
+    });
+    const covEvents: SimEvent[] = [];
+    updateCombat(0.02, {
+      player: sim.player,
+      weapons: sim.weapons,
+      enemies: [],
+      boss: null,
+      projectiles: sim.projectiles,
+      coverPanels: sim.arenaDirector.state.coverPanels,
+      events: covEvents,
+      nextId: () => 99001,
+      lastPulseTargetId: null,
+      onEnemyKilled: () => {},
+      onBossDefeated: () => {}
+    });
+    expect(sim.projectiles.some((p) => p.id === 88801)).toBe(false);
+
+    // Shootable plasma barrel detonates from player bullets & blasts nearby enemies
+    const barrel = sim.interactables.find((i) => i.kind === 'plasma_barrel')!;
+    expect(barrel).toBeDefined();
+    barrel.hp = 10;
+    const nearbyEnemy = sim.spawnEnemyForTest('scrapper')!;
+    nearbyEnemy.x = barrel.x + 2.0;
+    nearbyEnemy.z = barrel.z;
+    const preEnemyHp = nearbyEnemy.hp;
+    sim.projectiles.push({
+      id: 88802,
+      fromPlayer: true,
+      x: barrel.x,
+      y: 1.05,
+      z: barrel.z,
+      vx: 0,
+      vy: 0,
+      vz: -10,
+      radius: 0.3,
+      damage: 25,
+      remainingLife: 1.0,
+      remainingPierce: 0,
+      hitEnemyIds: []
+    });
+    const barrelEvents = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(barrelEvents.some((e) => e.type === 'barrel_explode')).toBe(true);
+    expect(barrel.active).toBe(false);
+    expect(nearbyEnemy.hp < preEnemyHp || nearbyEnemy.hp <= 0).toBe(true);
+
+    // Supply node restores shield/HP & triggers overdrive
+    const supply = sim.interactables.find((i) => i.kind === 'supply_node')!;
+    expect(supply).toBeDefined();
+    sim.player.hp = 60;
+    sim.player.shield = 0;
+    sim.player.x = supply.x;
+    sim.player.z = supply.z;
+    const supEvents = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(supEvents.some((e) => e.type === 'supply_node_trigger')).toBe(true);
+    expect(sim.player.hp).toBeGreaterThan(60);
+    expect(sim.player.shield).toBeGreaterThan(0);
+    expect(sim.player.overdriveTimer).toBeGreaterThan(0);
+
+    // True manual fire shoots along crosshair (-Z) even when an enemy is directly behind Kai (+Z)
+    sim.enemies = [];
+    const rearEnemy = sim.spawnEnemyForTest('scrapper')!;
+    rearEnemy.x = sim.player.x;
+    rearEnemy.z = sim.player.z + 4.0;
+    sim.projectiles.length = 0;
+    sim.weapons.pulseBolt.cooldownTimer = 0;
+    sim.setCameraYawForTest(0);
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false, fireHeld: true });
+    const fired = sim.projectiles.find((p) => p.fromPlayer);
+    expect(fired).toBeDefined();
+    expect(fired!.vz).toBeLessThan(0);
   });
 });

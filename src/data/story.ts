@@ -790,7 +790,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             speaker: 'vex',
             speakerName: 'VEX // ENGINEER',
             speakerRole: 'EX-PLANT ENGINEER',
-            line: 'Every upgrade matters here, Kai. Stack your spinning discs, use pillar cover, and unleash Earthquake when 500 bots fall!',
+            line: 'Every upgrade matters here, Kai. Stack your spinning discs, use bunker cover, and unleash Earthquake when 100 bots fall!',
             durationSeconds: 4.1,
             cameraZoom: 0.72,
             slowMoScale: 0,

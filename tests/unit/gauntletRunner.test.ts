@@ -28,14 +28,14 @@ describe('Campaign Gauntlet Runner & Multi-Biome Arenas', () => {
     expect(midCorridor.x).toBe(-GAUNTLET_LAYOUT.corridorHalfW);
 
     // Sealed Boss Chamber C blocks going south back through Gate 2 and stops at Exit Gate 3
-    const chamberNorth = clampToWalkableSpace(0, -108, 'boss_fight');
+    const chamberNorth = clampToWalkableSpace(0, -140, 'boss_fight');
     expect(chamberNorth.z).toBeCloseTo(GAUNTLET_LAYOUT.zoneCMinZ, 4);
     const chamberSouth = clampToWalkableSpace(0, -50, 'boss_fight');
     expect(chamberSouth.z).toBeCloseTo(GAUNTLET_LAYOUT.zoneCMaxZ, 4);
 
     // Exit open lets player step into the North Extraction Portal
-    const exitWalk = clampToWalkableSpace(0, -104, 'sector_exit');
-    expect(exitWalk.z).toBe(-104);
+    const exitWalk = clampToWalkableSpace(0, GAUNTLET_LAYOUT.exitPortalTriggerZ - 0.5, 'sector_exit');
+    expect(exitWalk.z).toBeCloseTo(GAUNTLET_LAYOUT.exitPortalTriggerZ - 0.5, 4);
   });
 
   it('pushes characters around physical corridor barricades and blocks hostile bolts', () => {

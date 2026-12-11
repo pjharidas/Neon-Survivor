@@ -245,6 +245,28 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
     rarity: 'rare',
     iconKey: 'optics',
     maxStacks: 2
+  },
+  {
+    id: 'gun_unlock_smg',
+    name: 'Neon SMG',
+    description: 'Unlock rapid twin-barrel SMG',
+    category: 'weapon',
+    buffText: 'NEW GUN · 2.5× Fire Rate',
+    tip: 'Swap with Q or HUD rack to shred swarms',
+    rarity: 'rare',
+    iconKey: 'pulse_rate',
+    maxStacks: 1
+  },
+  {
+    id: 'gun_unlock_rail',
+    name: 'Rail Cannon',
+    description: 'Unlock heavy piercing railgun',
+    category: 'weapon',
+    buffText: 'NEW GUN · 2.8× DMG & +4 Pierce',
+    tip: 'Punches hyper-velocity beams through bosses & lines',
+    rarity: 'epic',
+    iconKey: 'pulse_pierce',
+    maxStacks: 1
   }
 ];
 

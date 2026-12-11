@@ -89,6 +89,9 @@ export class VfxPool {
   private readonly ghostGeo: THREE.BufferGeometry;
 
   private readonly pulseBoltMat: THREE.MeshBasicMaterial;
+  private readonly shotgunBoltMat: THREE.MeshBasicMaterial;
+  private readonly smgBoltMat: THREE.MeshBasicMaterial;
+  private readonly railBoltMat: THREE.MeshBasicMaterial;
   private readonly enemyBoltMat: THREE.MeshBasicMaterial;
   private readonly orbitBladeMat: THREE.MeshBasicMaterial;
   private readonly orbitGuideMat: THREE.MeshBasicMaterial;
@@ -165,6 +168,9 @@ export class VfxPool {
     this.ghostGeo = new THREE.ConeGeometry(0.34, 1.35, 6);
 
     this.pulseBoltMat = new THREE.MeshBasicMaterial({ color: PALETTE.primaryCyan });
+    this.shotgunBoltMat = new THREE.MeshBasicMaterial({ color: PALETTE.dangerOrange });
+    this.smgBoltMat = new THREE.MeshBasicMaterial({ color: PALETTE.secondaryMagenta });
+    this.railBoltMat = new THREE.MeshBasicMaterial({ color: 0xc4b5fd });
     this.enemyBoltMat = new THREE.MeshBasicMaterial({ color: PALETTE.dangerOrange });
     this.orbitBladeMat = new THREE.MeshBasicMaterial({ color: PALETTE.primaryCyan });
     this.orbitGuideMat = new THREE.MeshBasicMaterial({
@@ -825,6 +831,20 @@ export class VfxPool {
         mesh.visible = true;
         mesh.position.set(proj.x, yPos, proj.z);
         mesh.rotation.y = Math.atan2(proj.vx, proj.vz);
+        const gt = proj.gunType ?? 'pulse_rifle';
+        if (gt === 'scatter_shotgun') {
+          mesh.material = this.shotgunBoltMat;
+          mesh.scale.set(1.15, 1.15, 1.05);
+        } else if (gt === 'neon_smg') {
+          mesh.material = this.smgBoltMat;
+          mesh.scale.set(0.85, 0.85, 1.0);
+        } else if (gt === 'rail_cannon') {
+          mesh.material = this.railBoltMat;
+          mesh.scale.set(1.2, 1.2, 2.4);
+        } else {
+          mesh.material = this.pulseBoltMat;
+          mesh.scale.set(1.15, 1.15, 1.15);
+        }
       } else {
         const mesh = this.enemyBolts[eIdx++];
         if (!mesh) continue;
@@ -1022,6 +1042,41 @@ export class VfxPool {
     const burstScale = this.quality === 'low' ? 0.5 : 1;
     for (const ev of events) {
       switch (ev.type) {
+        case 'pulse_fire': {
+          const gt = ev.gunType ?? 'pulse_rifle';
+          const color =
+            gt === 'scatter_shotgun'
+              ? PALETTE.dangerOrange
+              : gt === 'neon_smg'
+                ? PALETTE.secondaryMagenta
+                : gt === 'rail_cannon'
+                  ? 0xa78bfa
+                  : PALETTE.primaryCyan;
+          const tint =
+            gt === 'scatter_shotgun' ? 'orange' : gt === 'neon_smg' ? 'magenta' : 'cyan';
+          this.spawnFlash(
+            ev.x,
+            0.22,
+            ev.z,
+            color,
+            gt === 'scatter_shotgun' ? 0.9 : 0.65,
+            gt === 'rail_cannon' ? 2.8 : 1.9,
+            0.14
+          );
+          this.spawnBurst(
+            ev.x,
+            1.05,
+            ev.z,
+            Math.max(1, Math.round((gt === 'scatter_shotgun' ? 5 : 2) * burstScale)),
+            gt === 'scatter_shotgun' ? 5.6 : 4.2,
+            0.18,
+            tint
+          );
+          if (gt === 'rail_cannon' && ev.toX !== undefined && ev.toZ !== undefined) {
+            this.spawnBeam(ev.x, 1.05, ev.z, ev.toX, 1.05, ev.toZ, 0xa78bfa);
+          }
+          break;
+        }
         case 'enemy_hit':
           this.spawnBurst(ev.x, 0.75, ev.z, Math.round(4 * burstScale), 4.0, 0.22, 'cyan');
           this.spawnFlash(ev.x, 0.14, ev.z, PALETTE.primaryCyan, 0.8, 2.1, 0.14);
@@ -1078,6 +1133,17 @@ export class VfxPool {
           this.spawnRing(ev.x, ev.z, PALETTE.criticalRed, 0.6, ev.radius * 1.05, 0.35);
           this.spawnRing(ev.x, ev.z, PALETTE.dangerOrange, 0.3, ev.radius * 0.85, 0.42);
           this.spawnFlash(ev.x, 0.2, ev.z, PALETTE.dangerOrange, 1.8, ev.radius * 2.2, 0.3);
+          break;
+        case 'barrel_explode':
+          this.spawnBurst(ev.x, 1.0, ev.z, Math.round(24 * burstScale), 9.2, 0.52, 'orange');
+          this.spawnRing(ev.x, ev.z, PALETTE.criticalRed, 0.6, ev.radius * 1.08, 0.36);
+          this.spawnRing(ev.x, ev.z, 0xffd166, 0.4, ev.radius * 0.9, 0.45);
+          this.spawnFlash(ev.x, 0.24, ev.z, PALETTE.dangerOrange, 1.6, ev.radius * 2.3, 0.34);
+          break;
+        case 'supply_node_trigger':
+          this.spawnRing(ev.x, ev.z, 0x34f59a, 0.6, 4.2, 0.38);
+          this.spawnBurst(ev.x, 1.0, ev.z, Math.round(12 * burstScale), 5.6, 0.36, 'cyan');
+          this.spawnFlash(ev.x, 0.2, ev.z, 0x34f59a, 1.0, 4.4, 0.28);
           break;
         case 'pickup_collect':
           this.spawnRing(ev.x, ev.z, 0x34f59a, 0.4, 2.1, 0.28);
@@ -1427,6 +1493,9 @@ export class VfxPool {
     this.playerOverdriveRing.geometry.dispose();
 
     this.pulseBoltMat.dispose();
+    this.shotgunBoltMat.dispose();
+    this.smgBoltMat.dispose();
+    this.railBoltMat.dispose();
     this.enemyBoltMat.dispose();
     this.orbitBladeMat.dispose();
     this.orbitGuideMat.dispose();

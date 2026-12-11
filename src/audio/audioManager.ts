@@ -7,19 +7,72 @@ interface ChordBar {
   bassMidi: number;
   padMidis: readonly number[];
   arpMidis: readonly number[];
+  leadMidis: readonly (number | null)[];
 }
 
-// D natural / harmonic minor dark-synthwave progression (4 bars = 64 sixteenth steps)
-const SYNTHWAVE_BARS: readonly ChordBar[] = [
-  // Dm9
-  { bassMidi: 38, padMidis: [50, 53, 57, 64], arpMidis: [62, 65, 69, 76, 69, 65, 62, 64] },
-  // Bbmaj7
-  { bassMidi: 34, padMidis: [46, 53, 57, 62], arpMidis: [58, 62, 65, 69, 65, 62, 58, 65] },
-  // Csus2 / G
-  { bassMidi: 36, padMidis: [48, 55, 62, 67], arpMidis: [60, 67, 62, 72, 67, 62, 60, 67] },
-  // A7sus4 -> A
-  { bassMidi: 33, padMidis: [45, 52, 55, 61], arpMidis: [57, 64, 67, 73, 69, 64, 61, 57] }
-];
+interface ArenaMusicTrack {
+  stepSeconds: number;
+  padWave: OscillatorType;
+  leadWave: OscillatorType;
+  padGain: number;
+  bars: readonly ChordBar[];
+}
+
+// 4 Distinct Arena Musical Themes (each in its own key, groove, melody & texture)
+const ARENA_MUSIC_TRACKS: Record<1 | 2 | 3 | 4, ArenaMusicTrack> = {
+  // Stage 1 (Outskirts Gate): D Minor Warm Ambient Chill
+  1: {
+    stepSeconds: 0.156,
+    padWave: 'triangle',
+    leadWave: 'sine',
+    padGain: 0.08,
+    bars: [
+      { bassMidi: 38, padMidis: [50, 53, 57, 64], arpMidis: [62, 65, 69, 76, 69, 65, 62, 64], leadMidis: [74, null, 72, null, 69, null, null, null] },
+      { bassMidi: 41, padMidis: [53, 57, 60, 65], arpMidis: [65, 69, 72, 77, 72, 69, 65, 64], leadMidis: [77, null, 76, null, 72, null, 69, null] },
+      { bassMidi: 36, padMidis: [48, 52, 55, 60], arpMidis: [60, 64, 67, 72, 67, 64, 60, 62], leadMidis: [72, null, 74, null, 76, null, null, null] },
+      { bassMidi: 33, padMidis: [45, 48, 52, 57], arpMidis: [57, 60, 64, 69, 64, 60, 57, 62], leadMidis: [72, null, 69, null, 67, null, 69, null] }
+    ]
+  },
+  // Stage 2 (Power Tunnels): E Phrygian Industrial Foundry
+  2: {
+    stepSeconds: 0.134,
+    padWave: 'sawtooth',
+    leadWave: 'triangle',
+    padGain: 0.068,
+    bars: [
+      { bassMidi: 40, padMidis: [52, 53, 59, 64], arpMidis: [64, 65, 71, 64, 72, 71, 65, 64], leadMidis: [76, 77, null, 79, 77, null, 76, 74] },
+      { bassMidi: 41, padMidis: [53, 57, 60, 64], arpMidis: [65, 69, 72, 76, 72, 69, 65, 64], leadMidis: [77, null, 76, 74, 72, null, 74, null] },
+      { bassMidi: 43, padMidis: [55, 59, 62, 67], arpMidis: [67, 71, 74, 79, 74, 71, 67, 65], leadMidis: [79, 81, null, 79, 77, null, 76, null] },
+      { bassMidi: 40, padMidis: [52, 56, 59, 62], arpMidis: [64, 68, 71, 74, 71, 68, 65, 64], leadMidis: [76, null, 74, 72, 71, null, 74, 71] }
+    ]
+  },
+  // Stage 3 (Main Generator): A Minor Driving Outrun Synthwave
+  3: {
+    stepSeconds: 0.119,
+    padWave: 'sawtooth',
+    leadWave: 'sawtooth',
+    padGain: 0.072,
+    bars: [
+      { bassMidi: 45, padMidis: [57, 60, 64, 69], arpMidis: [69, 72, 76, 81, 76, 72, 69, 76], leadMidis: [81, null, 84, 83, 81, null, 79, 76] },
+      { bassMidi: 41, padMidis: [53, 57, 60, 65], arpMidis: [65, 69, 72, 77, 72, 69, 65, 72], leadMidis: [77, null, 81, 79, 77, null, 76, 72] },
+      { bassMidi: 43, padMidis: [55, 59, 62, 67], arpMidis: [67, 71, 74, 79, 74, 71, 67, 74], leadMidis: [79, null, 83, 81, 79, null, 76, 74] },
+      { bassMidi: 40, padMidis: [52, 55, 59, 64], arpMidis: [64, 67, 71, 76, 71, 67, 64, 71], leadMidis: [76, 79, 83, null, 84, 83, 79, null] }
+    ]
+  },
+  // Stage 4 (Blackout Override): F# Minor High-Velocity Electro Breakbeat Anthem
+  4: {
+    stepSeconds: 0.11,
+    padWave: 'sawtooth',
+    leadWave: 'square',
+    padGain: 0.074,
+    bars: [
+      { bassMidi: 42, padMidis: [54, 57, 61, 66], arpMidis: [66, 69, 73, 78, 73, 69, 66, 73], leadMidis: [78, 81, 85, null, 83, 81, 78, 73] },
+      { bassMidi: 38, padMidis: [50, 54, 57, 62], arpMidis: [62, 66, 69, 74, 69, 66, 62, 69], leadMidis: [74, 78, 81, null, 83, null, 81, 78] },
+      { bassMidi: 40, padMidis: [52, 56, 59, 64], arpMidis: [64, 68, 71, 76, 71, 68, 64, 71], leadMidis: [76, 80, 83, null, 85, 83, 80, 76] },
+      { bassMidi: 37, padMidis: [49, 53, 56, 61], arpMidis: [61, 65, 68, 73, 76, 73, 68, 65], leadMidis: [80, 85, null, 83, 80, 77, 73, null] }
+    ]
+  }
+};
 
 const XP_PENTATONIC_HZ = [587.33, 659.25, 698.46, 880.0, 987.77, 1174.66];
 
@@ -231,86 +284,106 @@ export class AudioManager {
     for (const event of events) {
       switch (event.type) {
         case 'pulse_fire': {
-          const tier = event.tier ?? 1;
-          if (this.canTrigger('pulse_fire', 70)) {
-            if (tier >= 3) {
-              this.playFilteredZap(1080, 340, 0.085, 0.14);
-              this.playNoiseBurst(0, 0.05, 'bandpass', 2600, 1.8, 0.07);
-            } else if (tier === 2) {
-              this.playFilteredZap(920, 310, 0.075, 0.125);
-            } else {
-              this.playFilteredZap(760, 280, 0.065, 0.11);
+          const gt = event.gunType ?? 'pulse_rifle';
+          if (gt === 'scatter_shotgun') {
+            if (this.canTrigger('pulse_fire_shotgun', 110)) {
+              this.playToneAt(0, 210, 68, 0.13, 'triangle', 0.12);
+              this.playNoiseBurst(0, 0.1, 'bandpass', 1450, 0.9, 0.11);
             }
+          } else if (gt === 'neon_smg') {
+            if (this.canTrigger('pulse_fire_smg', 65)) {
+              this.playFilteredZap(1180, 460, 0.045, 0.055);
+            }
+          } else if (gt === 'rail_cannon') {
+            if (this.canTrigger('pulse_fire_rail', 140)) {
+              this.playFilteredZap(1650, 220, 0.18, 0.14);
+              this.playNoiseBurst(0, 0.1, 'bandpass', 2400, 1.3, 0.1);
+              this.playToneAt(0, 190, 58, 0.18, 'triangle', 0.14);
+            }
+          } else if (this.canTrigger('pulse_fire', 95)) {
+            this.playFilteredZap(920, 320, 0.075, 0.07);
+            this.playNoiseBurst(0, 0.035, 'highpass', 2400, 1.5, 0.03);
           }
           break;
         }
+        case 'gun_switch':
+          this.playNoiseBurst(0, 0.03, 'highpass', 3200, 1.8, 0.07);
+          this.playToneAt(0.025, 520, 880, 0.06, 'triangle', 0.08);
+          break;
         case 'orbit_slice':
-          if (this.canTrigger('orbit_slice', 85)) {
-            this.playNoiseBurst(0, 0.045, 'highpass', 3200, 2.0, 0.08);
-            this.playToneAt(0, 1320, 880, 0.05, 'sine', 0.11);
+          if (this.canTrigger('orbit_slice', 130)) {
+            this.playNoiseBurst(0, 0.04, 'highpass', 3200, 2.0, 0.032);
+            this.playToneAt(0, 1320, 880, 0.045, 'sine', 0.055);
           }
           break;
         case 'sky_lance_fire':
-          if (this.canTrigger('sky_lance_fire', 95)) {
-            this.playFilteredZap(1280, 420, 0.11, 0.17);
-            this.playNoiseBurst(0, 0.07, 'bandpass', 2400, 1.8, 0.08);
+          if (this.canTrigger('sky_lance_fire', 120)) {
+            this.playFilteredZap(1280, 420, 0.1, 0.09);
+            this.playNoiseBurst(0, 0.055, 'bandpass', 2400, 1.8, 0.035);
           }
           break;
         case 'chain_arc':
-          if (this.canTrigger('chain_arc', 85)) {
-            this.playNoiseBurst(0, 0.065, 'bandpass', 3200, 2.2, 0.11);
-            this.playToneAt(0, 960, 540, 0.06, 'sine', 0.12);
+          if (this.canTrigger('chain_arc', 120)) {
+            this.playNoiseBurst(0, 0.05, 'bandpass', 3200, 2.2, 0.05);
+            this.playToneAt(0, 960, 540, 0.05, 'sine', 0.06);
           }
           break;
         case 'enemy_hit':
-          if (this.canTrigger('enemy_hit', 45)) {
-            this.playToneAt(0, event.isBoss ? 190 : 280, event.isBoss ? 115 : 165, 0.045, 'triangle', 0.11);
+          if (this.canTrigger('enemy_hit', 75)) {
+            this.playToneAt(
+              0,
+              event.isBoss ? 190 : 280,
+              event.isBoss ? 115 : 165,
+              0.04,
+              'triangle',
+              event.isBoss ? 0.055 : 0.045
+            );
           }
           break;
         case 'enemy_death':
           if (event.isElite || event.archetype === 'bulwark' || event.archetype === 'mine_weaver') {
-            if (this.canTrigger('elite_death', 65)) {
-              this.playExplosion('medium');
+            if (this.canTrigger('elite_death', 120)) {
+              this.playExplosion('small');
             }
-          } else if (this.canTrigger('enemy_death', 45)) {
-            this.playNoiseBurst(0, 0.065, 'lowpass', 1100, 0.9, 0.09);
-            this.playToneAt(0, 240, 82, 0.075, 'triangle', 0.12);
+          } else if (this.canTrigger('enemy_death', 70)) {
+            this.playNoiseBurst(0, 0.055, 'lowpass', 1100, 0.9, 0.04);
+            this.playToneAt(0, 240, 82, 0.065, 'triangle', 0.055);
           }
           break;
         case 'volatile_armed':
-          if (this.canTrigger('volatile_armed', 130)) {
-            this.playToneAt(0, 440, 780, 0.16, 'sine', 0.15);
+          if (this.canTrigger('volatile_armed', 150)) {
+            this.playToneAt(0, 440, 780, 0.14, 'sine', 0.08);
           }
           break;
         case 'volatile_explode':
-          if (this.canTrigger('volatile_explode', 55)) {
-            this.playExplosion(event.isElite ? 'large' : 'medium');
-            this.triggerHaptic(event.isElite ? 'heavy' : 'medium');
+          if (this.canTrigger('volatile_explode', 80)) {
+            this.playExplosion(event.isElite ? 'medium' : 'small');
+            this.triggerHaptic(event.isElite ? 'medium' : 'light');
           }
           break;
         case 'mine_explode':
-          if (this.canTrigger('mine_explode', 55)) {
-            this.playExplosion('medium');
+          if (this.canTrigger('mine_explode', 80)) {
+            this.playExplosion('small');
             this.triggerHaptic('medium');
           }
           break;
         case 'nova_burst':
-          if (this.canTrigger('nova_burst', 110)) {
+          if (this.canTrigger('nova_burst', 130)) {
             this.playExplosion('small');
-            this.playToneAt(0, 280, 520, 0.14, 'triangle', 0.16);
+            this.playToneAt(0, 280, 520, 0.12, 'triangle', 0.07);
           }
           break;
         case 'pylon_overcharge':
-          if (this.canTrigger('pylon_overcharge', 140)) {
-            this.playExplosion('large');
-            this.playArpeggio([587.33, 880, 1174.66], 0.045, 0.14, 'triangle');
+          if (this.canTrigger('pylon_overcharge', 160)) {
+            this.playExplosion('medium');
+            this.playArpeggio([587.33, 880, 1174.66], 0.045, 0.08, 'triangle');
           }
           break;
         case 'xp_pickup':
-          if (this.canTrigger('xp_pickup', 38)) {
+          if (this.canTrigger('xp_pickup', 55)) {
             const pitch = XP_PENTATONIC_HZ[this.xpChimeIndex % XP_PENTATONIC_HZ.length] ?? 587.33;
             this.xpChimeIndex++;
-            this.playToneAt(0, pitch, pitch * 1.18, 0.055, 'sine', 0.09);
+            this.playToneAt(0, pitch, pitch * 1.18, 0.05, 'sine', 0.042);
           }
           break;
         case 'pickup_collect':
@@ -321,87 +394,93 @@ export class AudioManager {
                 ? [392, 523.25, 659.25]
                 : [523.25, 659.25, 783.99],
             0.045,
-            0.16,
+            0.095,
             'triangle'
           );
           break;
         case 'pickup_destroyed':
-          if (this.canTrigger('pickup_destroyed', 150)) {
-            this.playToneAt(0, 260, 110, 0.11, 'triangle', 0.14);
+          if (this.canTrigger('pickup_destroyed', 160)) {
+            this.playToneAt(0, 260, 110, 0.1, 'triangle', 0.06);
           }
           break;
         case 'player_dash':
-          this.playNoiseBurst(0, 0.12, 'bandpass', 1600, 1.4, 0.14);
-          this.playToneAt(0, 420, 760, 0.11, 'sine', 0.14);
+          this.playNoiseBurst(0, 0.1, 'bandpass', 1600, 1.4, 0.06);
+          this.playToneAt(0, 420, 760, 0.1, 'sine', 0.07);
           this.triggerHaptic('light');
           break;
         case 'phase_dodge':
-          this.playArpeggio([659.25, 987.77, 1318.5], 0.032, 0.15, 'sine');
+          this.playArpeggio([659.25, 987.77, 1318.5], 0.032, 0.08, 'sine');
           this.triggerHaptic('light');
           break;
         case 'boost_pad_trigger':
         case 'launch_pad_trigger':
           if (this.canTrigger('pad_trigger', 140)) {
-            this.playFilteredZap(320, 980, 0.14, 0.16);
+            this.playFilteredZap(320, 980, 0.12, 0.08);
           }
           break;
         case 'player_jump':
-          this.playToneAt(0, 290, 610, 0.12, 'sine', 0.16);
+          this.playToneAt(0, 290, 610, 0.11, 'sine', 0.085);
           break;
         case 'player_land':
           if (this.canTrigger('player_land', 120)) {
-            this.playKickDrum(this.ctx.currentTime, 0.22);
+            this.playKickDrum(this.ctx.currentTime, 0.11);
           }
           break;
         case 'jump_unlocked':
-          this.playArpeggio([440, 587.33, 659.25, 880], 0.06, 0.18, 'triangle');
+          this.playArpeggio([440, 587.33, 659.25, 880], 0.06, 0.1, 'triangle');
+          break;
+        case 'shield_hit':
+          if (this.canTrigger('shield_hit', 90)) {
+            this.playNoiseBurst(0, 0.06, 'bandpass', 2100, 1.5, 0.15);
+            this.playToneAt(0, 760, 390, 0.085, 'triangle', 0.22);
+            this.triggerHaptic('light');
+          }
           break;
         case 'shield_break':
-          this.playNoiseBurst(0, 0.16, 'highpass', 1800, 1.2, 0.18);
-          this.playToneAt(0, 580, 140, 0.2, 'triangle', 0.2);
+          this.playNoiseBurst(0, 0.17, 'bandpass', 1850, 1.2, 0.24);
+          this.playToneAt(0, 620, 140, 0.22, 'triangle', 0.26);
           this.triggerHaptic('medium');
           break;
         case 'shield_recharged':
-          this.playArpeggio([440, 659.25, 880], 0.05, 0.13, 'sine');
+          this.playArpeggio([440, 659.25, 880], 0.05, 0.075, 'sine');
           break;
         case 'player_hit':
-          if (this.canTrigger('player_hit', 140)) {
-            this.playNoiseBurst(0, 0.11, 'lowpass', 900, 0.9, 0.2);
-            this.playToneAt(0, 145, 58, 0.16, 'triangle', 0.28);
+          if (this.canTrigger('player_hit', 90)) {
+            this.playPlayerHitCue();
             this.triggerHaptic('medium');
           }
           break;
         case 'emergency_shield':
-          this.playArpeggio([349.23, 523.25, 698.46, 880], 0.04, 0.2, 'triangle');
+          this.playArpeggio([349.23, 523.25, 698.46, 880], 0.04, 0.13, 'triangle');
           this.triggerHaptic('heavy');
           break;
         case 'upgrade_box_appear':
-          this.playArpeggio([440, 554.37, 659.25], 0.045, 0.17, 'triangle');
+          this.playArpeggio([440, 554.37, 659.25], 0.045, 0.1, 'triangle');
           break;
         case 'upgrade_expired':
-          this.playToneAt(0, 320, 180, 0.14, 'triangle', 0.11);
+          this.playToneAt(0, 320, 180, 0.12, 'triangle', 0.06);
           break;
         case 'story_cutscene':
           if (this.canTrigger('story_cutscene', 180)) {
-            this.playNoiseBurst(0, 0.04, 'bandpass', 2200, 2.5, 0.06);
-            this.playArpeggio([440, 587.33, 880], 0.05, 0.13, 'sine', true);
+            this.playNoiseBurst(0, 0.04, 'bandpass', 2200, 2.5, 0.025);
+            this.playArpeggio([440, 587.33, 880], 0.05, 0.075, 'sine', false);
           }
           break;
         case 'hero_evolved':
         case 'weapon_evolved':
-          this.playChord([293.66, 440, 587.33, 739.99, 880], 0.5, 0.18, true);
+          this.playChord([293.66, 440, 587.33, 739.99, 880], 0.45, 0.11, true);
           this.triggerHaptic('heavy');
           break;
         case 'synergy_trigger':
         case 'arena_phase_change':
-          this.playArpeggio([293.66, 440, 587.33, 659.25], 0.05, 0.14, 'triangle', true);
+          this.playArpeggio([293.66, 440, 587.33, 659.25], 0.05, 0.075, 'triangle', false);
           break;
         case 'level_up':
-          this.playArpeggio([440, 587.33, 659.25, 880], 0.055, 0.18, 'triangle', true);
+          this.playArpeggio([440, 587.33, 659.25, 880], 0.055, 0.11, 'triangle', false);
           this.triggerHaptic('light');
           break;
         case 'upgrade_selected':
-          this.playArpeggio([587.33, 880, 1174.66], 0.045, 0.18, 'sine');
+          this.playArpeggio([587.33, 880, 1174.66], 0.045, 0.09, 'sine');
           this.triggerHaptic('light');
           break;
         case 'boss_warning':
@@ -410,7 +489,7 @@ export class AudioManager {
           break;
         case 'boss_spawn':
           this.playExplosion('large');
-          this.playChord([146.83, 220, 293.66, 349.23], 0.65, 0.22, true);
+          this.playChord([146.83, 220, 293.66, 349.23], 0.6, 0.14, true);
           this.triggerHaptic('heavy');
           break;
         case 'boss_phase_change':
@@ -420,28 +499,36 @@ export class AudioManager {
           break;
         case 'boss_ground_pulse_hit':
           if (this.canTrigger('boss_ground_pulse_hit', 140)) {
-            this.playExplosion('large');
+            this.playExplosion('medium');
             this.triggerHaptic('heavy');
           }
           break;
         case 'boss_attack':
           if (this.canTrigger('boss_attack', 140)) {
-            this.playFilteredZap(340, 110, 0.22, 0.22);
+            this.playFilteredZap(340, 110, 0.2, 0.13);
           }
           break;
         case 'miniboss_defeat':
           this.playExplosion('large');
-          this.playArpeggio([293.66, 440, 587.33, 880], 0.06, 0.18, 'triangle', true);
+          this.playArpeggio([293.66, 440, 587.33, 880], 0.06, 0.11, 'triangle', true);
           this.triggerHaptic('heavy');
           break;
         case 'bird_eye_start':
-          this.playNoiseBurst(0, 0.24, 'bandpass', 1800, 1.4, 0.1);
-          this.playArpeggio([587.33, 880, 1174.66], 0.055, 0.16, 'sine', true);
+          this.playNoiseBurst(0, 0.2, 'bandpass', 1800, 1.4, 0.05);
+          this.playArpeggio([587.33, 880, 1174.66], 0.055, 0.09, 'sine', false);
           this.triggerHaptic('light');
           break;
         case 'earthquake_trigger':
           this.playEarthquake();
           this.triggerHaptic('heavy');
+          break;
+        case 'barrel_explode':
+          this.playExplosion('large');
+          this.triggerHaptic('heavy');
+          break;
+        case 'supply_node_trigger':
+          this.playArpeggio([523.25, 659.25, 783.99, 1046.5], 0.04, 0.11, 'triangle', true);
+          this.triggerHaptic('light');
           break;
         case 'boss_defeat':
           this.playExplosion('boss');
@@ -464,12 +551,12 @@ export class AudioManager {
 
     const cfg =
       intensity === 'boss'
-        ? { crackVol: 0.34, bodyVol: 0.42, tailDur: 0.92, tailCut: 2600, bodyDur: 0.48, subEnd: 34 }
+        ? { crackVol: 0.28, bodyVol: 0.34, tailDur: 0.85, tailCut: 2400, bodyDur: 0.44, subEnd: 34 }
         : intensity === 'large'
-          ? { crackVol: 0.28, bodyVol: 0.34, tailDur: 0.56, tailCut: 2200, bodyDur: 0.34, subEnd: 38 }
+          ? { crackVol: 0.22, bodyVol: 0.26, tailDur: 0.5, tailCut: 2000, bodyDur: 0.32, subEnd: 38 }
           : intensity === 'medium'
-            ? { crackVol: 0.22, bodyVol: 0.26, tailDur: 0.34, tailCut: 1750, bodyDur: 0.24, subEnd: 44 }
-            : { crackVol: 0.16, bodyVol: 0.2, tailDur: 0.22, tailCut: 1450, bodyDur: 0.18, subEnd: 48 };
+            ? { crackVol: 0.13, bodyVol: 0.16, tailDur: 0.28, tailCut: 1550, bodyDur: 0.22, subEnd: 44 }
+            : { crackVol: 0.085, bodyVol: 0.11, tailDur: 0.18, tailCut: 1300, bodyDur: 0.16, subEnd: 48 };
 
     const triggerBoom = (offsetSeconds: number, gainScale: number) => {
       const t = ctx.currentTime + offsetSeconds;
@@ -591,7 +678,7 @@ export class AudioManager {
       filter.frequency.setValueAtTime(1400, start);
 
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(0.18, start + 0.02);
+      gain.gain.linearRampToValueAtTime(0.12, start + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.21);
 
       osc.connect(filter);
@@ -601,6 +688,42 @@ export class AudioManager {
       osc.start(start);
       osc.stop(start + 0.22);
     }
+  }
+
+  /**
+   * Plays a sharp, multi-band impact cue (midrange saw crunch + sub thud + grit)
+   * so enemy hits stay unmistakable on phone speakers above combat SFX.
+   */
+  private playPlayerHitCue(): void {
+    const ctx = this.ctx;
+    const sfx = this.sfxBus;
+    if (!ctx || !sfx) return;
+
+    const now = ctx.currentTime;
+    const crunch = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const crunchGain = ctx.createGain();
+
+    crunch.type = 'sawtooth';
+    crunch.frequency.setValueAtTime(520, now);
+    crunch.frequency.exponentialRampToValueAtTime(135, now + 0.14);
+
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(950, now);
+    filter.Q.setValueAtTime(1.4, now);
+
+    crunchGain.gain.setValueAtTime(0.0001, now);
+    crunchGain.gain.linearRampToValueAtTime(0.24, now + 0.006);
+    crunchGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+
+    crunch.connect(filter);
+    filter.connect(crunchGain);
+    crunchGain.connect(sfx);
+    crunch.start(now);
+    crunch.stop(now + 0.16);
+
+    this.playToneAt(0, 180, 62, 0.16, 'triangle', 0.34);
+    this.playNoiseBurst(0, 0.12, 'bandpass', 1100, 1.1, 0.24);
   }
 
   private playNoiseBurst(
@@ -656,17 +779,14 @@ export class AudioManager {
         return;
       }
 
-      const stageSteps =
-        this.musicIntensity === 1
-          ? 0.156
-          : this.musicIntensity === 2
-            ? 0.136
-            : this.musicIntensity === 3
-              ? 0.12
-              : 0.112;
-      const bossStep = Math.max(0.104, 0.12 - (this.musicIntensity - 1) * 0.005);
+      const track = ARENA_MUSIC_TRACKS[this.musicIntensity] ?? ARENA_MUSIC_TRACKS[1];
+      const bossStep = Math.max(0.1, track.stepSeconds * 0.9);
       const stepSeconds =
-        this.musicMode === 'menu' ? 0.156 : this.musicMode === 'boss' ? bossStep : stageSteps;
+        this.musicMode === 'menu'
+          ? 0.156
+          : this.musicMode === 'boss'
+            ? bossStep
+            : track.stepSeconds;
 
       // Catch up cleanly if frame lagged
       if (this.nextNoteTime < this.ctx.currentTime - 0.25) {
@@ -692,47 +812,64 @@ export class AudioManager {
   }
 
   private scheduleMusicStep(step: number, time: number, stepSeconds: number): void {
-    const barIdx = Math.floor(step / 16) % SYNTHWAVE_BARS.length;
-    const bar = SYNTHWAVE_BARS[barIdx]!;
+    const track =
+      this.musicMode === 'menu'
+        ? ARENA_MUSIC_TRACKS[1]
+        : (ARENA_MUSIC_TRACKS[this.musicIntensity] ?? ARENA_MUSIC_TRACKS[1]);
+    const barIdx = Math.floor(step / 16) % track.bars.length;
+    const bar = track.bars[barIdx]!;
     const beatStep = step % 16;
 
-    // 1. Warm atmospheric pad on bar downbeat (and midpoint shimmer in menu)
+    // 1. Atmosphere pad per chord bar
     if (beatStep === 0) {
-      this.playPadChord(time, bar.padMidis, stepSeconds * 15.5, this.musicMode === 'menu' ? 0.12 : 0.075);
+      this.playPadChord(
+        time,
+        bar.padMidis,
+        stepSeconds * 15.5,
+        this.musicMode === 'menu' ? 0.11 : track.padGain
+      );
     }
 
-    // 2. Mode-specific synthwave rhythm & bass
+    // 2. Menu ambient theme
     if (this.musicMode === 'menu') {
       if (beatStep % 4 === 0) {
-        this.playSynthBass(time, midiToHz(bar.bassMidi), stepSeconds * 3.4, 0.18, 680);
+        this.playSynthBass(time, midiToHz(bar.bassMidi), stepSeconds * 3.4, 0.17, 640);
       }
       if (beatStep % 2 === 0) {
         const arpMidi = bar.arpMidis[Math.floor(beatStep / 2) % bar.arpMidis.length]!;
-        this.playArpPluck(time, midiToHz(arpMidi), stepSeconds * 1.9, 0.095, true);
+        this.playArpPluck(time, midiToHz(arpMidi), stepSeconds * 1.9, 0.09, true);
       }
       if (beatStep === 6 || beatStep === 14) {
-        this.playHiHat(time, 0.035);
+        this.playHiHat(time, 0.032);
       }
       return;
     }
 
     const isBoss = this.musicMode === 'boss';
-    const intensity = isBoss ? Math.max(3, this.musicIntensity) : this.musicIntensity;
+    const stage = this.musicIntensity;
 
-    // Soft/calm synthwave in Stage 1 -> steadily builds to driving upbeat synthwave in Stages 3-4
-    if (intensity === 1) {
-      if (beatStep % 8 === 0) {
-        this.playKickDrum(time, 0.19);
+    // Distinct melodic lead phrase every 2nd step
+    if (beatStep % 2 === 0) {
+      const leadMidi = bar.leadMidis[beatStep / 2];
+      if (leadMidi !== null && leadMidi !== undefined) {
+        const leadVol = stage === 1 ? 0.055 : stage === 2 ? 0.068 : 0.075;
+        this.playLeadNote(
+          time,
+          midiToHz(isBoss && beatStep % 8 === 6 ? leadMidi + 12 : leadMidi),
+          stepSeconds * 1.75,
+          leadVol,
+          track.leadWave
+        );
       }
-      if (beatStep === 8) {
-        this.playSnareDrum(time, 0.1);
-      }
-      if (beatStep % 4 === 2) {
-        this.playHiHat(time, 0.028);
-      }
-      if (beatStep % 2 === 0) {
-        const bassVol = beatStep % 4 === 0 ? 0.16 : 0.11;
-        this.playSynthBass(time, midiToHz(bar.bassMidi), stepSeconds * 1.7, bassVol, 660);
+    }
+
+    // Stage 1: Chill half-time ambient groove
+    if (stage === 1 && !isBoss) {
+      if (beatStep % 8 === 0) this.playKickDrum(time, 0.18);
+      if (beatStep === 8) this.playSnareDrum(time, 0.095);
+      if (beatStep % 4 === 2) this.playHiHat(time, 0.025);
+      if (beatStep % 4 === 0) {
+        this.playSynthBass(time, midiToHz(bar.bassMidi), stepSeconds * 2.8, 0.16, 620);
       }
       if (beatStep % 4 === 0 || beatStep === 14) {
         const arpNote = bar.arpMidis[Math.floor(beatStep / 2) % bar.arpMidis.length]!;
@@ -741,62 +878,103 @@ export class AudioManager {
       return;
     }
 
-    if (intensity === 2) {
-      if (beatStep % 4 === 0) {
-        this.playKickDrum(time, 0.24);
-      }
-      if (beatStep === 4 || beatStep === 12) {
-        this.playSnareDrum(time, 0.14);
-      }
-      if (beatStep % 2 === 1) {
-        this.playHiHat(time, 0.036);
-      }
+    // Stage 2: Phrygian industrial syncopated groove
+    if (stage === 2 && !isBoss) {
+      if (beatStep === 0 || beatStep === 6 || beatStep === 10) this.playKickDrum(time, 0.24);
+      if (beatStep === 4 || beatStep === 12) this.playSnareDrum(time, 0.14);
+      if (beatStep % 2 === 1) this.playHiHat(time, beatStep % 4 === 3 ? 0.048 : 0.028);
       if (beatStep % 2 === 0) {
-        const lift = beatStep % 4 === 2 ? 12 : 0;
-        this.playSynthBass(
-          time,
-          midiToHz(bar.bassMidi + lift),
-          stepSeconds * 1.4,
-          beatStep % 4 === 0 ? 0.2 : 0.14,
-          beatStep % 4 === 0 ? 960 : 680
-        );
+        const lift = beatStep === 6 || beatStep === 14 ? 12 : 0;
+        this.playSynthBass(time, midiToHz(bar.bassMidi + lift), stepSeconds * 1.35, 0.19, 980);
       }
       if (beatStep % 2 === 0) {
         const arpNote = bar.arpMidis[Math.floor(beatStep / 2) % bar.arpMidis.length]!;
-        this.playArpPluck(time, midiToHz(arpNote), stepSeconds * 1.6, 0.085, true);
+        this.playArpPluck(time, midiToHz(arpNote), stepSeconds * 1.4, 0.078, true);
       }
       return;
     }
 
-    // Stages 3-4 & Boss: energetic upbeat cyber-synthwave drive!
-    if (beatStep % 4 === 0 || ((isBoss || intensity >= 4) && (beatStep === 6 || beatStep === 14))) {
-      this.playKickDrum(time, isBoss ? 0.32 : 0.28);
+    // Stage 3: Driving Outrun 4-on-the-floor
+    if (stage === 3 && !isBoss) {
+      if (beatStep % 4 === 0) this.playKickDrum(time, 0.27);
+      if (beatStep === 4 || beatStep === 12) this.playSnareDrum(time, 0.17);
+      if (beatStep % 2 === 1) this.playHiHat(time, 0.048);
+      const lift = beatStep % 4 === 2 ? 12 : 0;
+      const accent = beatStep % 4 === 0 || beatStep === 14;
+      this.playSynthBass(time, midiToHz(bar.bassMidi + lift), stepSeconds * 0.9, accent ? 0.22 : 0.15, accent ? 1320 : 780);
+      if (beatStep % 2 === 0) {
+        const arpNote = bar.arpMidis[Math.floor(beatStep / 2) % bar.arpMidis.length]!;
+        this.playArpPluck(time, midiToHz(arpNote), stepSeconds * 1.3, 0.088, true);
+      }
+      return;
     }
 
+    // Stage 4 & Boss Mode: Syncopated Breakbeat Anthem / Urgent Double-Kick
+    if (beatStep === 0 || beatStep === 3 || beatStep === 8 || beatStep === 10 || (isBoss && beatStep === 14)) {
+      this.playKickDrum(time, isBoss ? 0.31 : 0.28);
+    }
     if (beatStep === 4 || beatStep === 12) {
-      this.playSnareDrum(time, isBoss ? 0.21 : 0.18);
+      this.playSnareDrum(time, isBoss ? 0.21 : 0.19);
     }
-
-    if (beatStep % 2 === 1) {
-      this.playHiHat(time, beatStep % 4 === 3 ? 0.068 : 0.045);
+    if (beatStep % 2 === 1 || beatStep === 14) {
+      this.playHiHat(time, beatStep % 4 === 3 ? 0.065 : 0.042);
     }
 
     const octaveLift = beatStep % 4 === 2 || beatStep === 15 ? 12 : 0;
-    const accent = beatStep === 0 || beatStep === 3 || beatStep === 6 || beatStep === 8 || beatStep === 11;
-    const cutoff = accent ? (isBoss ? 1600 : 1340) : 780;
+    const accent = beatStep === 0 || beatStep === 3 || beatStep === 8 || beatStep === 10;
     this.playSynthBass(
       time,
       midiToHz(bar.bassMidi + octaveLift),
-      stepSeconds * 0.92,
-      accent ? 0.24 : 0.17,
-      cutoff
+      stepSeconds * 0.88,
+      accent ? 0.23 : 0.16,
+      accent ? 1560 : 840
     );
 
-    if (beatStep % 2 === 0 || ((isBoss || intensity >= 4) && beatStep % 4 === 3)) {
+    if (beatStep % 2 === 0 || (isBoss && beatStep % 4 === 3)) {
       const arpNote = bar.arpMidis[Math.floor(beatStep / 2) % bar.arpMidis.length]!;
       const midi = isBoss && beatStep % 4 === 3 ? arpNote + 12 : arpNote;
-      this.playArpPluck(time, midiToHz(midi), stepSeconds * 1.35, isBoss ? 0.11 : 0.09, true);
+      this.playArpPluck(time, midiToHz(midi), stepSeconds * 1.25, isBoss ? 0.1 : 0.085, true);
     }
+  }
+
+  private playLeadNote(
+    time: number,
+    hz: number,
+    duration: number,
+    peakGain: number,
+    wave: OscillatorType
+  ): void {
+    const ctx = this.ctx;
+    const music = this.musicBus;
+    if (!ctx || !music) return;
+
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = wave;
+    osc.frequency.setValueAtTime(hz, time);
+
+    filter.type = 'lowpass';
+    filter.Q.setValueAtTime(1.6, time);
+    filter.frequency.setValueAtTime(Math.min(4200, hz * 3.0), time);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(480, hz * 1.3), time + duration);
+
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(peakGain, time + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(music);
+    if (this.delayInput) {
+      const send = ctx.createGain();
+      send.gain.setValueAtTime(0.28, time);
+      gain.connect(send);
+      send.connect(this.delayInput);
+    }
+    osc.start(time);
+    osc.stop(time + duration + 0.03);
   }
 
   private playEarthquake(): void {

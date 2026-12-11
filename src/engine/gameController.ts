@@ -9,6 +9,7 @@ import type {
   ChallengeModeId,
   CosmeticId,
   GameSettings,
+  GunType,
   HudSnapshot,
   PermanentPerks,
   PersistentData,
@@ -94,7 +95,6 @@ export class GameController {
 
     if (typeof window !== 'undefined') {
       const onQuickPickKey = (e: KeyboardEvent): void => {
-        if (this.simulation.state !== 'LEVEL_UP') return;
         const idx =
           e.code === 'Digit1' || e.code === 'Numpad1'
             ? 0
@@ -102,15 +102,27 @@ export class GameController {
               ? 1
               : e.code === 'Digit3' || e.code === 'Numpad3'
                 ? 2
-                : -1;
-        if (idx >= 0 && idx < this.simulation.pendingChoices.length) {
-          this.chooseUpgrade(idx);
+                : e.code === 'Digit4' || e.code === 'Numpad4'
+                  ? 3
+                  : -1;
+        if (idx < 0) return;
+        if (this.simulation.state === 'LEVEL_UP') {
+          if (idx < this.simulation.pendingChoices.length) {
+            this.chooseUpgrade(idx);
+          }
+        } else if (
+          this.simulation.state === 'PLAYING' &&
+          !this.simulation.activeCutscene &&
+          this.simulation.pendingChoices.length === 0
+        ) {
+          this.input.selectGunIndex(idx);
         }
       };
       window.addEventListener('keydown', onQuickPickKey);
       this.quickPickCleanup = () => window.removeEventListener('keydown', onQuickPickKey);
 
       let lastMouseX: number | null = null;
+      let lastMouseY: number | null = null;
       const isInteractiveTarget = (target: EventTarget | null): boolean =>
         target instanceof Element &&
         Boolean(target.closest('.hud-interactive, .joystick-zone, button, input, a'));
@@ -133,16 +145,19 @@ export class GameController {
           }
         }
         lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
       };
       const onPointerUp = (e: PointerEvent): void => {
         if (e.pointerType !== 'mouse') return;
         this.input.setFireHeld(false);
         lastMouseX = null;
+        lastMouseY = null;
       };
       const onPointerMove = (e: PointerEvent): void => {
         if (e.pointerType !== 'mouse') return;
         if (this.simulation.state !== 'PLAYING' || this.simulation.activeCutscene) {
           lastMouseX = null;
+          lastMouseY = null;
           return;
         }
         const locked = document.pointerLockElement === container;
@@ -159,6 +174,7 @@ export class GameController {
               !container.contains(e.target as Node))
           ) {
             lastMouseX = null;
+            lastMouseY = null;
             return;
           }
         }
@@ -168,19 +184,36 @@ export class GameController {
             : lastMouseX !== null
               ? e.clientX - lastMouseX
               : 0;
+        const dy =
+          locked && typeof e.movementY === 'number'
+            ? e.movementY
+            : lastMouseY !== null
+              ? e.clientY - lastMouseY
+              : 0;
         lastMouseX = e.clientX;
-        if (Math.abs(dx) > 0 && Math.abs(dx) < 120) {
-          this.input.addLookDelta(dx);
+        lastMouseY = e.clientY;
+        const safeDx = Math.abs(dx) < 120 ? dx : 0;
+        const safeDy = Math.abs(dy) < 120 ? dy : 0;
+        if (Math.abs(safeDx) > 0 || Math.abs(safeDy) > 0) {
+          this.input.addLookDelta(safeDx, safeDy);
+        }
+      };
+      const onWheel = (e: WheelEvent): void => {
+        if (this.simulation.state !== 'PLAYING' || this.simulation.activeCutscene) return;
+        if (Math.abs(e.deltaY) >= 4) {
+          this.input.cycleGun(e.deltaY > 0 ? 1 : -1);
         }
       };
 
       window.addEventListener('pointerdown', onPointerDown);
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('wheel', onWheel, { passive: true });
       this.pointerControlCleanup = () => {
         window.removeEventListener('pointerdown', onPointerDown);
         window.removeEventListener('pointerup', onPointerUp);
         window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('wheel', onWheel);
       };
     }
 
@@ -339,8 +372,30 @@ export class GameController {
     this.input.triggerEarthquake();
   }
 
-  public addLookDelta(dx: number): void {
-    this.input.addLookDelta(dx);
+  public addLookDelta(dx: number, dy = 0): void {
+    this.input.addLookDelta(dx, dy);
+  }
+
+  public selectGun(gun: GunType): void {
+    this.audio.unlock();
+    if (this.simulation.selectGun(gun)) {
+      const events = this.simulation.flushEvents();
+      this.audio.handleEvents(events);
+      this.overlay?.consumeEvents(events);
+      this.pendingVisualEvents.push(...events);
+      this.publishSnapshot();
+    }
+  }
+
+  public cycleGun(delta: 1 | -1 = 1): void {
+    this.audio.unlock();
+    if (this.simulation.cycleGun(delta)) {
+      const events = this.simulation.flushEvents();
+      this.audio.handleEvents(events);
+      this.overlay?.consumeEvents(events);
+      this.pendingVisualEvents.push(...events);
+      this.publishSnapshot();
+    }
   }
 
   public setFireHeld(active: boolean): void {
@@ -533,6 +588,7 @@ export class GameController {
         arenaPickups: this.simulation.arenaPickups,
         volatileExplosions: this.simulation.volatileExplosions,
         boostPads: this.simulation.boostPads,
+        interactables: this.simulation.interactables,
         mines: this.simulation.mines,
         boss: this.simulation.boss,
         activeCutscene: this.simulation.activeCutscene,
@@ -563,7 +619,8 @@ export class GameController {
         e.type === 'sector_unlocked' ||
         e.type === 'sector_changed' ||
         e.type === 'bird_eye_start' ||
-        e.type === 'earthquake_trigger'
+        e.type === 'earthquake_trigger' ||
+        e.type === 'gun_switch'
     );
     if (
       prevState !== nextState ||

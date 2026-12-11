@@ -8,6 +8,7 @@ import {
   getNextArenaId,
   type ArenaDefinition
 } from '../data/arenas';
+import { GUN_DEFINITIONS } from '../data/guns';
 import { UPGRADE_MAP } from '../data/upgrades';
 import { WEAPON_DEFAULTS } from '../data/weapons';
 import type { WavePhase } from '../data/waves';
@@ -36,6 +37,7 @@ import { GameStateMachine } from '../core/stateMachine';
 import type {
   ActiveCutsceneView,
   ArenaId,
+  ArenaInteractable,
   ArenaPickup,
   ArenaPickupKind,
   BoostPad,
@@ -47,6 +49,7 @@ import type {
   EnemyEntity,
   GameSettings,
   GameState,
+  GunType,
   HudSnapshot,
   MineEntity,
   PersistentData,
@@ -126,6 +129,7 @@ export class GameSimulation {
   public arenaPickups: ArenaPickup[] = [];
   public volatileExplosions: VolatileExplosion[] = [];
   public boostPads: BoostPad[] = [];
+  public interactables: ArenaInteractable[] = [];
   public mines: MineEntity[] = [];
   public boss: BossEntity | null = null;
   public upgradeStacks: Partial<Record<UpgradeId, number>> = {};
@@ -296,6 +300,65 @@ export class GameSimulation {
       cooldownTimer: 0,
       maxCooldown: PLAYER_CONFIG.boostPadCooldown
     }));
+    const cz = GAUNTLET_LAYOUT.zoneCCenterZ;
+    this.interactables = [
+      // 6 Shootable Explosive Plasma Barrels in Zone A
+      ...[
+        [-8.5, -9.5],
+        [8.5, -9.5],
+        [-20.5, 1.5],
+        [20.5, 1.5],
+        [-9.0, 12.5],
+        [9.0, 12.5]
+      ].map(([x, z]) => ({
+        id: this.nextEntityId++,
+        kind: 'plasma_barrel' as const,
+        x: x!,
+        z: z!,
+        radius: 0.72,
+        hp: 20,
+        maxHp: 20,
+        active: true,
+        cooldownTimer: 0,
+        maxCooldown: 22
+      })),
+      // 4 Shootable Explosive Plasma Barrels in Boss Chamber C
+      ...[
+        [-10.5, cz + 6.8],
+        [10.5, cz + 6.8],
+        [-10.5, cz - 6.7],
+        [10.5, cz - 6.7]
+      ].map(([x, z]) => ({
+        id: this.nextEntityId++,
+        kind: 'plasma_barrel' as const,
+        x: x!,
+        z: z!,
+        radius: 0.72,
+        hp: 20,
+        maxHp: 20,
+        active: true,
+        cooldownTimer: 0,
+        maxCooldown: 22
+      })),
+      // 2 Supply Overcharge Stations in Zone A + 2 in Boss Chamber C
+      ...[
+        [-22.0, -10.5],
+        [22.0, -10.5],
+        [-18.5, cz],
+        [18.5, cz]
+      ].map(([x, z]) => ({
+        id: this.nextEntityId++,
+        kind: 'supply_node' as const,
+        x: x!,
+        z: z!,
+        radius: 1.45,
+        hp: 1,
+        maxHp: 1,
+        active: true,
+        cooldownTimer: 0,
+        maxCooldown: 18
+      }))
+    ];
     this.corridorBarricades = arena.corridorBarricades.map((b) => ({
       id: this.nextEntityId++,
       x: b.x,
@@ -530,9 +593,12 @@ export class GameSimulation {
       dashPressed: boolean;
       jumpPressed?: boolean;
       lookDeltaX?: number;
+      lookDeltaY?: number;
       fireHeld?: boolean;
       earthquakePressed?: boolean;
       birdEyePressed?: boolean;
+      cycleGunDelta?: number;
+      selectGunIndex?: number | null;
     },
     onRunFinished?: (summary: RunSummary) => void
   ): SimEvent[] {
@@ -570,6 +636,23 @@ export class GameSimulation {
 
     if (input.lookDeltaX && Math.abs(input.lookDeltaX) > 0.001) {
       this.player.cameraYaw -= input.lookDeltaX * 0.0045;
+      this.player.facingX = -Math.sin(this.player.cameraYaw);
+      this.player.facingZ = -Math.cos(this.player.cameraYaw);
+      this.player.gunAimLockTimer = Math.max(this.player.gunAimLockTimer ?? 0, 0.25);
+    }
+    if (input.lookDeltaY && Math.abs(input.lookDeltaY) > 0.001) {
+      this.player.cameraPitch = Math.max(
+        -0.42,
+        Math.min(0.88, this.player.cameraPitch + input.lookDeltaY * 0.0038)
+      );
+    }
+    if (input.cycleGunDelta && input.cycleGunDelta !== 0) {
+      this.cycleGun(input.cycleGunDelta > 0 ? 1 : -1);
+    } else if (typeof input.selectGunIndex === 'number') {
+      const targetGun = this.weapons.pulseBolt.unlockedGuns[input.selectGunIndex];
+      if (targetGun) {
+        this.selectGun(targetGun);
+      }
     }
     if (input.birdEyePressed) {
       this.triggerBirdEyeView();
@@ -785,7 +868,6 @@ export class GameSimulation {
       }
     }
 
-    const preCombatEventLen = this.events.length;
     this.lastPulseTargetId = updateCombat(dt, {
       player: this.player,
       weapons: this.weapons,
@@ -793,31 +875,30 @@ export class GameSimulation {
       boss: this.boss,
       projectiles: this.projectiles,
       arenaPickups: this.arenaPickups,
+      interactables: this.interactables,
       coverPanels: this.arenaDirector.state.coverPanels,
       pylons: this.arenaDirector.state.pylons,
       barricades: this.corridorBarricades,
       projectileBounds: getProjectileBounds(this.sectorPhase),
       aimYaw: this.player.cameraYaw,
+      aimPitch: this.player.cameraPitch,
       fireHeld: input.fireHeld,
       events: this.events,
       rng: this.rng,
       nextId: () => this.nextEntityId++,
       lastPulseTargetId: this.lastPulseTargetId,
       onEnemyKilled: (enemy) => this.handleEnemyKilled(enemy),
-      onBossDefeated: () => this.handleBossDefeated(onRunFinished)
+      onBossDefeated: () => this.handleBossDefeated(onRunFinished),
+      onBarrelDetonate: (barrel) => this.detonateBarrel(barrel),
+      onSupplyNodeTrigger: (node) => this.activateSupplyNode(node)
     });
-    for (let evIdx = preCombatEventLen; evIdx < this.events.length; evIdx++) {
-      if (this.events[evIdx]?.type === 'pulse_fire') {
-        this.player.gunRecoilTimer = 0.14;
-        break;
-      }
-    }
 
     if (this.fsm.state !== 'PLAYING') {
       return this.flushEvents();
     }
 
     this.updateBoostPads(dt);
+    this.updateInteractables(dt);
     this.updateMines(dt);
     this.updateVolatileExplosions(dt, onRunFinished);
     this.updateArenaPickups(dt);
@@ -1006,6 +1087,8 @@ export class GameSimulation {
       boostActive: this.player.boostTimer > 0,
       emergencyShieldReady: this.player.emergencyShieldAvailable,
       activeWeapons,
+      activeGun: this.weapons.pulseBolt.activeGun,
+      unlockedGuns: [...this.weapons.pulseBolt.unlockedGuns],
       weaponEvolutions: activeEvolutions,
       pendingChoices: [...this.pendingChoices],
       pendingLevelUps: this.pendingLevelUps,
@@ -1105,6 +1188,34 @@ export class GameSimulation {
 
   public setCameraYawForTest(yaw: number): void {
     this.player.cameraYaw = yaw;
+  }
+
+  public setCameraPitchForTest(pitch: number): void {
+    this.player.cameraPitch = Math.max(-0.42, Math.min(0.88, pitch));
+  }
+
+  public selectGun(gun: GunType): boolean {
+    if (!this.weapons.pulseBolt.unlockedGuns.includes(gun)) {
+      return false;
+    }
+    if (this.weapons.pulseBolt.activeGun === gun) {
+      return false;
+    }
+    this.weapons.pulseBolt.activeGun = gun;
+    this.weapons.pulseBolt.cooldownTimer = Math.min(this.weapons.pulseBolt.cooldownTimer, 0.12);
+    this.player.gunRecoilTimer = 0.08;
+    this.events.push({ type: 'gun_switch', gunType: gun });
+    this.setAlertBanner(`EQUIPPED // ${GUN_DEFINITIONS[gun].name.toUpperCase()}`, 1.4);
+    return true;
+  }
+
+  public cycleGun(dir: 1 | -1 = 1): boolean {
+    const unlocked = this.weapons.pulseBolt.unlockedGuns;
+    if (unlocked.length <= 1) return false;
+    const idx = unlocked.indexOf(this.weapons.pulseBolt.activeGun);
+    const nextIdx = (idx + dir + unlocked.length) % unlocked.length;
+    const nextGun = unlocked[nextIdx];
+    return nextGun ? this.selectGun(nextGun) : false;
   }
 
   public triggerBirdEyeView(): boolean {
@@ -1464,6 +1575,9 @@ export class GameSimulation {
     if (this.player.gunRecoilTimer > 0) {
       this.player.gunRecoilTimer = Math.max(0, this.player.gunRecoilTimer - dt);
     }
+    if ((this.player.gunAimLockTimer ?? 0) > 0) {
+      this.player.gunAimLockTimer = Math.max(0, (this.player.gunAimLockTimer ?? 0) - dt);
+    }
     if (this.player.birdEyeTimer > 0) {
       this.player.birdEyeTimer = Math.max(0, this.player.birdEyeTimer - dt);
       if (this.player.birdEyeTimer <= 0) {
@@ -1558,7 +1672,7 @@ export class GameSimulation {
     const nx = rawNx * cosY + rawNz * sinY;
     const nz = -rawNx * sinY + rawNz * cosY;
 
-    if (len > 0.05) {
+    if (len > 0.05 && (p.gunAimLockTimer ?? 0) <= 0) {
       p.facingX = nx;
       p.facingZ = nz;
     }
@@ -1626,10 +1740,70 @@ export class GameSimulation {
       this.sectorPhase,
       this.corridorBarricades,
       this.arenaDirector.state.coverPanels,
-      this.arenaDirector.state.pylons
+      this.arenaDirector.state.pylons,
+      this.interactables
     );
     p.x = finalPos.x;
     p.z = finalPos.z;
+  }
+
+  private updateInteractables(dt: number): void {
+    for (const item of this.interactables) {
+      if (!item.active) {
+        item.cooldownTimer = Math.max(0, item.cooldownTimer - dt);
+        if (item.cooldownTimer <= 0) {
+          item.active = true;
+          item.hp = item.maxHp;
+        }
+        continue;
+      }
+      if (item.kind === 'supply_node') {
+        const dist = Math.hypot(this.player.x - item.x, this.player.z - item.z);
+        if (dist <= item.radius + 0.65) {
+          this.activateSupplyNode(item);
+        }
+      }
+    }
+  }
+
+  private activateSupplyNode(node: ArenaInteractable): void {
+    if (!node.active) return;
+    node.active = false;
+    node.cooldownTimer = node.maxCooldown;
+    this.player.shield = Math.min(this.player.maxShield, this.player.shield + 20);
+    this.player.hp = Math.min(this.player.maxHp, this.player.hp + 15);
+    this.player.overdriveTimer = Math.max(
+      this.player.overdriveTimer,
+      SIMULATION_CONFIG.overdriveDurationSeconds
+    );
+    this.events.push({ type: 'supply_node_trigger', x: node.x, z: node.z });
+    this.setAlertBanner('SUPPLY NODE // SHIELD + OVERDRIVE', 1.8);
+  }
+
+  private detonateBarrel(barrel: ArenaInteractable): void {
+    if (!barrel.active) return;
+    barrel.active = false;
+    barrel.hp = 0;
+    barrel.cooldownTimer = barrel.maxCooldown;
+    const radius = 6.8;
+    this.events.push({ type: 'barrel_explode', x: barrel.x, z: barrel.z, radius });
+    triggerRadialBlast(barrel.x, barrel.z, radius, 95, 6.5, {
+      player: this.player,
+      enemies: this.enemies,
+      boss: this.boss,
+      events: this.events,
+      rng: this.rng,
+      onEnemyKilled: (enemy) => this.handleEnemyKilled(enemy),
+      onBossDefeated: () => this.handleBossDefeated()
+    });
+
+    // Chain-reaction detonation on nearby active barrels
+    for (const other of this.interactables) {
+      if (!other.active || other.kind !== 'plasma_barrel' || other.id === barrel.id) continue;
+      if (Math.hypot(other.x - barrel.x, other.z - barrel.z) <= radius) {
+        this.detonateBarrel(other);
+      }
+    }
   }
 
   private updateBoostPads(dt: number): void {
@@ -1762,11 +1936,13 @@ export class GameSimulation {
           const reduced = Math.max(1, Math.round(exp.damage * (1 - this.player.damageReduction)));
           this.player.shieldDelayTimer = this.player.shieldRechargeDelay;
           let rem = reduced;
+          let shieldBroke = false;
           if (this.player.shield > 0) {
             const absorbed = Math.min(this.player.shield, rem);
             this.player.shield -= absorbed;
             rem -= absorbed;
             if (this.player.shield === 0) {
+              shieldBroke = true;
               this.events.push({ type: 'shield_break', x: this.player.x, z: this.player.z });
             }
           }
@@ -1785,6 +1961,8 @@ export class GameSimulation {
               this.player.hitFlashTimer = 0.2;
               this.events.push({ type: 'player_hit', x: this.player.x, z: this.player.z });
             }
+          } else if (!shieldBroke) {
+            this.events.push({ type: 'shield_hit', x: this.player.x, z: this.player.z });
           }
           if (this.player.hp < prevHp || this.player.shield < prevShield) {
             this.events.push({
@@ -1904,9 +2082,9 @@ export class GameSimulation {
     });
   }
 
-  private setAlertBanner(text: string): void {
+  private setAlertBanner(text: string, duration = 2.4): void {
     this.alertBanner = text;
-    this.alertBannerTimer = 2.4;
+    this.alertBannerTimer = duration;
   }
 
   private checkHeroEvolution(): void {
@@ -2245,7 +2423,9 @@ export class GameSimulation {
       evolutionStage: 0,
       cameraViewLevel: 0,
       cameraYaw: 0,
+      cameraPitch: 0.24,
       gunRecoilTimer: 0,
+      gunAimLockTimer: 0,
       birdEyeTimer: 0,
       birdEyeDuration: PLAYER_CONFIG.birdEyeDurationSeconds,
       birdEyeCooldownTimer: 0,
@@ -2260,6 +2440,8 @@ export class GameSimulation {
     return {
       pulseBolt: {
         unlocked: true,
+        activeGun: 'pulse_rifle',
+        unlockedGuns: ['pulse_rifle', 'scatter_shotgun'],
         damage: WEAPON_DEFAULTS.pulseBolt.damage,
         interval: WEAPON_DEFAULTS.pulseBolt.interval,
         cooldownTimer: 0.15,

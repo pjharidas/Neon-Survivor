@@ -62,38 +62,44 @@ export class ArenaDirector {
       phase: 'security_lockdown',
       phaseLabel: 'SECURITY LOCKDOWN',
       conduitLanes: [
-        { id: 1, axis: 'z', offset: -6.0, state: 'cooldown', timer: 3.5, maxTimer: 3.5 },
-        { id: 2, axis: 'x', offset: 6.0, state: 'cooldown', timer: 6.0, maxTimer: 6.0 }
+        { id: 1, axis: 'z', offset: -9.5, state: 'cooldown', timer: 3.5, maxTimer: 3.5 },
+        { id: 2, axis: 'x', offset: 9.5, state: 'cooldown', timer: 6.0, maxTimer: 6.0 }
       ],
       sweeperLaser: {
         active: false,
         state: 'cooldown',
         angle: 0.4,
         angularSpeed: 0.42,
-        length: 11.5,
+        length: 16.5,
         dual: false,
         timer: 4.0
       },
       pylons: [
-        { id: 1, x: -12.5, z: -12.5, active: false, charge: 0, cooldownTimer: 0 },
-        { id: 2, x: 12.5, z: 12.5, active: false, charge: 0, cooldownTimer: 0 }
+        { id: 1, x: -19.5, z: -19.5, active: false, charge: 0, cooldownTimer: 0 },
+        { id: 2, x: 19.5, z: -19.5, active: false, charge: 0, cooldownTimer: 0 },
+        { id: 3, x: -19.5, z: 19.5, active: false, charge: 0, cooldownTimer: 0 },
+        { id: 4, x: 19.5, z: 19.5, active: false, charge: 0, cooldownTimer: 0 }
       ],
       coverPanels: [
-        { id: 1, x: -11.5, z: 0, halfW: 0.72, halfD: 2.35, raised: false },
-        { id: 2, x: 11.5, z: 0, halfW: 0.72, halfD: 2.35, raised: false }
+        { id: 1, x: -14.5, z: -6.0, halfW: 0.85, halfD: 3.0, raised: true },
+        { id: 2, x: 14.5, z: -6.0, halfW: 0.85, halfD: 3.0, raised: true },
+        { id: 3, x: -14.5, z: 9.0, halfW: 0.85, halfD: 3.0, raised: true },
+        { id: 4, x: 14.5, z: 9.0, halfW: 0.85, halfD: 3.0, raised: true },
+        { id: 5, x: -7.5, z: -17.5, halfW: 3.0, halfD: 0.85, raised: true },
+        { id: 6, x: 7.5, z: -17.5, halfW: 3.0, halfD: 0.85, raised: true }
       ],
       launchPad: {
         x: 0,
-        z: 11.5,
-        radius: 1.35,
+        z: 18.5,
+        radius: 1.45,
         active: false,
         cooldownTimer: 0
       },
       dangerZone: {
         state: 'inactive',
-        x: -10,
-        z: -10,
-        radius: 5.0,
+        x: -14,
+        z: -14,
+        radius: 5.5,
         timer: 3.5,
         maxTimer: 3.5
       },
@@ -137,9 +143,9 @@ export class ArenaDirector {
 
     const hc = this.hazardsConfig;
 
-    // Cover panels and vertical launch pad
+    // Permanent tactical cover bunkers & vertical launch pad
     const phase2OrLater = phase !== 'security_lockdown';
-    const coverEnabled = hc ? hc.cover : phase2OrLater;
+    const coverEnabled = hc ? hc.cover : true;
     for (const cover of this.state.coverPanels) {
       cover.raised = coverEnabled;
     }
@@ -226,7 +232,7 @@ export class ArenaDirector {
             lane.maxTimer = 1.3;
             lane.timer = 1.3;
             if (phase !== 'security_lockdown') {
-              lane.offset = i === 0 ? (lane.offset < 0 ? 6.0 : -6.0) : lane.offset > 0 ? -6.0 : 6.0;
+              lane.offset = i === 0 ? (lane.offset < 0 ? 9.5 : -9.5) : lane.offset > 0 ? -9.5 : 9.5;
             }
           } else if (lane.state === 'warning') {
             lane.state = 'active';
@@ -241,7 +247,7 @@ export class ArenaDirector {
 
         if (lane.state === 'active' && player.y <= 0.75) {
           const perp = lane.axis === 'z' ? Math.abs(player.z - lane.offset) : Math.abs(player.x - lane.offset);
-          if (perp <= 0.92 && Math.abs(player.x) <= 15.5 && Math.abs(player.z) <= 15.5) {
+          if (perp <= 0.92 && Math.abs(player.x) <= 24.5 && Math.abs(player.z) <= 24.5) {
             applyDamageToPlayer(player, 14, events, onEmergencyShieldBlast);
           }
         }
@@ -261,7 +267,7 @@ export class ArenaDirector {
       }
       sw.dual = hc ? hc.dualSweeper : phase === 'wardens_domain';
       sw.angularSpeed = sw.dual ? 0.58 : phase === 'reactor_overload' ? 0.5 : 0.42;
-      sw.length = sw.dual ? 13.5 : 11.5;
+      sw.length = sw.dual ? 18.5 : 16.5;
       sw.timer -= dt;
       if (sw.timer <= 0) {
         if (sw.state === 'cooldown') {

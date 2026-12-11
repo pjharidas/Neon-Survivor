@@ -1,5 +1,6 @@
 import type {
   ArenaCoverPanel,
+  ArenaInteractable,
   ArenaPylon,
   CorridorBarricade,
   LevelBounds,
@@ -7,24 +8,24 @@ import type {
 } from '../core/types';
 
 export const GAUNTLET_LAYOUT = {
-  zoneAHalfW: 18.6,
-  zoneAMinZ: -18.6,
-  zoneAMaxZ: 18.6,
-  gate1Z: -20.0,
-  gateHalfW: 4.4,
-  corridorHalfW: 5.4,
-  corridorMinZ: -66.5,
-  corridorMaxZ: -19.2,
-  gate2Z: -66.5,
-  zoneCHalfW: 17.2,
-  zoneCMinZ: -101.0,
-  zoneCMaxZ: -67.6,
-  zoneCCenterZ: -84.0,
-  bossSpawnZ: -92.0,
-  bossTriggerZ: -70.0,
-  exitGateZ: -102.0,
-  exitPortalTriggerZ: -103.5,
-  exitMaxNorthZ: -106.0
+  zoneAHalfW: 28.4,
+  zoneAMinZ: -28.4,
+  zoneAMaxZ: 28.4,
+  gate1Z: -30.0,
+  gateHalfW: 5.2,
+  corridorHalfW: 7.4,
+  corridorMinZ: -78.5,
+  corridorMaxZ: -29.2,
+  gate2Z: -78.5,
+  zoneCHalfW: 25.0,
+  zoneCMinZ: -124.0,
+  zoneCMaxZ: -79.6,
+  zoneCCenterZ: -101.8,
+  bossSpawnZ: -112.0,
+  bossTriggerZ: -82.5,
+  exitGateZ: -125.0,
+  exitPortalTriggerZ: -126.5,
+  exitMaxNorthZ: -129.0
 } as const;
 
 export const ZONE_A_BOUNDS: LevelBounds = {
@@ -40,7 +41,7 @@ export const CORRIDOR_B_BOUNDS: LevelBounds = {
   maxX: GAUNTLET_LAYOUT.corridorHalfW,
   minZ: GAUNTLET_LAYOUT.corridorMinZ,
   maxZ: GAUNTLET_LAYOUT.corridorMaxZ,
-  centerZ: -43.0
+  centerZ: -54.0
 };
 
 export const ZONE_C_BOUNDS: LevelBounds = {
@@ -52,11 +53,11 @@ export const ZONE_C_BOUNDS: LevelBounds = {
 };
 
 export const FULL_GAUNTLET_PROJECTILE_BOUNDS: LevelBounds = {
-  minX: -20.5,
-  maxX: 20.5,
-  minZ: -106.0,
-  maxZ: 21.0,
-  centerZ: -42.5
+  minX: -31.0,
+  maxX: 31.0,
+  minZ: -129.0,
+  maxZ: 31.0,
+  centerZ: -49.0
 };
 
 function clampVal(v: number, min: number, max: number): number {
@@ -71,16 +72,16 @@ export function getActiveZoneBounds(phase: SectorStagePhase): LevelBounds {
 
 export function getProjectileBounds(phase: SectorStagePhase): LevelBounds {
   if (phase === 'arena_hold') {
-    return { minX: -20, maxX: 20, minZ: -20, maxZ: 20, centerZ: 0 };
+    return { minX: -30, maxX: 30, minZ: -30, maxZ: 30, centerZ: 0 };
   }
   if (phase === 'corridor_run') {
     return FULL_GAUNTLET_PROJECTILE_BOUNDS;
   }
   return {
-    minX: -19.5,
-    maxX: 19.5,
-    minZ: -104,
-    maxZ: -66,
+    minX: -27,
+    maxX: 27,
+    minZ: -127,
+    maxZ: -78,
     centerZ: GAUNTLET_LAYOUT.zoneCCenterZ
   };
 }
@@ -141,7 +142,7 @@ export function clampToWalkableSpace(
   }
 
   // Crossing Zone A North wall into Gate 1 doorway
-  if (z >= -20.6) {
+  if (z >= L.gate1Z - 0.6) {
     if (Math.abs(x) <= gateLimX) {
       return { x: clampVal(x, -gateLimX, gateLimX), z };
     }
@@ -152,7 +153,7 @@ export function clampToWalkableSpace(
   }
 
   // Inside Corridor B bridge
-  if (z >= -65.8) {
+  if (z >= L.gate2Z + 0.7) {
     return {
       x: clampVal(x, -corrLimX, corrLimX),
       z
@@ -218,19 +219,19 @@ export function isPointInBarricade(
 }
 
 export const GATE_PILLAR_OBSTACLES: readonly CorridorBarricade[] = [
-  { id: -101, x: -5.15, z: GAUNTLET_LAYOUT.gate1Z, halfW: 0.65, halfD: 0.7 },
-  { id: -102, x: 5.15, z: GAUNTLET_LAYOUT.gate1Z, halfW: 0.65, halfD: 0.7 },
-  { id: -103, x: -5.15, z: GAUNTLET_LAYOUT.gate2Z, halfW: 0.65, halfD: 0.7 },
-  { id: -104, x: 5.15, z: GAUNTLET_LAYOUT.gate2Z, halfW: 0.65, halfD: 0.7 },
-  { id: -105, x: -5.15, z: GAUNTLET_LAYOUT.exitGateZ, halfW: 0.65, halfD: 0.7 },
-  { id: -106, x: 5.15, z: GAUNTLET_LAYOUT.exitGateZ, halfW: 0.65, halfD: 0.7 }
+  { id: -101, x: -5.95, z: GAUNTLET_LAYOUT.gate1Z, halfW: 0.75, halfD: 0.75 },
+  { id: -102, x: 5.95, z: GAUNTLET_LAYOUT.gate1Z, halfW: 0.75, halfD: 0.75 },
+  { id: -103, x: -5.95, z: GAUNTLET_LAYOUT.gate2Z, halfW: 0.75, halfD: 0.75 },
+  { id: -104, x: 5.95, z: GAUNTLET_LAYOUT.gate2Z, halfW: 0.75, halfD: 0.75 },
+  { id: -105, x: -5.95, z: GAUNTLET_LAYOUT.exitGateZ, halfW: 0.75, halfD: 0.75 },
+  { id: -106, x: 5.95, z: GAUNTLET_LAYOUT.exitGateZ, halfW: 0.75, halfD: 0.75 }
 ];
 
 export const BOSS_CHAMBER_PILLARS: readonly CorridorBarricade[] = [
-  { id: -201, x: -9.2, z: -77.5, halfW: 1.35, halfD: 1.35 },
-  { id: -202, x: 9.2, z: -77.5, halfW: 1.35, halfD: 1.35 },
-  { id: -203, x: -9.2, z: -90.5, halfW: 1.35, halfD: 1.35 },
-  { id: -204, x: 9.2, z: -90.5, halfW: 1.35, halfD: 1.35 }
+  { id: -201, x: -13.5, z: -93.0, halfW: 1.6, halfD: 1.6 },
+  { id: -202, x: 13.5, z: -93.0, halfW: 1.6, halfD: 1.6 },
+  { id: -203, x: -13.5, z: -110.5, halfW: 1.6, halfD: 1.6 },
+  { id: -204, x: 13.5, z: -110.5, halfW: 1.6, halfD: 1.6 }
 ];
 
 function pushOutAabb(
@@ -264,7 +265,8 @@ export function resolveMapObstacles(
   phase: SectorStagePhase,
   barricades?: readonly CorridorBarricade[],
   coverPanels?: readonly ArenaCoverPanel[],
-  pylons?: readonly ArenaPylon[]
+  pylons?: readonly ArenaPylon[],
+  interactables?: readonly ArenaInteractable[]
 ): { x: number; z: number } {
   let pos = clampToWalkableSpace(x, z, phase, radius);
 
@@ -314,6 +316,27 @@ export function resolveMapObstacles(
           };
         } else {
           pos = { x: py.x + pylonCoreR, z: py.z };
+        }
+      }
+    }
+  }
+
+  if (interactables && interactables.length > 0) {
+    for (let i = 0; i < interactables.length; i++) {
+      const item = interactables[i];
+      if (!item || !item.active || item.kind !== 'plasma_barrel') continue;
+      const minR = item.radius + radius;
+      const dx = pos.x - item.x;
+      const dz = pos.z - item.z;
+      const d = Math.hypot(dx, dz);
+      if (d < minR) {
+        if (d > 0.001) {
+          pos = {
+            x: item.x + (dx / d) * minR,
+            z: item.z + (dz / d) * minR
+          };
+        } else {
+          pos = { x: item.x + minR, z: item.z };
         }
       }
     }

@@ -5,6 +5,7 @@ import { PALETTE } from '../../data/palette';
 import { SeededRng } from '../../core/rng';
 import type {
   ArenaHazardState,
+  ArenaInteractable,
   BoostPad,
   CorridorBarricade,
   GraphicsQuality,
@@ -23,6 +24,7 @@ export interface ArenaVisualHandle {
     cityRestoration?: number
   ) => void;
   syncBoostPads: (pads: readonly BoostPad[], elapsedSeconds: number) => void;
+  syncInteractables: (items: readonly ArenaInteractable[], elapsedSeconds: number) => void;
   syncArenaHazards: (arena: ArenaHazardState, elapsedSeconds: number) => void;
   syncGauntlet: (
     sectorPhase: SectorStagePhase,
@@ -146,21 +148,21 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   baseSlab.receiveShadow = true;
   group.add(baseSlab);
 
-  const corridorSlabGeo = track(new THREE.BoxGeometry(13.6, 2.0, 47.0));
+  const corridorSlabGeo = track(new THREE.BoxGeometry(16.8, 2.0, 50.0));
   const corridorSlab = new THREE.Mesh(corridorSlabGeo, materials.floorSeam);
-  corridorSlab.position.set(0, -1.05, -43.25);
+  corridorSlab.position.set(0, -1.05, -54.0);
   corridorSlab.receiveShadow = true;
   group.add(corridorSlab);
 
-  const bossChamberSlabGeo = track(new THREE.BoxGeometry(40.0, 2.0, 38.0));
+  const bossChamberSlabGeo = track(new THREE.BoxGeometry(54.0, 2.0, 48.0));
   const bossChamberSlab = new THREE.Mesh(bossChamberSlabGeo, materials.floorSeam);
   bossChamberSlab.position.set(0, -1.05, GAUNTLET_LAYOUT.zoneCCenterZ);
   bossChamberSlab.receiveShadow = true;
   group.add(bossChamberSlab);
 
-  // Modular 4x4 textured floor panels across Zone A + Corridor B + Boss Chamber C (batched into 2 InstancedMesh draws)
+  // Modular 4x4 textured floor panels across 60x60 Zone A + Corridor B + Boss Chamber C (batched into 2 InstancedMesh draws)
   const tileGeo = track(new THREE.BoxGeometry(3.84, 0.14, 3.84));
-  const tileCountPerAxis = 10;
+  const tileCountPerAxis = 15;
   const tileSpacing = 4.0;
   const startCoord = -((tileCountPerAxis - 1) * tileSpacing) / 2;
   const floorBaseMatrices: THREE.Matrix4[] = [];
@@ -180,10 +182,10 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
       }
     }
   }
-  // Corridor B floor tiles (3 columns x 11 rows)
-  const corridorXs = [-3.8, 0, 3.8];
-  for (let row = 0; row < 11; row++) {
-    const cz = -22 - row * 4.0;
+  // Corridor B floor tiles (4 columns x 12 rows)
+  const corridorXs = [-5.7, -1.9, 1.9, 5.7];
+  for (let row = 0; row < 12; row++) {
+    const cz = -32 - row * 4.0;
     for (let col = 0; col < corridorXs.length; col++) {
       dummy.position.set(corridorXs[col] ?? 0, -0.07, cz);
       dummy.rotation.set(0, 0, 0);
@@ -196,14 +198,14 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
       }
     }
   }
-  // Boss Chamber C floor tiles (9x9 centered around z = -84)
-  for (let gx = -4; gx <= 4; gx++) {
-    for (let gz = 0; gz < 9; gz++) {
-      dummy.position.set(gx * 4.0, -0.07, -68 - gz * 4.0);
+  // Boss Chamber C floor tiles (13x12 centered around z = -101.8)
+  for (let gx = -6; gx <= 6; gx++) {
+    for (let gz = 0; gz < 12; gz++) {
+      dummy.position.set(gx * 4.0, -0.07, -80 - gz * 4.0);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
-      if ((gx + gz + 10) % 2 === 0) {
+      if ((gx + gz + 12) % 2 === 0) {
         floorBaseMatrices.push(dummy.matrix.clone());
       } else {
         floorAltMatrices.push(dummy.matrix.clone());
@@ -218,12 +220,12 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   }
 
   // Cardinal glowing conduit guide strips radiating from center reactor
-  const laneGeo = track(new THREE.BoxGeometry(0.18, 0.02, 11.2));
+  const laneGeo = track(new THREE.BoxGeometry(0.18, 0.02, 20.5));
   const laneOffsets: Array<{ x: number; z: number; rotY: number; isBoss: boolean }> = [
-    { x: 0, z: -10.5, rotY: 0, isBoss: true },
-    { x: 0, z: 10.5, rotY: 0, isBoss: false },
-    { x: -10.5, z: 0, rotY: Math.PI / 2, isBoss: false },
-    { x: 10.5, z: 0, rotY: Math.PI / 2, isBoss: false }
+    { x: 0, z: -15.0, rotY: 0, isBoss: true },
+    { x: 0, z: 15.0, rotY: 0, isBoss: false },
+    { x: -15.0, z: 0, rotY: Math.PI / 2, isBoss: false },
+    { x: 15.0, z: 0, rotY: Math.PI / 2, isBoss: false }
   ];
   for (const lane of laneOffsets) {
     const strip = new THREE.Mesh(
@@ -348,7 +350,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     boostPadVisuals.push({ group: padGrp, coreMesh: core, haloRing, glowMesh: glow });
   }
 
-  // Zone A Perimeter Curbs (North wall split around 9.2m Gate 1 opening x in [-4.6, 4.6])
+  // Zone A Perimeter Curbs (North wall split around 10.8m Gate 1 opening x in [-5.4, 5.4])
   const curbGeoH = track(new THREE.BoxGeometry(ARENA_CONFIG.size + 1.2, 0.55, 0.8));
   const railGeoH = track(new THREE.BoxGeometry(ARENA_CONFIG.size + 0.6, 0.14, 0.24));
   const barrierGeoH = track(new THREE.PlaneGeometry(ARENA_CONFIG.size + 0.4, 0.52));
@@ -357,7 +359,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   const barrierGeoV = track(new THREE.PlaneGeometry(ARENA_CONFIG.size + 0.4, 0.52));
 
   const half = ARENA_CONFIG.halfExtent + 0.15;
-  const gateOpenHalf = 4.6;
+  const gateOpenHalf = 5.4;
   const northSegLen = half + 0.45 - gateOpenHalf;
   const northSegCenter = gateOpenHalf + northSegLen / 2;
   const curbGeoNSeg = track(new THREE.BoxGeometry(northSegLen, 0.55, 0.8));
@@ -396,58 +398,58 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     group.add(barrier);
   }
 
-  // Corridor B Walls (z = -20.0 .. -66.5, x = +-6.1), Gantries, Chevrons, Barricades
-  const corridorLen = 46.5;
+  // Corridor B Walls (z = -30.0 .. -78.5, x = +-8.1), Gantries, Chevrons, Barricades
+  const corridorLen = 48.5;
   const corridorCurbGeo = track(new THREE.BoxGeometry(0.8, 0.65, corridorLen));
   const corridorRailGeo = track(new THREE.BoxGeometry(0.24, 0.16, corridorLen));
   const corridorBarrierGeo = track(new THREE.PlaneGeometry(corridorLen, 0.65));
-  for (const sideX of [-6.1, 6.1]) {
+  for (const sideX of [-8.1, 8.1]) {
     const curb = new THREE.Mesh(corridorCurbGeo, materials.charcoalArmor);
-    curb.position.set(sideX, 0.32, -43.25);
+    curb.position.set(sideX, 0.32, -54.25);
     curb.castShadow = true;
     curb.receiveShadow = true;
     group.add(curb);
 
     const rail = new THREE.Mesh(corridorRailGeo, arenaNeonPrimaryMat);
-    rail.position.set(sideX, 0.68, -43.25);
+    rail.position.set(sideX, 0.68, -54.25);
     group.add(rail);
 
     const barrier = new THREE.Mesh(corridorBarrierGeo, materials.hologramBarrierMat);
-    barrier.position.set(sideX, 1.05, -43.25);
+    barrier.position.set(sideX, 1.05, -54.25);
     barrier.rotation.y = Math.PI / 2;
     group.add(barrier);
   }
 
-  const gantryLegGeo = track(new THREE.BoxGeometry(0.7, 3.6, 0.7));
-  const gantryBeamGeo = track(new THREE.BoxGeometry(12.8, 0.55, 0.75));
-  const gantryStripGeo = track(new THREE.BoxGeometry(11.6, 0.14, 0.82));
-  for (const gz of [-26, -37, -49, -60]) {
+  const gantryLegGeo = track(new THREE.BoxGeometry(0.75, 3.8, 0.75));
+  const gantryBeamGeo = track(new THREE.BoxGeometry(16.8, 0.55, 0.75));
+  const gantryStripGeo = track(new THREE.BoxGeometry(15.4, 0.14, 0.82));
+  for (const gz of [-33, -43, -54, -65, -75]) {
     const gantry = new THREE.Group();
     gantry.position.set(0, 0, gz);
-    for (const lx of [-6.0, 6.0]) {
+    for (const lx of [-8.0, 8.0]) {
       const leg = new THREE.Mesh(gantryLegGeo, materials.darkArmor);
-      leg.position.set(lx, 1.8, 0);
+      leg.position.set(lx, 1.9, 0);
       gantry.add(leg);
     }
     const beam = new THREE.Mesh(gantryBeamGeo, materials.darkArmor);
-    beam.position.y = 3.55;
+    beam.position.y = 3.75;
     const strip = new THREE.Mesh(gantryStripGeo, arenaNeonSecondaryMat);
-    strip.position.y = 3.32;
+    strip.position.y = 3.52;
     gantry.add(beam, strip);
     group.add(gantry);
   }
 
   // Animated North Chevrons along Corridor B
-  const chevronArmGeo = track(new THREE.BoxGeometry(1.7, 0.04, 0.28));
+  const chevronArmGeo = track(new THREE.BoxGeometry(2.0, 0.04, 0.3));
   const chevronMeshes: THREE.Group[] = [];
-  for (const cz of [-18, -26, -34, -42, -50, -58]) {
+  for (const cz of [-28, -37, -46, -55, -64, -72]) {
     const cg = new THREE.Group();
     cg.position.set(0, 0.03, cz);
     const leftArm = new THREE.Mesh(chevronArmGeo, chevronMat);
-    leftArm.position.set(-0.52, 0, 0);
+    leftArm.position.set(-0.62, 0, 0);
     leftArm.rotation.y = Math.PI / 4;
     const rightArm = new THREE.Mesh(chevronArmGeo, chevronMat);
-    rightArm.position.set(0.52, 0, 0);
+    rightArm.position.set(0.62, 0, 0);
     rightArm.rotation.y = -Math.PI / 4;
     cg.add(leftArm, rightArm);
     cg.visible = false;
@@ -474,32 +476,32 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     barricadeVisuals.push(grp);
   }
 
-  // Boss Chamber C Perimeter Walls (z = -66.5 .. -102.0, centerZ = -84.0, width 36.4)
-  const chamberSideLen = 35.6;
+  // Boss Chamber C Perimeter Walls (z = -78.5 .. -125.0, centerZ = -101.8, width 52.0)
+  const chamberSideLen = 46.5;
   const chamberSideCurbGeo = track(new THREE.BoxGeometry(0.8, 0.6, chamberSideLen));
   const chamberSideRailGeo = track(new THREE.BoxGeometry(0.24, 0.14, chamberSideLen));
   const chamberSideBarrierGeo = track(new THREE.PlaneGeometry(chamberSideLen, 0.55));
-  for (const sx of [-18.2, 18.2]) {
+  for (const sx of [-26.0, 26.0]) {
     const curb = new THREE.Mesh(chamberSideCurbGeo, materials.charcoalArmor);
-    curb.position.set(sx, 0.3, -84.25);
+    curb.position.set(sx, 0.3, -101.75);
     curb.castShadow = true;
     curb.receiveShadow = true;
     group.add(curb);
     const rail = new THREE.Mesh(chamberSideRailGeo, arenaNeonPrimaryMat);
-    rail.position.set(sx, 0.65, -84.25);
+    rail.position.set(sx, 0.65, -101.75);
     group.add(rail);
     const barrier = new THREE.Mesh(chamberSideBarrierGeo, materials.hologramBarrierMat);
-    barrier.position.set(sx, 0.98, -84.25);
+    barrier.position.set(sx, 0.98, -101.75);
     barrier.rotation.y = Math.PI / 2;
     group.add(barrier);
   }
 
-  const chamberSplitLen = 14.0;
+  const chamberSplitLen = 20.6;
   const chamberSplitCurbGeo = track(new THREE.BoxGeometry(chamberSplitLen, 0.6, 0.8));
   const chamberSplitRailGeo = track(new THREE.BoxGeometry(chamberSplitLen - 0.2, 0.14, 0.24));
   const chamberSplitBarrierGeo = track(new THREE.PlaneGeometry(chamberSplitLen - 0.2, 0.55));
   for (const sz of [GAUNTLET_LAYOUT.gate2Z, GAUNTLET_LAYOUT.exitGateZ]) {
-    for (const sx of [-11.6, 11.6]) {
+    for (const sx of [-15.8, 15.8]) {
       const curb = new THREE.Mesh(chamberSplitCurbGeo, materials.charcoalArmor);
       curb.position.set(sx, 0.3, sz);
       curb.castShadow = true;
@@ -518,56 +520,56 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   const chamberReactorRing = new THREE.Mesh(outerRingGeo, arenaNeonSecondaryMat);
   chamberReactorRing.rotation.x = -Math.PI / 2;
   chamberReactorRing.position.set(0, 0.03, GAUNTLET_LAYOUT.zoneCCenterZ);
-  chamberReactorRing.scale.set(1.6, 1.6, 1);
+  chamberReactorRing.scale.set(1.9, 1.9, 1);
   group.add(chamberReactorRing);
   const chamberReactorGlow = new THREE.Mesh(reactorGlowGeo, arenaGlowMat);
   chamberReactorGlow.rotation.x = -Math.PI / 2;
   chamberReactorGlow.position.set(0, 0.04, GAUNTLET_LAYOUT.zoneCCenterZ);
-  chamberReactorGlow.scale.set(1.3, 1.3, 1);
+  chamberReactorGlow.scale.set(1.5, 1.5, 1);
   group.add(chamberReactorGlow);
 
-  const chamberPillarGeo = track(new THREE.BoxGeometry(2.7, 2.2, 2.7));
-  const chamberPillarCapGeo = track(new THREE.BoxGeometry(2.8, 0.16, 2.8));
+  const chamberPillarGeo = track(new THREE.BoxGeometry(3.2, 2.4, 3.2));
+  const chamberPillarCapGeo = track(new THREE.BoxGeometry(3.3, 0.16, 3.3));
   for (const col of BOSS_CHAMBER_PILLARS) {
     const colGrp = new THREE.Group();
     colGrp.position.set(col.x, 0, col.z);
     const body = new THREE.Mesh(chamberPillarGeo, materials.charcoalArmor);
-    body.position.y = 1.1;
+    body.position.y = 1.2;
     body.castShadow = true;
     body.receiveShadow = true;
     const cap = new THREE.Mesh(chamberPillarCapGeo, arenaNeonSecondaryMat);
-    cap.position.y = 2.25;
+    cap.position.y = 2.45;
     colGrp.add(body, cap);
     group.add(colGrp);
   }
 
-  // Blast Gate 1 (z = -20.0), Blast Gate 2 (z = -66.5), Exit Gate 3 (z = -102.0) + Extraction Portal
+  // Blast Gate 1 (z = -30.0), Blast Gate 2 (z = -78.5), Exit Gate 3 (z = -125.0) + Extraction Portal
   const buildBlastGate = (zPos: number, isExit = false): THREE.Group => {
     const frameGrp = new THREE.Group();
     frameGrp.position.set(0, 0, zPos);
-    const postGeo = track(new THREE.BoxGeometry(1.1, 3.8, 1.2));
-    const lintelGeo = track(new THREE.BoxGeometry(11.4, 0.65, 1.25));
-    for (const px of [-5.15, 5.15]) {
+    const postGeo = track(new THREE.BoxGeometry(1.3, 4.0, 1.3));
+    const lintelGeo = track(new THREE.BoxGeometry(13.2, 0.65, 1.3));
+    for (const px of [-5.95, 5.95]) {
       const post = new THREE.Mesh(postGeo, materials.darkArmor);
-      post.position.set(px, 1.9, 0);
+      post.position.set(px, 2.0, 0);
       frameGrp.add(post);
     }
     const lintel = new THREE.Mesh(lintelGeo, materials.darkArmor);
-    lintel.position.y = 3.6;
+    lintel.position.y = 3.8;
     frameGrp.add(lintel);
 
     const doorGrp = new THREE.Group();
     const slab = new THREE.Mesh(
-      track(new THREE.BoxGeometry(9.2, 2.1, 0.5)),
+      track(new THREE.BoxGeometry(10.6, 2.1, 0.55)),
       materials.charcoalArmor
     );
     slab.position.y = 1.05;
     doorGrp.add(slab);
     const field = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(9.0, 2.4)),
+      track(new THREE.PlaneGeometry(10.4, 2.5)),
       isExit ? exitPortalMat : gateLaserMat
     );
-    field.position.y = 1.4;
+    field.position.y = 1.45;
     doorGrp.add(field);
     frameGrp.add(doorGrp);
     group.add(frameGrp);
@@ -578,31 +580,31 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   const gate2Door = buildBlastGate(GAUNTLET_LAYOUT.gate2Z, false);
   const exitGateDoor = buildBlastGate(GAUNTLET_LAYOUT.exitGateZ, true);
 
-  // Extraction Portal beyond Exit Gate 3 (z = -104.2)
+  // Extraction Portal beyond Exit Gate 3 (z = -127.2)
   const exitPortalGrp = new THREE.Group();
-  exitPortalGrp.position.set(0, 0, -104.2);
+  exitPortalGrp.position.set(0, 0, GAUNTLET_LAYOUT.exitPortalTriggerZ - 0.7);
   exitPortalGrp.visible = false;
   const portalArch = new THREE.Mesh(
-    track(new THREE.TorusGeometry(2.6, 0.2, 6, 20)),
+    track(new THREE.TorusGeometry(2.8, 0.22, 6, 20)),
     arenaNeonPrimaryMat
   );
-  portalArch.position.y = 2.4;
+  portalArch.position.y = 2.5;
   exitPortalGrp.add(portalArch);
-  const portalField = new THREE.Mesh(track(new THREE.CircleGeometry(2.45, 20)), exitPortalMat);
-  portalField.position.y = 2.4;
+  const portalField = new THREE.Mesh(track(new THREE.CircleGeometry(2.65, 20)), exitPortalMat);
+  portalField.position.y = 2.5;
   exitPortalGrp.add(portalField);
-  const portalPad = new THREE.Mesh(track(new THREE.CircleGeometry(3.2, 16)), exitPortalMat);
+  const portalPad = new THREE.Mesh(track(new THREE.CircleGeometry(3.4, 16)), exitPortalMat);
   portalPad.rotation.x = -Math.PI / 2;
   portalPad.position.y = 0.05;
   exitPortalGrp.add(portalPad);
   group.add(exitPortalGrp);
 
-  // 4 Corner industrial pylons with restrained cyan/violet vertical strips, crowns & ground glows
-  const pylonBodyGeo = track(new THREE.BoxGeometry(2.2, 4.4, 2.2));
-  const pylonCapGeo = track(new THREE.CylinderGeometry(1.1, 1.5, 0.7, 4));
-  const pylonStripGeo = track(new THREE.BoxGeometry(0.24, 3.2, 2.34));
-  const pylonCrownGeo = track(new THREE.TorusGeometry(1.35, 0.08, 4, 8));
-  const pylonGlowGeo = track(new THREE.PlaneGeometry(6.5, 6.5));
+  // Corner industrial pylons around the 60x60 Zone A & Boss Chamber C
+  const pylonBodyGeo = track(new THREE.BoxGeometry(2.4, 4.8, 2.4));
+  const pylonCapGeo = track(new THREE.CylinderGeometry(1.2, 1.6, 0.75, 4));
+  const pylonStripGeo = track(new THREE.BoxGeometry(0.26, 3.4, 2.54));
+  const pylonCrownGeo = track(new THREE.TorusGeometry(1.45, 0.09, 4, 8));
+  const pylonGlowGeo = track(new THREE.PlaneGeometry(7.2, 7.2));
   const cornerDist = ARENA_CONFIG.halfExtent + 0.4;
 
   const corners: Array<[number, number]> = [
@@ -610,10 +612,10 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     [cornerDist, -cornerDist],
     [-cornerDist, cornerDist],
     [cornerDist, cornerDist],
-    [-18.4, -66.6],
-    [18.4, -66.6],
-    [-18.4, -101.8],
-    [18.4, -101.8]
+    [-26.2, GAUNTLET_LAYOUT.gate2Z],
+    [26.2, GAUNTLET_LAYOUT.gate2Z],
+    [-26.2, GAUNTLET_LAYOUT.zoneCCenterZ],
+    [26.2, GAUNTLET_LAYOUT.zoneCCenterZ]
   ];
 
   corners.forEach(([cx, cz], idx) => {
@@ -696,8 +698,8 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     gateObjects.push(gate);
   }
 
-  // Dynamic Arena Phase Props (Conduit Lanes, Sweeper Laser, Pylons, Cover Panels, Launch Pad, Danger Zone)
-  const conduitHazardGeo = track(new THREE.PlaneGeometry(1.75, 31.0));
+  // Dynamic Arena Phase Props (Conduit Lanes, Sweeper Laser, 4 Pylons, 6 Cover Bunkers, Launch Pad, Interactables)
+  const conduitHazardGeo = track(new THREE.PlaneGeometry(1.75, 49.0));
   const conduitWarnMat = new THREE.MeshBasicMaterial({
     color: PALETTE.dangerOrange,
     transparent: true,
@@ -743,16 +745,12 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     return m;
   });
 
-  // 2 Overchargeable Pylons
+  // 4 Overchargeable Pylons
   const overloadPylonGeo = track(new THREE.CylinderGeometry(0.45, 0.65, 1.85, 6));
   const overloadRingGeo = track(new THREE.RingGeometry(2.5, 2.75, 18));
   const pylonVisuals: Array<{ grp: THREE.Group; ring: THREE.Mesh; core: THREE.Mesh }> = [];
-  for (const [px, pz] of [
-    [-12.5, -12.5],
-    [12.5, 12.5]
-  ] as const) {
+  for (let i = 0; i < 4; i++) {
     const grp = new THREE.Group();
-    grp.position.set(px, 0, pz);
     grp.visible = false;
     const core = new THREE.Mesh(overloadPylonGeo, materials.cyanEmissive);
     core.position.y = 0.92;
@@ -765,31 +763,28 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     pylonVisuals.push({ grp, ring, core });
   }
 
-  // 2 Retractable Graphite Cover Panels
-  const coverBodyGeo = track(new THREE.BoxGeometry(1.44, 1.35, 4.7));
-  const coverTrimGeo = track(new THREE.BoxGeometry(1.5, 0.12, 4.76));
-  const coverMeshes: THREE.Group[] = (
-    [
-      [-11.5, 0],
-      [11.5, 0]
-    ] as const
-  ).map(([cx, cz]) => {
+  // 6 Permanent Tactical Cover Bunkers (unit half-extents scaled dynamically 1:1 with collision)
+  const coverBodyGeo = track(new THREE.BoxGeometry(2.0, 1.38, 2.0));
+  const coverTrimGeo = track(new THREE.BoxGeometry(2.06, 0.14, 2.06));
+  const coverMeshes: THREE.Group[] = [];
+  for (let i = 0; i < 6; i++) {
     const grp = new THREE.Group();
-    grp.position.set(cx, -0.8, cz);
     grp.visible = false;
     const body = new THREE.Mesh(coverBodyGeo, materials.charcoalArmor);
-    body.position.y = 0.68;
+    body.position.y = 0.69;
+    body.castShadow = true;
+    body.receiveShadow = true;
     grp.add(body);
     const trim = new THREE.Mesh(coverTrimGeo, arenaNeonPrimaryMat);
-    trim.position.y = 1.36;
+    trim.position.y = 1.42;
     grp.add(trim);
     group.add(grp);
-    return grp;
-  });
+    coverMeshes.push(grp);
+  }
 
   // 1 Vertical Launch Pad
   const launchPadGrp = new THREE.Group();
-  launchPadGrp.position.set(0, 0, 11.5);
+  launchPadGrp.position.set(0, 0, 18.5);
   launchPadGrp.visible = false;
   const launchFrame = new THREE.Mesh(boostFrameGeo, materials.darkArmor);
   launchFrame.position.y = 0.04;
@@ -800,6 +795,58 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   launchGlow.position.y = 0.1;
   launchPadGrp.add(launchFrame, launchCore, launchGlow);
   group.add(launchPadGrp);
+
+  // Pooled Interactables (10 Explosive Plasma Barrels + 4 Supply Overcharge Stations)
+  const barrelDrumGeo = track(new THREE.CylinderGeometry(0.55, 0.62, 1.28, 8));
+  const barrelBandGeo = track(new THREE.CylinderGeometry(0.64, 0.64, 0.22, 8));
+  const barrelRingGeo = track(new THREE.RingGeometry(0.82, 0.96, 16));
+  const barrelVisuals: Array<{ grp: THREE.Group; ring: THREE.Mesh }> = [];
+  for (let i = 0; i < 10; i++) {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    const drum = new THREE.Mesh(barrelDrumGeo, materials.charcoalArmor);
+    drum.position.y = 0.64;
+    drum.castShadow = true;
+    drum.receiveShadow = true;
+    const band = new THREE.Mesh(barrelBandGeo, materials.orangeEmissive);
+    band.position.y = 0.72;
+    const cap = new THREE.Mesh(barrelBandGeo, materials.redEmissive);
+    cap.position.y = 1.24;
+    cap.scale.set(0.8, 0.5, 0.8);
+    const ring = new THREE.Mesh(barrelRingGeo, materials.glowOrangeMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.05;
+    grp.add(drum, band, cap, ring);
+    group.add(grp);
+    barrelVisuals.push({ grp, ring });
+  }
+
+  const supplyBaseGeo = track(new THREE.CylinderGeometry(0.95, 1.15, 0.22, 6));
+  const supplyCrystalGeo = track(new THREE.OctahedronGeometry(0.5, 0));
+  const supplyHaloGeo = track(new THREE.RingGeometry(1.2, 1.44, 18));
+  const supplyMat = new THREE.MeshStandardMaterial({
+    color: 0x34f59a,
+    emissive: 0x10b981,
+    emissiveIntensity: 0.95,
+    roughness: 0.22,
+    flatShading: true
+  });
+  extraMaterials.push(supplyMat);
+  const supplyVisuals: Array<{ grp: THREE.Group; crystal: THREE.Mesh; ring: THREE.Mesh }> = [];
+  for (let i = 0; i < 4; i++) {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    const base = new THREE.Mesh(supplyBaseGeo, materials.darkArmor);
+    base.position.y = 0.11;
+    const crystal = new THREE.Mesh(supplyCrystalGeo, supplyMat);
+    crystal.position.y = 1.05;
+    const ring = new THREE.Mesh(supplyHaloGeo, materials.glowTealMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    grp.add(base, crystal, ring);
+    group.add(grp);
+    supplyVisuals.push({ grp, crystal, ring });
+  }
 
   // Temporary Danger Zone (Phase 3)
   const dangerZoneGeo = track(new THREE.CircleGeometry(1, 24));
@@ -865,7 +912,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
 
   for (let i = 0; i < buildingCount; i++) {
     const angle = (i / buildingCount) * Math.PI * 2 + rng.range(-0.04, 0.04);
-    const radius = rng.range(30, 44);
+    const radius = rng.range(44, 64);
     const width = rng.range(3.2, 6.2);
     const depth = rng.range(3.2, 6.2);
     const height = rng.range(10, 26);
@@ -909,11 +956,11 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     }
   }
 
-  // Add flanking skyline towers along Corridor B and Boss Chamber C (z = -28..-112)
+  // Add flanking skyline towers along Corridor B and Boss Chamber C (z = -34..-138)
   for (let i = 0; i < 16; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const tx = side * rng.range(24, 38);
-    const tz = -28 - Math.floor(i / 2) * 11.5;
+    const tx = side * rng.range(34, 50);
+    const tz = -34 - Math.floor(i / 2) * 13.5;
     const width = rng.range(3.5, 6.0);
     const depth = rng.range(3.5, 6.0);
     const height = rng.range(12, 28);
@@ -988,10 +1035,10 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   extraMaterials.push(searchlightMat);
   const searchlights: THREE.Mesh[] = [];
   const slCoords: Array<[number, number, number]> = [
-    [-34, -28, 0.08],
-    [34, -26, -0.09],
-    [-36, 22, 0.07],
-    [36, 24, -0.07]
+    [-38, -32, 0.08],
+    [38, -30, -0.09],
+    [-40, 26, 0.07],
+    [40, 28, -0.07]
   ];
   for (const [sx, sz, tilt] of slCoords) {
     const beam = new THREE.Mesh(searchlightGeo, searchlightMat);
@@ -1018,9 +1065,9 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   const magentaMotes: DustMote[] = [];
   const dustGroup = new THREE.Group();
   for (let i = 0; i < 32; i++) {
-    const bx = rng.range(-18, 18);
+    const bx = rng.range(-27, 27);
     const by = rng.range(0.8, 5.2);
-    const bz = rng.range(-18, 18);
+    const bz = rng.range(-27, 27);
     const speed = rng.range(0.5, 1.3);
     const phase = rng.range(0, Math.PI * 2);
     if (i % 3 === 0) {
@@ -1128,7 +1175,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
 
       for (const cp of conduitPulses) {
         const t = (elapsedSeconds * 0.45 + cp.phase) % 1;
-        const coord = (16.0 - t * 11.2) * cp.sign;
+        const coord = (25.5 - t * 20.5) * cp.sign;
         if (cp.axis === 'z') {
           cp.mesh.position.set(0, 0.045, coord);
         } else {
@@ -1163,6 +1210,39 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
           vis.haloRing.rotation.z = -elapsedSeconds * 1.2;
           vis.glowMesh.scale.set(s, s, 1);
         }
+      }
+    },
+    syncInteractables: (items: readonly ArenaInteractable[], elapsedSeconds: number) => {
+      let bIdx = 0;
+      let sIdx = 0;
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (!item || !item.active) continue;
+        if (item.kind === 'plasma_barrel') {
+          const vis = barrelVisuals[bIdx++];
+          if (!vis) continue;
+          vis.grp.visible = true;
+          vis.grp.position.set(item.x, 0, item.z);
+          const pulse = 1 + Math.sin(elapsedSeconds * 6.5 + i) * 0.1;
+          vis.ring.scale.set(pulse, pulse, 1);
+        } else {
+          const vis = supplyVisuals[sIdx++];
+          if (!vis) continue;
+          vis.grp.visible = true;
+          vis.grp.position.set(item.x, 0, item.z);
+          vis.crystal.rotation.y = elapsedSeconds * 2.4 + i;
+          vis.crystal.position.y = 1.05 + Math.sin(elapsedSeconds * 3.5 + i) * 0.14;
+          const s = 1 + Math.sin(elapsedSeconds * 5 + i) * 0.12;
+          vis.ring.scale.set(s, s, 1);
+        }
+      }
+      for (let i = bIdx; i < barrelVisuals.length; i++) {
+        const vis = barrelVisuals[i];
+        if (vis) vis.grp.visible = false;
+      }
+      for (let i = sIdx; i < supplyVisuals.length; i++) {
+        const vis = supplyVisuals[i];
+        if (vis) vis.grp.visible = false;
       }
     },
     syncArenaHazards: (arena: ArenaHazardState, elapsedSeconds: number) => {
@@ -1209,6 +1289,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
           continue;
         }
         pv.grp.visible = true;
+        pv.grp.position.set(p.x, 0, p.z);
         const onCd = p.cooldownTimer > 0;
         pv.core.material = onCd ? materials.charcoalArmor : materials.cyanEmissive;
         pv.ring.visible = !onCd;
@@ -1216,18 +1297,20 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
         pv.ring.scale.set(s, s, 1);
       }
 
-      // Retractable Cover Panels
+      // 6 Permanent Tactical Cover Bunkers (1:1 scaled with physics AABBs)
       for (let i = 0; i < coverMeshes.length; i++) {
         const cm = coverMeshes[i];
         const cp = arena.coverPanels[i];
         if (!cm || !cp) continue;
         cm.visible = cp.raised;
-        cm.position.y = cp.raised ? 0 : -0.8;
+        cm.position.set(cp.x, cp.raised ? 0 : -0.8, cp.z);
+        cm.scale.set(cp.halfW, 1, cp.halfD);
       }
 
       // Vertical Launch Pad
       const lp = arena.launchPad;
       launchPadGrp.visible = lp.active;
+      launchPadGrp.position.set(lp.x, 0, lp.z);
       if (lp.active) {
         const ready = lp.cooldownTimer <= 0;
         launchCore.material = ready ? materials.cyanEmissive : materials.charcoalArmor;

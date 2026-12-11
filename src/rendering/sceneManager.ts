@@ -5,6 +5,7 @@ import type {
   ActiveCutsceneView,
   ArenaHazardState,
   ArenaId,
+  ArenaInteractable,
   ArenaPickup,
   BoostPad,
   BossEntity,
@@ -45,6 +46,7 @@ export interface SceneRenderState {
   arenaPickups: readonly ArenaPickup[];
   volatileExplosions: readonly VolatileExplosion[];
   boostPads: readonly BoostPad[];
+  interactables?: readonly ArenaInteractable[];
   mines: readonly MineEntity[];
   boss: BossEntity | null;
   activeCutscene: ActiveCutsceneView | null;
@@ -367,6 +369,7 @@ export class SceneManager {
       state.cityRestoration
     );
     this.arena.syncBoostPads(state.boostPads, state.elapsedSeconds);
+    this.arena.syncInteractables(state.interactables ?? [], state.elapsedSeconds);
     this.arena.syncArenaHazards(state.arena, state.elapsedSeconds);
     this.arena.syncGauntlet(
       state.sectorPhase ?? 'arena_hold',
@@ -402,12 +405,17 @@ export class SceneManager {
         ev.type === 'player_hit' ||
         ev.type === 'nova_burst' ||
         ev.type === 'boss_ground_pulse_hit' ||
-        ev.type === 'volatile_explode'
+        ev.type === 'volatile_explode' ||
+        ev.type === 'barrel_explode'
       ) {
         this.shakeTimer = Math.max(this.shakeTimer, 0.14);
         this.shakeStrength = Math.max(
           this.shakeStrength,
-          ev.type === 'boss_ground_pulse_hit' || ev.type === 'volatile_explode' ? 0.085 : 0.05
+          ev.type === 'boss_ground_pulse_hit' ||
+            ev.type === 'volatile_explode' ||
+            ev.type === 'barrel_explode'
+            ? 0.095
+            : 0.05
         );
       }
     }
@@ -467,15 +475,18 @@ export class SceneManager {
     this.camTarget.x += (focusX - this.camTarget.x) * alpha;
     this.camTarget.z += (focusZ - this.camTarget.z) * alpha;
 
-    const shoulderDist = 8.4 + 14.0 * birdLift;
-    const shoulderHeight = 5.4 + 32.5 * birdLift;
+    const pitch = state.player.cameraPitch ?? 0.24;
+    const pitchRel = pitch - 0.24;
+    const shoulderDist = 8.4 * Math.cos(pitchRel * 0.55) + 14.0 * birdLift;
+    const shoulderHeight = Math.max(1.55, 5.2 + Math.sin(pitchRel) * 6.2) + 32.5 * birdLift;
     const shoulderRight = 1.15 * (1 - birdLift) + swoopX;
     this.targetCamOffset.set(
       (-fwdX * shoulderDist + rightX * shoulderRight) * aspectZoom,
       shoulderHeight * aspectZoom,
       (-fwdZ * shoulderDist + rightZ * shoulderRight + swoopZ) * aspectZoom
     );
-    const targetLookY = 1.45 * (1 - birdLift) + 0.3 * birdLift;
+    const targetLookY =
+      Math.max(0.35, 1.45 - Math.sin(pitchRel) * 4.8) * (1 - birdLift) + 0.3 * birdLift;
 
     const camAlpha = 1 - Math.exp(-(isBirdActive ? 5.5 : 8.0) * Math.max(0.001, dt));
     this.camOffset.lerp(this.targetCamOffset, camAlpha);
@@ -503,7 +514,7 @@ export class SceneManager {
 
     this.normalCamPos.set(
       state.player.x + this.camOffset.x * totalZoom + sx,
-      this.camOffset.y * totalZoom,
+      Math.max(1.35, this.camOffset.y * totalZoom),
       state.player.z + this.camOffset.z * totalZoom + sz
     );
 
@@ -582,30 +593,45 @@ export class SceneManager {
     const angle = Math.atan2(player.facingX, player.facingZ);
     this.playerVisual.group.rotation.y = angle;
 
-    // Visible Gun Upgrades, Recoil Kickback & Muzzle Flash
-    const hasLeftGun = weapons.pulseBolt.projectileCount > 1;
+    // Visible Gun Arsenal Models, Pitch Aim Tilt, Recoil Kickback & Muzzle Flash
+    const activeGun = weapons.pulseBolt.activeGun ?? 'pulse_rifle';
+    const hasLeftGun = weapons.pulseBolt.projectileCount > 1 || activeGun === 'neon_smg';
     const hasRailBarrel =
       weapons.pulseBolt.pierce > 0 ||
       weapons.pulseBolt.evolved ||
       weapons.pulseBolt.damage > 20;
-    const recoilNorm = Math.max(0, Math.min(1, (player.gunRecoilTimer ?? 0) / 0.14));
+    const maxRecoil = activeGun === 'rail_cannon' ? 0.22 : activeGun === 'scatter_shotgun' ? 0.18 : 0.12;
+    const recoilNorm = Math.max(0, Math.min(1, (player.gunRecoilTimer ?? 0) / maxRecoil));
+    const gunPitch = Math.max(-0.55, Math.min(0.25, (player.cameraPitch ?? 0.24) - 0.24));
+
+    if (this.playerVisual.gunRifleGroup) this.playerVisual.gunRifleGroup.visible = activeGun === 'pulse_rifle';
+    if (this.playerVisual.gunShotgunGroup) this.playerVisual.gunShotgunGroup.visible = activeGun === 'scatter_shotgun';
+    if (this.playerVisual.gunSmgGroup) this.playerVisual.gunSmgGroup.visible = activeGun === 'neon_smg';
+    if (this.playerVisual.gunRailGroup) this.playerVisual.gunRailGroup.visible = activeGun === 'rail_cannon';
 
     if (this.playerVisual.rightGunGroup) {
-      this.playerVisual.rightGunGroup.position.z = 0.28 - recoilNorm * 0.12;
-      this.playerVisual.rightGunGroup.rotation.x = -recoilNorm * 0.35;
+      this.playerVisual.rightGunGroup.position.z = 0.46 - recoilNorm * 0.14;
+      this.playerVisual.rightGunGroup.rotation.x = gunPitch * 0.55 - recoilNorm * 0.34;
     }
     if (this.playerVisual.railUpgradeGroup) {
-      this.playerVisual.railUpgradeGroup.visible = hasRailBarrel;
+      this.playerVisual.railUpgradeGroup.visible = hasRailBarrel && activeGun !== 'rail_cannon';
     }
     if (this.playerVisual.muzzleFlashMesh) {
-      this.playerVisual.muzzleFlashMesh.visible = recoilNorm > 0.55;
-      const fs = 0.9 + recoilNorm * 0.7;
-      this.playerVisual.muzzleFlashMesh.scale.set(fs, fs, fs);
+      this.playerVisual.muzzleFlashMesh.position.z = activeGun === 'rail_cannon' ? 0.98 : 0.72;
+      this.playerVisual.muzzleFlashMesh.visible = recoilNorm > 0.45;
+      const fs = (activeGun === 'scatter_shotgun' ? 1.25 : 0.95) + recoilNorm * 0.8;
+      this.playerVisual.muzzleFlashMesh.scale.set(fs, fs, fs * 1.35);
+      this.playerVisual.muzzleFlashMesh.rotation.z = elapsed * 24;
     }
     if (this.playerVisual.leftGunGroup) {
       this.playerVisual.leftGunGroup.visible = hasLeftGun;
-      this.playerVisual.leftGunGroup.position.z = 0.24 - recoilNorm * 0.12;
-      this.playerVisual.leftGunGroup.rotation.x = -recoilNorm * 0.35;
+      this.playerVisual.leftGunGroup.position.z = 0.42 - recoilNorm * 0.12;
+      this.playerVisual.leftGunGroup.rotation.x = gunPitch * 0.55 - recoilNorm * 0.28;
+    }
+    if (this.playerVisual.leftMuzzleFlashMesh) {
+      this.playerVisual.leftMuzzleFlashMesh.visible = hasLeftGun && recoilNorm > 0.45;
+      const lfs = 0.85 + recoilNorm * 0.65;
+      this.playerVisual.leftMuzzleFlashMesh.scale.set(lfs, lfs, lfs * 1.25);
     }
 
     const speed = Math.hypot(player.vx, player.vz);

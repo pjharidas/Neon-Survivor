@@ -1,9 +1,9 @@
 export const ARENA_CONFIG = {
-  size: 40,
-  halfExtent: 20,
-  playableHalfExtent: 18.6,
-  safeSpawnDistanceFromPlayer: 9.0,
-  bossSpawnPosition: { x: 0, z: -13.5 }
+  size: 60,
+  halfExtent: 30,
+  playableHalfExtent: 28.4,
+  safeSpawnDistanceFromPlayer: 11.0,
+  bossSpawnPosition: { x: 0, z: -20.0 }
 } as const;
 
 export const PLAYER_CONFIG = {
@@ -69,17 +69,17 @@ export const SIMULATION_CONFIG = {
   eliteExplosionRadius: 3.3,
   eliteExplosionDamage: 22,
   eliteExplosionFuse: 0.8,
-  earthquakeKillsRequired: 500,
+  earthquakeKillsRequired: 100,
   earthquakeDronePushDistance: 15.0,
   earthquakeDroneKnockbackSpeed: 22.0,
   earthquakeBossDamageRatio: 0.35,
   earthquakeBossMinDamage: 500,
   earthquakeBulwarkDamageRatio: 0.7,
   boostPadPositions: [
-    [-8.5, -8.5],
-    [8.5, -8.5],
-    [-8.5, 8.5],
-    [8.5, 8.5]
+    [-12.0, -12.0],
+    [12.0, -12.0],
+    [-12.0, 12.0],
+    [12.0, 12.0]
   ]
 } as const;
 

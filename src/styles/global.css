@@ -1499,3 +1499,121 @@ input[type='range'].cyber-range {
   color: var(--text-muted);
   box-shadow: none;
 }
+
+.fire-btn {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  border: 2px solid var(--orange);
+  background: radial-gradient(circle, rgba(255, 107, 26, 0.42), rgba(10, 15, 28, 0.92));
+  color: #fff3eb;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 16px rgba(255, 107, 26, 0.4);
+  cursor: pointer;
+  touch-action: none;
+  z-index: 12;
+}
+
+.fire-btn:active {
+  transform: scale(0.93);
+  border-color: #ffd166;
+}
+
+.gun-rack {
+  position: absolute;
+  left: 50%;
+  bottom: calc(10px + var(--safe-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  background: rgba(7, 10, 20, 0.84);
+  border: 1px solid rgba(0, 240, 255, 0.32);
+  border-radius: 6px;
+  z-index: 11;
+}
+
+.gun-slot-btn {
+  --gun-accent: #00f0ff;
+  min-height: 44px;
+  min-width: 68px;
+  padding: 4px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(13, 20, 38, 0.88);
+  border: 1px solid rgba(147, 163, 196, 0.35);
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.gun-slot-btn.active {
+  color: #ffffff;
+  border: 1.5px solid var(--gun-accent);
+  background: linear-gradient(160deg, rgba(0, 240, 255, 0.18), rgba(14, 21, 40, 0.96));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--gun-accent) 45%, transparent);
+}
+
+.gun-slot-key {
+  font-size: 9px;
+  opacity: 0.72;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 639px) {
+  .gun-rack {
+    bottom: calc(134px + var(--safe-bottom));
+  }
+
+  .gun-slot-btn {
+    min-width: 60px;
+    padding: 4px 7px;
+    font-size: 9.5px;
+  }
+
+  .fire-btn {
+    width: 54px;
+    height: 54px;
+    font-size: 11px;
+  }
+}
+
+.aim-reticle.reticle-scatter_shotgun {
+  width: 26px;
+  height: 26px;
+  border-color: rgba(255, 107, 26, 0.72);
+  box-shadow: 0 0 10px rgba(255, 107, 26, 0.45);
+}
+
+.aim-reticle.reticle-neon_smg {
+  width: 14px;
+  height: 14px;
+  border-color: rgba(255, 43, 214, 0.72);
+  box-shadow: 0 0 8px rgba(255, 43, 214, 0.45);
+}
+
+.aim-reticle.reticle-rail_cannon {
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-color: rgba(139, 92, 246, 0.82);
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.55);
+}

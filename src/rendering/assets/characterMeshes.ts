@@ -20,8 +20,14 @@ export interface AnimatedEntityMesh {
   rightLimb?: THREE.Object3D;
   rightGunGroup?: THREE.Group;
   leftGunGroup?: THREE.Group;
+  gunRifleGroup?: THREE.Group;
+  gunShotgunGroup?: THREE.Group;
+  gunSmgGroup?: THREE.Group;
+  gunRailGroup?: THREE.Group;
+  gunLaserMesh?: THREE.Mesh;
   railUpgradeGroup?: THREE.Group;
   muzzleFlashMesh?: THREE.Mesh;
+  leftMuzzleFlashMesh?: THREE.Mesh;
   groundGlow?: THREE.Mesh;
 }
 
@@ -79,6 +85,14 @@ export class CharacterMeshFactory {
     haloRing: THREE.BufferGeometry;
     gunBody: THREE.BufferGeometry;
     gunBarrel: THREE.BufferGeometry;
+    gunShroud: THREE.BufferGeometry;
+    gunMag: THREE.BufferGeometry;
+    gunOptic: THREE.BufferGeometry;
+    gunLaser: THREE.BufferGeometry;
+    shotgunBody: THREE.BufferGeometry;
+    smgDrum: THREE.BufferGeometry;
+    railFork: THREE.BufferGeometry;
+    railCore: THREE.BufferGeometry;
     railCoil: THREE.BufferGeometry;
     muzzleFlash: THREE.BufferGeometry;
   };
@@ -189,10 +203,18 @@ export class CharacterMeshFactory {
         wingBlade: this.track(new THREE.BoxGeometry(0.75, 0.06, 0.18)),
         crownHorn: this.track(new THREE.ConeGeometry(0.07, 0.34, 4)),
         haloRing: this.track(new THREE.TorusGeometry(0.56, 0.04, 4, 12)),
-        gunBody: this.track(new THREE.BoxGeometry(0.11, 0.14, 0.42)),
-        gunBarrel: this.track(new THREE.CylinderGeometry(0.032, 0.042, 0.34, 6)),
-        railCoil: this.track(new THREE.BoxGeometry(0.14, 0.07, 0.48)),
-        muzzleFlash: this.track(new THREE.OctahedronGeometry(0.11, 0))
+        gunBody: this.track(new THREE.BoxGeometry(0.16, 0.19, 0.58)),
+        gunBarrel: this.track(new THREE.CylinderGeometry(0.052, 0.058, 0.55, 6)),
+        gunShroud: this.track(new THREE.BoxGeometry(0.18, 0.08, 0.48)),
+        gunMag: this.track(new THREE.BoxGeometry(0.09, 0.22, 0.14)),
+        gunOptic: this.track(new THREE.BoxGeometry(0.1, 0.09, 0.16)),
+        gunLaser: this.track(new THREE.BoxGeometry(0.018, 0.018, 5.5)),
+        shotgunBody: this.track(new THREE.BoxGeometry(0.24, 0.21, 0.56)),
+        smgDrum: this.track(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 8)),
+        railFork: this.track(new THREE.BoxGeometry(0.12, 0.055, 0.96)),
+        railCore: this.track(new THREE.CylinderGeometry(0.045, 0.045, 0.98, 6)),
+        railCoil: this.track(new THREE.BoxGeometry(0.2, 0.09, 0.52)),
+        muzzleFlash: this.track(new THREE.OctahedronGeometry(0.14, 0))
       };
     }
 
@@ -260,33 +282,85 @@ export class CharacterMeshFactory {
     );
     thrusterMesh.scale.set(1.1, 1.0, 1.1);
 
-    // Humanized arms & warm skin hands + 3D Pulse Blasters (evolving with gun upgrades)
-    addPart(g.arm, this.materials.heroJacket, [-0.37, 1.12, 0.04], [0.18, 0, 0.16]);
-    addPart(g.hand, this.materials.heroSkin, [-0.41, 0.86, 0.11]);
-    addPart(g.arm, this.materials.heroJacket, [0.37, 1.12, 0.08], [0.45, 0, -0.14]);
-    addPart(g.hand, this.materials.heroSkin, [0.41, 0.96, 0.18]);
+    // Right arm (local -X, camera-facing side) raised forward in aiming stance + Left arm
+    addPart(g.arm, this.materials.heroJacket, [-0.37, 1.14, 0.14], [-1.25, 0, -0.08]);
+    addPart(g.hand, this.materials.heroSkin, [-0.44, 1.06, 0.34]);
+    addPart(g.arm, this.materials.heroJacket, [0.37, 1.12, 0.08], [0.28, 0, -0.14]);
+    addPart(g.hand, this.materials.heroSkin, [0.42, 0.96, 0.24]);
 
+    // Camera-visible 3D Gun Arsenal mounted cleanly on Kai's right hand (local -X)
     const rightGunGroup = new THREE.Group();
-    rightGunGroup.position.set(0.41, 0.98, 0.28);
-    addPart(g.gunBody, this.materials.charcoalArmor, [0, 0, 0.04], undefined, rightGunGroup, false);
-    addPart(g.gunBarrel, this.materials.cyanEmissive, [0, 0.02, 0.24], [Math.PI / 2, 0, 0], rightGunGroup, false);
+    rightGunGroup.position.set(-0.48, 1.08, 0.46);
+    group.add(rightGunGroup);
+
+    // 1. Pulse Carbine (Default)
+    const gunRifleGroup = new THREE.Group();
+    addPart(g.gunBody, this.materials.charcoalArmor, [0, 0, 0.04], undefined, gunRifleGroup, false);
+    addPart(g.gunShroud, this.materials.heroJacket, [0, 0.11, 0.06], undefined, gunRifleGroup, false);
+    addPart(g.gunBarrel, this.materials.cyanEmissive, [0, 0.03, 0.42], [Math.PI / 2, 0, 0], gunRifleGroup, false);
+    addPart(g.gunMag, this.materials.cyanEmissive, [0, -0.14, 0.08], [0.22, 0, 0], gunRifleGroup, false);
+    addPart(g.gunOptic, this.materials.cyanSoftEmissive, [0, 0.17, 0.02], undefined, gunRifleGroup, false);
+    rightGunGroup.add(gunRifleGroup);
+
+    // 2. Scatter Shotgun (Wide twin-barrel orange heavy blaster)
+    const gunShotgunGroup = new THREE.Group();
+    gunShotgunGroup.visible = false;
+    addPart(g.shotgunBody, this.materials.charcoalArmor, [0, 0, 0.06], undefined, gunShotgunGroup, false);
+    addPart(g.gunShroud, this.materials.heroJacket, [0, 0.12, 0.06], undefined, gunShotgunGroup, false);
+    addPart(g.gunBarrel, this.materials.orangeEmissive, [-0.065, 0.03, 0.4], [Math.PI / 2, 0, 0], gunShotgunGroup, false);
+    addPart(g.gunBarrel, this.materials.orangeEmissive, [0.065, 0.03, 0.4], [Math.PI / 2, 0, 0], gunShotgunGroup, false);
+    addPart(g.gunMag, this.materials.orangeEmissive, [0, -0.12, 0.2], [0.1, 0, 0], gunShotgunGroup, false);
+    rightGunGroup.add(gunShotgunGroup);
+
+    // 3. Neon SMG (Compact magenta twin-drum rapid shooter)
+    const gunSmgGroup = new THREE.Group();
+    gunSmgGroup.visible = false;
+    addPart(g.gunBody, this.materials.charcoalArmor, [0, 0, 0.02], undefined, gunSmgGroup, false);
+    addPart(g.gunShroud, this.materials.heroJacket, [0, 0.1, 0.04], undefined, gunSmgGroup, false);
+    addPart(g.gunBarrel, this.materials.magentaEmissive, [0, 0.02, 0.34], [Math.PI / 2, 0, 0], gunSmgGroup, false);
+    addPart(g.smgDrum, this.materials.magentaEmissive, [-0.11, -0.06, 0.08], [0, 0, Math.PI / 2], gunSmgGroup, false);
+    addPart(g.smgDrum, this.materials.magentaEmissive, [0.11, -0.06, 0.08], [0, 0, Math.PI / 2], gunSmgGroup, false);
+    rightGunGroup.add(gunSmgGroup);
+
+    // 4. Rail Cannon (Long twin-prong electromagnetic lance)
+    const gunRailGroup = new THREE.Group();
+    gunRailGroup.visible = false;
+    addPart(g.shotgunBody, this.materials.charcoalArmor, [0, 0.01, -0.04], undefined, gunRailGroup, false);
+    addPart(g.railFork, this.materials.heroJacket, [0, 0.075, 0.46], undefined, gunRailGroup, false);
+    addPart(g.railFork, this.materials.heroJacket, [0, -0.055, 0.46], undefined, gunRailGroup, false);
+    addPart(g.railCore, this.materials.violetEmissive, [0, 0.01, 0.48], [Math.PI / 2, 0, 0], gunRailGroup, false);
+    addPart(g.gunOptic, this.materials.cyanEmissive, [0, 0.15, 0.04], undefined, gunRailGroup, false);
+    rightGunGroup.add(gunRailGroup);
+
+    const gunLaserMesh = addPart(
+      g.gunLaser,
+      this.materials.hologramBarrierMat,
+      [0, 0.03, 3.25],
+      undefined,
+      rightGunGroup,
+      false
+    );
 
     const railUpgradeGroup = new THREE.Group();
     railUpgradeGroup.visible = false;
-    addPart(g.railCoil, this.materials.magentaEmissive, [0, 0.04, 0.26], undefined, railUpgradeGroup, false);
+    addPart(g.railCoil, this.materials.magentaEmissive, [0, 0.06, 0.36], undefined, railUpgradeGroup, false);
     rightGunGroup.add(railUpgradeGroup);
 
     const muzzleFlashMesh = new THREE.Mesh(g.muzzleFlash, this.materials.orangeEmissive);
-    muzzleFlashMesh.position.set(0, 0.02, 0.46);
+    muzzleFlashMesh.position.set(0, 0.03, 0.72);
     muzzleFlashMesh.visible = false;
     rightGunGroup.add(muzzleFlashMesh);
-    group.add(rightGunGroup);
 
     const leftGunGroup = new THREE.Group();
-    leftGunGroup.position.set(-0.41, 0.92, 0.24);
+    leftGunGroup.position.set(0.46, 1.04, 0.42);
     leftGunGroup.visible = false;
     addPart(g.gunBody, this.materials.charcoalArmor, [0, 0, 0.04], undefined, leftGunGroup, false);
-    addPart(g.gunBarrel, this.materials.magentaEmissive, [0, 0.02, 0.24], [Math.PI / 2, 0, 0], leftGunGroup, false);
+    addPart(g.gunShroud, this.materials.heroJacket, [0, 0.1, 0.05], undefined, leftGunGroup, false);
+    addPart(g.gunBarrel, this.materials.magentaEmissive, [0, 0.02, 0.34], [Math.PI / 2, 0, 0], leftGunGroup, false);
+    const leftMuzzleFlashMesh = new THREE.Mesh(g.muzzleFlash, this.materials.magentaEmissive);
+    leftMuzzleFlashMesh.position.set(0, 0.02, 0.56);
+    leftMuzzleFlashMesh.visible = false;
+    leftGunGroup.add(leftMuzzleFlashMesh);
     group.add(leftGunGroup);
 
     // Humanized head group (scaled chibi -> heroic by SyncPlayer)
@@ -380,8 +454,14 @@ export class CharacterMeshFactory {
       rightLimb: rightLegPivot,
       rightGunGroup,
       leftGunGroup,
+      gunRifleGroup,
+      gunShotgunGroup,
+      gunSmgGroup,
+      gunRailGroup,
+      gunLaserMesh,
       railUpgradeGroup,
       muzzleFlashMesh,
+      leftMuzzleFlashMesh,
       groundGlow
     };
   }

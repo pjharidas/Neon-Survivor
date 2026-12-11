@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import type { HudSnapshot } from '../../core/types';
+import type { GunType, HudSnapshot } from '../../core/types';
 import { getArenaDefinition } from '../../data/arenas';
+import { GUN_DEFINITIONS } from '../../data/guns';
 import { PauseIcon, WeaponIcon } from '../icons/GameIcons';
 import { formatDuration } from './MainMenu';
 
@@ -13,8 +14,9 @@ interface HudProps {
   onJump: () => void;
   onBirdEye?: () => void;
   onEarthquake?: () => void;
-  onLookDrag?: (dx: number) => void;
+  onLookDrag?: (dx: number, dy: number) => void;
   onTouchFire?: (held: boolean) => void;
+  onSelectGun?: (gun: GunType) => void;
 }
 
 export const Hud: React.FC<HudProps> = ({
@@ -27,12 +29,14 @@ export const Hud: React.FC<HudProps> = ({
   onBirdEye,
   onEarthquake,
   onLookDrag,
-  onTouchFire
+  onTouchFire,
+  onSelectGun
 }) => {
   const joyRef = useRef<HTMLDivElement | null>(null);
   const activePointerId = useRef<number | null>(null);
   const lookPointerId = useRef<number | null>(null);
   const lookLastX = useRef<number>(0);
+  const lookLastY = useRef<number>(0);
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const arenaDef = getArenaDefinition(snapshot.arenaId);
@@ -71,21 +75,24 @@ export const Hud: React.FC<HudProps> = ({
     <div className="hud-layer" data-testid="gameplay-hud">
       {!hideControls && (
         <>
-          <div className="aim-reticle" aria-hidden="true" />
+          <div className={`aim-reticle reticle-${snapshot.activeGun}`} aria-hidden="true" />
           <div
             className="touch-look-zone"
             onPointerDown={(e) => {
               if (e.pointerType !== 'touch') return;
               lookPointerId.current = e.pointerId;
               lookLastX.current = e.clientX;
+              lookLastY.current = e.clientY;
               onTouchFire?.(true);
             }}
             onPointerMove={(e) => {
               if (e.pointerType !== 'touch' || lookPointerId.current !== e.pointerId) return;
               const dx = e.clientX - lookLastX.current;
+              const dy = e.clientY - lookLastY.current;
               lookLastX.current = e.clientX;
-              if (Math.abs(dx) > 0.2) {
-                onLookDrag?.(dx * 1.45);
+              lookLastY.current = e.clientY;
+              if (Math.abs(dx) > 0.2 || Math.abs(dy) > 0.2) {
+                onLookDrag?.(dx * 1.45, dy * 1.15);
               }
             }}
             onPointerUp={(e) => {
@@ -401,6 +408,32 @@ export const Hud: React.FC<HudProps> = ({
         )}
       </div>
 
+      {/* Bottom Gun Arsenal Rack (Desktop Q / 1-4 / Wheel + Touch Tap) */}
+      {!hideControls && snapshot.unlockedGuns.length > 0 && (
+        <div className="gun-rack hud-interactive" data-testid="gun-rack" aria-label="Weapon Arsenal">
+          {snapshot.unlockedGuns.map((gunId, idx) => {
+            const def = GUN_DEFINITIONS[gunId];
+            const isActive = snapshot.activeGun === gunId;
+            return (
+              <button
+                key={gunId}
+                type="button"
+                data-testid={`gun-slot-${gunId}`}
+                className={`gun-slot-btn ${isActive ? 'active' : ''}`}
+                style={{ '--gun-accent': def.accent } as React.CSSProperties}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  onSelectGun?.(gunId);
+                }}
+              >
+                <span className="gun-slot-key">{idx + 1}</span>
+                <span className="gun-slot-name">{def.shortName}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Bottom Controls (hidden during full-screen cinema cutscenes) */}
       {!hideControls && (
         <div
@@ -498,6 +531,24 @@ export const Hud: React.FC<HudProps> = ({
                 </span>
               </button>
             )}
+
+            <button
+              type="button"
+              data-testid="fire-button"
+              className="fire-btn hud-interactive"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onTouchFire?.(true);
+              }}
+              onPointerUp={(e) => {
+                e.preventDefault();
+                onTouchFire?.(false);
+              }}
+              onPointerLeave={() => onTouchFire?.(false)}
+              onPointerCancel={() => onTouchFire?.(false)}
+            >
+              <span>FIRE</span>
+            </button>
 
             <button
               type="button"

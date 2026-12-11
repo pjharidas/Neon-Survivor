@@ -70,6 +70,21 @@ export interface ArenaCoverPanel {
   raised: boolean;
 }
 
+export type ArenaInteractableKind = 'plasma_barrel' | 'supply_node';
+
+export interface ArenaInteractable {
+  id: number;
+  kind: ArenaInteractableKind;
+  x: number;
+  z: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  active: boolean;
+  cooldownTimer: number;
+  maxCooldown: number;
+}
+
 export interface ArenaHazardState {
   phase: ArenaPhaseId;
   phaseLabel: string;
@@ -127,6 +142,8 @@ export interface ActiveCutsceneView {
 
 export type WeaponId = 'pulseBolt' | 'arcOrbit' | 'novaBurst' | 'skyLance';
 
+export type GunType = 'pulse_rifle' | 'scatter_shotgun' | 'neon_smg' | 'rail_cannon';
+
 export type UpgradeRarity = 'common' | 'rare' | 'epic';
 
 export type ArenaId = 'sector_9' | 'foundry_conduits' | 'reactor_core' | 'apex_blackout';
@@ -179,7 +196,9 @@ export type UpgradeId =
   | 'flux_capacitor'
   | 'jump_thrusters'
   | 'sky_lance_overclock'
-  | 'recon_optics';
+  | 'recon_optics'
+  | 'gun_unlock_smg'
+  | 'gun_unlock_rail';
 
 export interface UpgradeDefinition {
   id: UpgradeId;
@@ -284,7 +303,9 @@ export interface PlayerState {
   evolutionStage: number;
   cameraViewLevel: number;
   cameraYaw: number;
+  cameraPitch: number;
   gunRecoilTimer: number;
+  gunAimLockTimer?: number;
   birdEyeTimer: number;
   birdEyeDuration: number;
   birdEyeCooldownTimer: number;
@@ -297,6 +318,8 @@ export interface PlayerState {
 export interface WeaponLoadoutState {
   pulseBolt: {
     unlocked: boolean;
+    activeGun: GunType;
+    unlockedGuns: GunType[];
     damage: number;
     interval: number;
     cooldownTimer: number;
@@ -392,6 +415,7 @@ export interface ProjectileEntity {
   remainingPierce: number;
   hitEnemyIds: number[];
   hitsFlying?: boolean;
+  gunType?: GunType;
 }
 
 export interface XpFragment {
@@ -475,7 +499,16 @@ export interface BossEntity {
 }
 
 export type SimEvent =
-  | { type: 'pulse_fire'; x: number; z: number; tier?: number }
+  | {
+      type: 'pulse_fire';
+      x: number;
+      z: number;
+      toX?: number;
+      toZ?: number;
+      tier?: number;
+      gunType?: GunType;
+    }
+  | { type: 'gun_switch'; gunType: GunType }
   | { type: 'orbit_slice'; x: number; z: number }
   | { type: 'enemy_hit'; x: number; z: number; isBoss: boolean }
   | { type: 'damage_number'; x: number; z: number; amount: number; isCrit: boolean; isPlayer: boolean }
@@ -488,6 +521,7 @@ export type SimEvent =
   | { type: 'xp_gain_popup'; x: number; z: number; amount: number }
   | { type: 'pickup_collect'; kind: ArenaPickupKind; x: number; z: number }
   | { type: 'pickup_destroyed'; kind: ArenaPickupKind; x: number; z: number }
+  | { type: 'shield_hit'; x: number; z: number }
   | { type: 'shield_break'; x: number; z: number }
   | { type: 'shield_recharged'; x: number; z: number }
   | { type: 'jump_unlocked' }
@@ -522,6 +556,8 @@ export type SimEvent =
   | { type: 'arena_phase_change'; phase: ArenaPhaseId; label: string }
   | { type: 'sector_unlocked'; arenaId: ArenaId }
   | { type: 'sector_changed'; arenaId: ArenaId }
+  | { type: 'barrel_explode'; x: number; z: number; radius: number }
+  | { type: 'supply_node_trigger'; x: number; z: number }
   | { type: 'bird_eye_start' }
   | {
       type: 'earthquake_trigger';
@@ -653,6 +689,8 @@ export interface HudSnapshot {
   boostActive: boolean;
   emergencyShieldReady: boolean;
   activeWeapons: WeaponId[];
+  activeGun: GunType;
+  unlockedGuns: GunType[];
   weaponEvolutions: WeaponId[];
   pendingChoices: UpgradeChoiceView[];
   pendingLevelUps: number;

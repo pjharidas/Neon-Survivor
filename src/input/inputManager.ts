@@ -4,9 +4,12 @@ export interface InputState {
   dashPressed: boolean;
   jumpPressed: boolean;
   lookDeltaX: number;
+  lookDeltaY: number;
   fireHeld: boolean;
   earthquakePressed: boolean;
   birdEyePressed: boolean;
+  cycleGunDelta: number;
+  selectGunIndex: number | null;
 }
 
 export interface UpgradeHoldState {
@@ -24,7 +27,10 @@ export class InputManager {
   private earthquakeQueued = false;
   private birdEyeQueued = false;
   private lookDeltaAccumX = 0;
+  private lookDeltaAccumY = 0;
   private fireActive = false;
+  private cycleGunAccum = 0;
+  private selectGunIdx: number | null = null;
   private pauseHandler: (() => void) | null = null;
   private upgradePickHandler: ((index: number) => void) | null = null;
   private heldUpgradeSlot: number | null = null;
@@ -59,6 +65,10 @@ export class InputManager {
     }
     if (code === 'KeyV') {
       this.birdEyeQueued = true;
+      return false;
+    }
+    if (code === 'KeyQ' || code === 'KeyR') {
+      this.cycleGunAccum += 1;
       return false;
     }
 
@@ -96,7 +106,10 @@ export class InputManager {
     this.joyX = 0;
     this.joyZ = 0;
     this.lookDeltaAccumX = 0;
+    this.lookDeltaAccumY = 0;
     this.fireActive = false;
+    this.cycleGunAccum = 0;
+    this.selectGunIdx = null;
     this.heldUpgradeSlot = null;
     this.heldUpgradeElapsed = 0;
     this.upgradeHoldConsumed = false;
@@ -122,7 +135,10 @@ export class InputManager {
     this.earthquakeQueued = false;
     this.birdEyeQueued = false;
     this.lookDeltaAccumX = 0;
+    this.lookDeltaAccumY = 0;
     this.fireActive = false;
+    this.cycleGunAccum = 0;
+    this.selectGunIdx = null;
     this.heldUpgradeSlot = null;
     this.heldUpgradeElapsed = 0;
     this.upgradeHoldConsumed = false;
@@ -192,8 +208,17 @@ export class InputManager {
     this.birdEyeQueued = true;
   }
 
-  public addLookDelta(dx: number): void {
+  public addLookDelta(dx: number, dy = 0): void {
     this.lookDeltaAccumX += dx;
+    this.lookDeltaAccumY += dy;
+  }
+
+  public cycleGun(delta: number): void {
+    this.cycleGunAccum += delta >= 0 ? 1 : -1;
+  }
+
+  public selectGunIndex(index: number): void {
+    this.selectGunIdx = index;
   }
 
   public setFireHeld(active: boolean): void {
@@ -222,12 +247,18 @@ export class InputManager {
     const earthquakePressed = this.earthquakeQueued;
     const birdEyePressed = this.birdEyeQueued;
     const lookDeltaX = this.lookDeltaAccumX;
+    const lookDeltaY = this.lookDeltaAccumY;
     const fireHeld = this.fireActive || this.pressedKeys.has('KeyF');
+    const cycleGunDelta = this.cycleGunAccum;
+    const selectGunIndex = this.selectGunIdx;
     this.dashQueued = false;
     this.jumpQueued = false;
     this.earthquakeQueued = false;
     this.birdEyeQueued = false;
     this.lookDeltaAccumX = 0;
+    this.lookDeltaAccumY = 0;
+    this.cycleGunAccum = 0;
+    this.selectGunIdx = null;
 
     return {
       moveX,
@@ -235,9 +266,12 @@ export class InputManager {
       dashPressed,
       jumpPressed,
       lookDeltaX,
+      lookDeltaY,
       fireHeld,
       earthquakePressed,
-      birdEyePressed
+      birdEyePressed,
+      cycleGunDelta,
+      selectGunIndex
     };
   }
 }
