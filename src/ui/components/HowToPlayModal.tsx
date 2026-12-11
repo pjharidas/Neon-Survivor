@@ -21,28 +21,26 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 9, fontSize: 13.5, color: '#D6E4FA', lineHeight: 1.42 }}>
           <div>
-            <strong style={{ color: 'var(--cyan)' }}>MOMENTUM & TURBO PADS:</strong> Continuous
-            movement ramps up Sprint speed (+18%). Cross diagonal glowing Turbo Pads for a +65%
-            speed surge!
+            <strong style={{ color: 'var(--cyan)' }}>LIVE UPGRADES:</strong> Upgrades appear live
+            without pausing combat. Dodge incoming fire and tap a card (or press 1–3).
           </div>
           <div>
-            <strong style={{ color: 'var(--xp-teal)' }}>PHASE DODGE:</strong> Dash (Space / DASH)
-            through enemy bullets or critical blasts to trigger Phase Dodge — refunding Dash
-            cooldown, +8 Shield & Overdrive!
+            <strong style={{ color: '#8B5CF6' }}>JUMP & THRUSTERS:</strong> Unlocks at Level 3 (or
+            60s). Vault over small bots with Shift / JUMP; upgrade height to clear Bulwarks (never
+            high-flying Sentries).
           </div>
           <div>
-            <strong style={{ color: '#FF6B1A' }}>VOLATILE BIG BOTS:</strong> Bulwarks and Elites
-            detonate shortly after death. Clear the red danger ring before it blows or it will
-            damage you!
+            <strong style={{ color: 'var(--xp-teal)' }}>SKY LANCE (ANTI-AIR):</strong> High
+            Sentries ignore ground shots. Aim your movement facing cone toward them so Sky Lance
+            locks and fires!
           </div>
           <div>
-            <strong style={{ color: '#34F59A' }}>HEALTH PODS & SHIELD:</strong> Green Health Pods
-            deploy when HP drops below 75% — grab them before enemy bullets destroy them. Aegis
-            Shield recharges out of fire.
+            <strong style={{ color: '#FF6B1A' }}>PHASE DODGE & VOLATILES:</strong> Dash (Space)
+            through bullets for Shield + Overdrive. Clear red rings when big bots detonate.
           </div>
           <div>
-            <strong style={{ color: 'var(--magenta)' }}>XP & REACTOR WARDEN:</strong> Collect cyan
-            XP to unlock weapons & upgrades, then defeat Reactor Warden at 07:00.
+            <strong style={{ color: '#34F59A' }}>HEALTH PODS & WARDEN:</strong> Health Pods spawn
+            below 75% HP before enemy fire can break them. Beat Reactor Warden at 07:00.
           </div>
         </div>
 

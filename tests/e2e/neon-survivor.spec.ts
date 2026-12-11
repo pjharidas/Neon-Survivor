@@ -91,11 +91,16 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
     await page.getByTestId('resume-button').click();
     await expect(page.getByTestId('pause-modal')).toBeHidden();
 
-    // Grant XP via test bridge to exercise Level-Up modal & upgrade selection
+    // Grant XP via test bridge to exercise LIVE non-pausing Upgrade Dock & selection
     await page.evaluate(() => {
       window.__NEON_SURVIVOR_TEST__?.grantXp(35);
     });
     await expect(page.getByTestId('level-up-modal')).toBeVisible();
+    await expect(page.getByTestId('hud-combo-pill')).toHaveCount(0);
+    const liveBefore = await page.getByTestId('hud-timer').textContent();
+    await page.waitForTimeout(1150);
+    const liveAfter = await page.getByTestId('hud-timer').textContent();
+    expect(liveAfter).not.toBe(liveBefore);
     await page.screenshot({ path: 'artifacts/screenshots/03-level-up.png' });
     await page.getByTestId('upgrade-card-0').click();
     await expect(page.getByTestId('level-up-modal')).toBeHidden();

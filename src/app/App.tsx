@@ -61,12 +61,14 @@ export const App: React.FC = () => {
           onPause={() => controller.pause()}
           onJoystickMove={(x, z) => controller.setJoystickVector(x, z)}
           onDash={() => controller.triggerDash()}
+          onJump={() => controller.triggerJump()}
         />
       )}
 
-      {snapshot.state === 'LEVEL_UP' && (
+      {snapshot.state === 'PLAYING' && snapshot.pendingChoices.length > 0 && (
         <LevelUpModal
           level={snapshot.level}
+          pendingCount={snapshot.pendingLevelUps}
           choices={snapshot.pendingChoices}
           onChoose={(idx) => controller.chooseUpgrade(idx)}
         />

@@ -39,6 +39,9 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
       xpReward: 4,
       scoreReward: 15,
       damageScale: 1,
+      isFlying: false,
+      altitude: 0,
+      clearanceHeight: 1.15,
       hitFlashTimer: 0,
       spawnFlashTimer: 0,
       phaseOffset: 0,
@@ -93,6 +96,9 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
       xpReward: 16,
       scoreReward: 75,
       damageScale: 1,
+      isFlying: false,
+      altitude: 0,
+      clearanceHeight: 2.35,
       hitFlashTimer: 0,
       spawnFlashTimer: 0,
       phaseOffset: 0,
@@ -142,6 +148,7 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
     // Emergency Shield saves from lethal overflow and heals to 40 HP
     sim.player.dashTimer = 0;
     sim.player.invulnerableTimer = 0;
+    sim.player.level = 4;
     applyUpgrade('emergency_shield', sim.player, sim.weapons, sim.upgradeStacks);
 
     applyDamageToPlayer(sim.player, 999, events);
@@ -184,8 +191,10 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
       id: 9001,
       fromPlayer: true,
       x: 5,
+      y: 0.85,
       z: 5,
       vx: 0,
+      vy: 0,
       vz: 0,
       radius: 0.3,
       damage: 20,
@@ -200,8 +209,10 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
       id: 9002,
       fromPlayer: false,
       x: 5,
+      y: 0.85,
       z: 5,
       vx: 0,
+      vy: 0,
       vz: 0,
       radius: 0.3,
       damage: 10,
@@ -240,6 +251,9 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
       xpReward: 16,
       scoreReward: 75,
       damageScale: 1,
+      isFlying: false,
+      altitude: 0,
+      clearanceHeight: 2.35,
       hitFlashTimer: 0,
       spawnFlashTimer: 0,
       phaseOffset: 0,
@@ -266,5 +280,73 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
     expect(exploded).toBe(true);
     expect(sim.player.shield).toBe(0);
     expect(sim.player.hp).toBe(89);
+  });
+
+  it('vaults small bots at base jump and Bulwarks after Aero Thrusters, while Sky Lance aims high fliers', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(410)
+    });
+    sim.startNewRun(410);
+    sim.enemies = [];
+    sim.player.level = 3;
+
+    // 1. Unlock jump on step at Lvl 3 & jump over a Scrapper without contact damage
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.player.jumpUnlocked).toBe(true);
+
+    const scrapper = sim.spawnEnemyForTest('scrapper')!;
+    scrapper.x = sim.player.x;
+    scrapper.z = sim.player.z;
+    sim.player.shield = 15;
+    sim.player.y = 1.4; // mid-jump above scrapper (clearanceHeight 1.15)
+    sim.player.vy = 2.0;
+    sim.player.invulnerableTimer = 0;
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.player.shield).toBe(15);
+
+    // 2. Bulwark (clearanceHeight 2.35) hits at y=1.8, cleared after Aero Thrusters at y=2.55
+    sim.enemies = [];
+    const bulwark = sim.spawnEnemyForTest('bulwark')!;
+    bulwark.x = sim.player.x;
+    bulwark.z = sim.player.z;
+    sim.player.y = 1.8;
+    sim.player.vy = 1.0;
+    sim.player.invulnerableTimer = 0;
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.player.shield).toBeLessThan(15);
+
+    expect(applyUpgrade('jump_thrusters', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.jumpMaxHeight).toBeCloseTo(2.6, 1);
+    sim.player.shield = 15;
+    sim.player.y = 2.55;
+    sim.player.vy = 1.0;
+    sim.player.invulnerableTimer = 0;
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.player.shield).toBe(15);
+
+    // 3. High-flying Sentry ignores ground weapons and only takes aimed Sky Lance hits
+    sim.enemies = [];
+    const sentry = sim.spawnEnemyForTest('sentry')!;
+    expect(sentry.isFlying).toBe(true);
+    expect(sentry.altitude).toBeGreaterThanOrEqual(4.0);
+    sentry.x = sim.player.x + 6;
+    sentry.z = sim.player.z;
+    sentry.speed = 0;
+    const startHp = sentry.hp;
+
+    // Facing opposite direction (-X): neither ground Pulse Bolt nor Sky Lance hits Sentry
+    sim.player.facingX = -1;
+    sim.player.facingZ = 0;
+    sim.weapons.novaBurst.unlocked = true;
+    sim.weapons.novaBurst.cooldownTimer = 0;
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.weapons.skyLance.unlocked).toBe(true);
+    expect(sentry.hp).toBe(startHp);
+
+    // Aim toward +X: Sky Lance locks and blasts flying Sentry
+    sim.weapons.skyLance.cooldownTimer = 0;
+    const events = sim.step(0.02, { moveX: 1, moveZ: 0, dashPressed: false });
+    expect(events.some((e) => e.type === 'sky_lance_fire')).toBe(true);
+    expect(sentry.hp).toBeLessThan(startHp);
   });
 });

@@ -3,6 +3,7 @@ import { PALETTE } from '../../data/palette';
 import type {
   ArenaPickup,
   BossEntity,
+  EnemyEntity,
   GraphicsQuality,
   PlayerState,
   ProjectileEntity,
@@ -31,6 +32,14 @@ interface RingSlot {
   maxLife: number;
   startScale: number;
   endScale: number;
+}
+
+interface BeamSlot {
+  mesh: THREE.Mesh;
+  material: THREE.MeshBasicMaterial;
+  active: boolean;
+  life: number;
+  maxLife: number;
 }
 
 export class VfxPool {
@@ -75,6 +84,11 @@ export class VfxPool {
   private readonly bossGroundWarning: THREE.Mesh;
   private readonly bossChargeLane: THREE.Mesh;
   private readonly bossVolleyLines: THREE.Line[] = [];
+  private readonly skyLanceSightGeo: THREE.BufferGeometry;
+  private readonly skyLanceSightMat: THREE.LineBasicMaterial;
+  private readonly skyLanceSightLine: THREE.Line;
+  private readonly skyLanceBeamGeo: THREE.BufferGeometry;
+  private readonly beams: BeamSlot[] = [];
   private readonly volatileVisuals = new Map<
     number,
     { group: THREE.Group; outerRing: THREE.Mesh; fillDisc: THREE.Mesh; fillMat: THREE.MeshBasicMaterial }
@@ -264,6 +278,39 @@ export class VfxPool {
       this.group.add(line);
       this.bossVolleyLines.push(line);
     }
+
+    this.skyLanceSightGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 1.0, 0),
+      new THREE.Vector3(0, 3.8, -10)
+    ]);
+    this.skyLanceSightMat = new THREE.LineBasicMaterial({
+      color: PALETTE.primaryCyan,
+      transparent: true,
+      opacity: 0.55
+    });
+    this.skyLanceSightLine = new THREE.Line(this.skyLanceSightGeo, this.skyLanceSightMat);
+    this.skyLanceSightLine.visible = false;
+    this.group.add(this.skyLanceSightLine);
+
+    this.skyLanceBeamGeo = new THREE.CylinderGeometry(0.08, 0.14, 1, 6);
+    this.skyLanceBeamGeo.rotateX(Math.PI / 2);
+    for (let i = 0; i < 6; i++) {
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: PALETTE.primaryCyan,
+        transparent: true,
+        opacity: 0.95
+      });
+      const beamMesh = new THREE.Mesh(this.skyLanceBeamGeo, beamMat);
+      beamMesh.visible = false;
+      this.group.add(beamMesh);
+      this.beams.push({
+        mesh: beamMesh,
+        material: beamMat,
+        active: false,
+        life: 0,
+        maxLife: 0.22
+      });
+    }
   }
 
   public setQuality(quality: GraphicsQuality): void {
@@ -297,6 +344,58 @@ export class VfxPool {
     this.bossGroundWarning.visible = false;
     this.bossChargeLane.visible = false;
     for (const l of this.bossVolleyLines) l.visible = false;
+    this.skyLanceSightLine.visible = false;
+    for (const b of this.beams) {
+      b.active = false;
+      b.mesh.visible = false;
+    }
+  }
+
+  public syncSkyLanceSight(
+    player: PlayerState,
+    weapons: WeaponLoadoutState,
+    enemies: readonly EnemyEntity[]
+  ): void {
+    const fliers = enemies.filter((e) => e.isFlying);
+    if (!weapons.skyLance.unlocked || fliers.length === 0) {
+      this.skyLanceSightLine.visible = false;
+      return;
+    }
+
+    const fLen = Math.hypot(player.facingX, player.facingZ) || 1;
+    const fx = player.facingX / fLen;
+    const fz = player.facingZ / fLen;
+    const cosThreshold = Math.cos(weapons.skyLance.aimConeRadians);
+
+    let lockedTarget: EnemyEntity | null = null;
+    let bestScore = -Infinity;
+    for (const e of fliers) {
+      const dx = e.x - player.x;
+      const dz = e.z - player.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.05 && dist <= weapons.skyLance.range) {
+        const dot = (dx * fx + dz * fz) / dist;
+        if (dot >= cosThreshold && dot > bestScore) {
+          bestScore = dot;
+          lockedTarget = e;
+        }
+      }
+    }
+
+    const posAttr = this.skyLanceSightGeo.getAttribute('position') as THREE.BufferAttribute;
+    posAttr.setXYZ(0, player.x, player.y + 1.1, player.z);
+    if (lockedTarget) {
+      posAttr.setXYZ(1, lockedTarget.x, lockedTarget.altitude + 0.9, lockedTarget.z);
+      this.skyLanceSightMat.color.setHex(PALETTE.secondaryMagenta);
+      this.skyLanceSightMat.opacity = 0.92;
+    } else {
+      const reach = Math.min(weapons.skyLance.range, 11);
+      posAttr.setXYZ(1, player.x + fx * reach, player.y + 4.4, player.z + fz * reach);
+      this.skyLanceSightMat.color.setHex(PALETTE.primaryCyan);
+      this.skyLanceSightMat.opacity = 0.45;
+    }
+    posAttr.needsUpdate = true;
+    this.skyLanceSightLine.visible = true;
   }
 
   public syncPlayerAuras(player: PlayerState, elapsed: number): void {
@@ -446,17 +545,18 @@ export class VfxPool {
     let eIdx = 0;
 
     for (const proj of projectiles) {
+      const yPos = proj.y > 0.05 ? proj.y : 0.85;
       if (proj.fromPlayer) {
         const mesh = this.playerBolts[pIdx++];
         if (!mesh) continue;
         mesh.visible = true;
-        mesh.position.set(proj.x, 0.85, proj.z);
+        mesh.position.set(proj.x, yPos, proj.z);
         mesh.rotation.y = Math.atan2(proj.vx, proj.vz);
       } else {
         const mesh = this.enemyBolts[eIdx++];
         if (!mesh) continue;
         mesh.visible = true;
-        mesh.position.set(proj.x, 0.85, proj.z);
+        mesh.position.set(proj.x, yPos, proj.z);
         mesh.rotation.y += 0.12;
       }
     }
@@ -613,6 +713,18 @@ export class VfxPool {
         case 'player_dash':
           this.spawnBurst(ev.x, 0.7, ev.z, Math.round(7 * burstScale), 4.4, 0.25, 'cyan');
           break;
+        case 'player_jump':
+          this.spawnRing(ev.x, ev.z, PALETTE.primaryCyan, 0.4, 2.2, 0.28);
+          this.spawnBurst(ev.x, 0.45, ev.z, Math.round(8 * burstScale), 4.8, 0.26, 'cyan');
+          break;
+        case 'player_land':
+          this.spawnRing(ev.x, ev.z, PALETTE.xpTeal, 0.4, 1.8, 0.22);
+          break;
+        case 'sky_lance_fire':
+          this.spawnBeam(ev.fromX, 1.15, ev.fromZ, ev.toX, ev.toY + 0.9, ev.toZ, PALETTE.primaryCyan);
+          this.spawnBurst(ev.toX, ev.toY + 0.9, ev.toZ, Math.round(10 * burstScale), 5.6, 0.28, 'cyan');
+          this.spawnRing(ev.toX, ev.toZ, PALETTE.secondaryMagenta, 0.4, 1.8, 0.26);
+          break;
         case 'boss_defeat':
           this.spawnBurst(ev.x, 1.4, ev.z, Math.round(24 * burstScale), 8.5, 0.65, 'orange');
           this.spawnRing(ev.x, ev.z, PALETTE.dangerOrange, 1.0, 8.5, 0.55);
@@ -656,6 +768,49 @@ export class VfxPool {
       const scale = r.startScale + (r.endScale - r.startScale) * t;
       r.mesh.scale.set(scale, scale, 1);
       r.material.opacity = (1 - t) * 0.85;
+    }
+
+    for (const b of this.beams) {
+      if (!b.active) continue;
+      b.life -= dt;
+      if (b.life <= 0) {
+        b.active = false;
+        b.mesh.visible = false;
+        continue;
+      }
+      const ratio = b.life / b.maxLife;
+      b.material.opacity = ratio * 0.95;
+      b.mesh.scale.x = 0.6 + ratio * 0.6;
+      b.mesh.scale.y = 0.6 + ratio * 0.6;
+    }
+  }
+
+  private spawnBeam(
+    fromX: number,
+    fromY: number,
+    fromZ: number,
+    toX: number,
+    toY: number,
+    toZ: number,
+    color: number
+  ): void {
+    for (const b of this.beams) {
+      if (b.active) continue;
+      const dx = toX - fromX;
+      const dy = toY - fromY;
+      const dz = toZ - fromZ;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist <= 0.05) return;
+      b.active = true;
+      b.life = 0.22;
+      b.maxLife = 0.22;
+      b.material.color.setHex(color);
+      b.material.opacity = 0.95;
+      b.mesh.position.set((fromX + toX) * 0.5, (fromY + toY) * 0.5, (fromZ + toZ) * 0.5);
+      b.mesh.scale.set(1, 1, dist);
+      b.mesh.lookAt(toX, toY, toZ);
+      b.mesh.visible = true;
+      break;
     }
   }
 
@@ -758,6 +913,12 @@ export class VfxPool {
     }
     for (const l of this.bossVolleyLines) {
       l.geometry.dispose();
+    }
+    this.skyLanceSightGeo.dispose();
+    this.skyLanceSightMat.dispose();
+    this.skyLanceBeamGeo.dispose();
+    for (const b of this.beams) {
+      b.material.dispose();
     }
   }
 }

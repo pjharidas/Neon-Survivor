@@ -19,7 +19,7 @@ describe('Full Game Loop Integration', () => {
 
     for (let i = 0; i < 160; i++) {
       sim.step(0.05, { moveX: 1, moveZ: -1, dashPressed: false });
-      if (sim.state === 'LEVEL_UP') sim.chooseUpgrade(0);
+      if (sim.pendingChoices.length > 0) sim.chooseUpgrade(0);
     }
     expect(sim.player.x).toBeLessThanOrEqual(ARENA_CONFIG.playableHalfExtent);
     expect(sim.player.z).toBeGreaterThanOrEqual(-ARENA_CONFIG.playableHalfExtent);
@@ -41,15 +41,15 @@ describe('Full Game Loop Integration', () => {
     expect(sim.boss).toBeNull();
   });
 
-  it('triggers Overdrive on 20 kills and spawns an Elite every 18 kills', () => {
+  it('spawns an Elite every 18 kills and unlocks Jump at Level 3 / 60s', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(2525)
     });
     sim.startNewRun(2525);
     sim.enemies = [];
 
-    // Spawn 20 weak enemies clustered in Nova Burst range and detonate
-    for (let i = 0; i < 20; i++) {
+    // Spawn 18 weak enemies clustered in Nova Burst range and detonate
+    for (let i = 0; i < 18; i++) {
       sim.enemies.push({
         id: 500 + i,
         archetype: 'scrapper',
@@ -69,6 +69,9 @@ describe('Full Game Loop Integration', () => {
         xpReward: 1,
         scoreReward: 15,
         damageScale: 1,
+        isFlying: false,
+        altitude: 0,
+        clearanceHeight: 1.15,
         hitFlashTimer: 0,
         spawnFlashTimer: 0,
         phaseOffset: 0,
@@ -84,11 +87,17 @@ describe('Full Game Loop Integration', () => {
     sim.weapons.novaBurst.cooldownTimer = 0;
     const events = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
 
-    expect(sim.kills).toBe(20);
-    expect(sim.player.overdriveTimer).toBeGreaterThan(0);
-    expect(events.some((e) => e.type === 'combo_overdrive')).toBe(true);
+    expect(sim.kills).toBe(18);
     expect(events.some((e) => e.type === 'elite_spawn')).toBe(true);
     expect(sim.enemies.some((e) => e.isElite)).toBe(true);
+
+    expect(sim.player.jumpUnlocked).toBe(false);
+    sim.player.level = 3;
+    const jumpEvs = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false, jumpPressed: true });
+    expect(sim.player.jumpUnlocked).toBe(true);
+    expect(jumpEvs.some((e) => e.type === 'jump_unlocked')).toBe(true);
+    expect(jumpEvs.some((e) => e.type === 'player_jump')).toBe(true);
+    expect(sim.player.y).toBeGreaterThan(0);
   });
 
   it('transitions to Victory and Results when Reactor Warden is defeated (accelerated fixture)', () => {
@@ -101,7 +110,7 @@ describe('Full Game Loop Integration', () => {
 
     for (let i = 0; i < 60; i++) {
       sim.step(0.05, { moveX: 0, moveZ: 0, dashPressed: false });
-      if (sim.state === 'LEVEL_UP') sim.chooseUpgrade(0);
+      if (sim.pendingChoices.length > 0) sim.chooseUpgrade(0);
     }
     expect(sim.boss).not.toBeNull();
     expect(sim.boss!.active).toBe(true);
@@ -172,8 +181,10 @@ describe('Full Game Loop Integration', () => {
       id: 9911,
       fromPlayer: false,
       x: sim.player.x + 1.0,
+      y: 0.85,
       z: sim.player.z,
       vx: 0,
+      vy: 0,
       vz: 0,
       radius: 0.24,
       damage: 10,

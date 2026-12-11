@@ -8,13 +8,15 @@ interface HudProps {
   onPause: () => void;
   onJoystickMove: (x: number, z: number) => void;
   onDash: () => void;
+  onJump: () => void;
 }
 
 export const Hud: React.FC<HudProps> = ({
   snapshot,
   onPause,
   onJoystickMove,
-  onDash
+  onDash,
+  onJump
 }) => {
   const joyRef = useRef<HTMLDivElement | null>(null);
   const activePointerId = useRef<number | null>(null);
@@ -171,25 +173,37 @@ export const Hud: React.FC<HudProps> = ({
             >
               {snapshot.kills} KILLS · {snapshot.score}
             </div>
-            {(snapshot.overdriveActive || snapshot.comboCount >= 3) && (
+            {snapshot.overdriveActive && (
               <div
-                data-testid="hud-combo-pill"
+                data-testid="hud-overdrive-pill"
                 style={{
                   marginTop: 2,
                   padding: '2px 7px',
                   fontSize: 10,
                   fontWeight: 800,
                   letterSpacing: '0.08em',
-                  color: snapshot.overdriveActive ? '#FFD166' : 'var(--magenta)',
-                  background: snapshot.overdriveActive
-                    ? 'rgba(255, 43, 214, 0.28)'
-                    : 'rgba(139, 92, 246, 0.22)',
+                  color: '#FFD166',
+                  background: 'rgba(255, 43, 214, 0.28)',
                   border: '1px solid rgba(255, 43, 214, 0.65)'
                 }}
               >
-                {snapshot.overdriveActive
-                  ? 'OVERDRIVE +35%'
-                  : `COMBO ×${snapshot.comboCount}`}
+                OVERDRIVE +35%
+              </div>
+            )}
+            {snapshot.skyLanceUnlocked && snapshot.skyLanceLocked && (
+              <div
+                data-testid="hud-skylance-lock"
+                style={{
+                  marginTop: 2,
+                  padding: '2px 7px',
+                  fontSize: 9,
+                  fontWeight: 800,
+                  letterSpacing: '0.08em',
+                  color: '#070A12',
+                  background: 'var(--cyan)'
+                }}
+              >
+                AA LOCKED
               </div>
             )}
           </div>
@@ -309,7 +323,7 @@ export const Hud: React.FC<HudProps> = ({
 
       {/* Bottom Area: Level-1 Tip + Touch Controls */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {snapshot.showXpHint && (
+        {snapshot.showXpHint && snapshot.pendingChoices.length === 0 && (
           <div
             data-testid="hud-xp-hint"
             className="chamfer-sm"
@@ -361,6 +375,25 @@ export const Hud: React.FC<HudProps> = ({
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            {snapshot.jumpUnlocked && (
+              <button
+                type="button"
+                data-testid="jump-button"
+                className={`jump-btn hud-interactive ${snapshot.jumpReady ? '' : 'cooling'}`}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  onJump();
+                }}
+              >
+                <span>JUMP</span>
+                <span className="tabular" style={{ fontSize: 9 }}>
+                  {snapshot.jumpReady
+                    ? `${snapshot.jumpMaxHeight.toFixed(1)}u`
+                    : `${Math.round(snapshot.jumpCooldownRatio * 100)}%`}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="dash-button"

@@ -11,11 +11,11 @@ All in-game assets are original procedural 3D meshes, reusable Three.js material
 | `char-survivor` | 3D Character | `src/rendering/assets/characterMeshes.ts` | Procedural Three.js | Ref #5 | `1.9u` tall, pauldrons, thruster & cyan ground glow | Original Project Asset | Integrated |
 | `enemy-scrapper` | 3D Enemy | `src/rendering/assets/characterMeshes.ts` | Procedural Three.js | Ref #3, #4 | `1.05u` tall + magenta ground glow | Original Project Asset | Integrated |
 | `enemy-needle` | 3D Enemy | `src/rendering/assets/characterMeshes.ts` | Procedural Three.js | Ref #9 | `0.95u` tall + violet ground glow | Original Project Asset | Integrated |
-| `enemy-sentry` | 3D Enemy | `src/rendering/assets/characterMeshes.ts` | Procedural Three.js | Ref #6 | `1.45u` tall + magenta ground glow | Original Project Asset | Integrated |
+| `enemy-sentry` | 3D Enemy | `src/rendering/assets/characterMeshes.ts` | Procedural Three.js | Ref #6 | High-flying at `4.2u` + vertical laser tether & floor target glow | Original Project Asset | Integrated |
 | `enemy-bulwark` | 3D Enemy | `src/rendering/assets/characterMeshes.ts` | Procedural Three.js | Ref #5, #7 | `2.05u` tall + volatile dorsal vents & orange glow | Original Project Asset | Integrated |
 | `boss-reactor-warden` | 3D Boss | `src/rendering/assets/characterMeshes.ts` | Procedural Three.js | Ref #7 | `4.2u` tall + blazing orange ground glow | Original Project Asset | Integrated |
 | `pickup-xp-crystal` | 3D Pickup | `src/rendering/assets/characterMeshes.ts` | Procedural Three.js | Ref #8 | `0.65u` tall, centered | Original Project Asset | Integrated |
-| `vfx-weapons-combat` | 3D Pooled VFX | `src/rendering/effects/vfxPool.ts` | Procedural Three.js | Refs #6, #9, #10 | Pooled bolts, volatile fuse telegraphs, rings, shards | Original Project Asset | Integrated |
+| `vfx-weapons-combat` | 3D Pooled VFX | `src/rendering/effects/vfxPool.ts` | Procedural Three.js | Refs #6, #9, #10 | Pooled 3D bolts, Sky Lance sightline & beams, jump rings, shards | Original Project Asset | Integrated |
 | `overlay-combat-2d` | 2D Combat Overlay | `src/rendering/combatOverlay2d.ts` | Canvas2D HUD Overlay | Refs #3, #11 | Damage/crit/XP popups, boss arrow, vignette | Original Project Asset | Integrated |
 | `audio-synth-events` | Offline Audio | `src/audio/audioManager.ts` | Web Audio API Synth | Arcade brief | Rhythmic synth loop + 16 event hooks | Original Project Asset | Integrated |
 | `ui-svg-icons` | UI Icons & Logo | `src/ui/icons/GameIcons.tsx` | Inline SVG | Refs #11, #12 | Vector `24–48px` | Original Project Asset | Integrated |

@@ -2,6 +2,7 @@ export interface InputState {
   moveX: number;
   moveZ: number;
   dashPressed: boolean;
+  jumpPressed: boolean;
 }
 
 export class InputManager {
@@ -9,6 +10,7 @@ export class InputManager {
   private joyX = 0;
   private joyZ = 0;
   private dashQueued = false;
+  private jumpQueued = false;
   private pauseHandler: (() => void) | null = null;
   private upgradePickHandler: ((index: number) => void) | null = null;
 
@@ -18,6 +20,8 @@ export class InputManager {
 
     if (code === 'Space') {
       this.dashQueued = true;
+    } else if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyJ') {
+      this.jumpQueued = true;
     } else if (code === 'Escape') {
       this.pauseHandler?.();
     } else if (code === 'Digit1') {
@@ -55,6 +59,7 @@ export class InputManager {
     this.joyX = 0;
     this.joyZ = 0;
     this.dashQueued = false;
+    this.jumpQueued = false;
   }
 
   public setCallbacks(
@@ -80,6 +85,10 @@ export class InputManager {
     this.dashQueued = true;
   }
 
+  public triggerJump(): void {
+    this.jumpQueued = true;
+  }
+
   public consumeInput(): InputState {
     let kx = 0;
     let kz = 0;
@@ -98,8 +107,10 @@ export class InputManager {
     const moveX = useJoystick ? this.joyX : kx;
     const moveZ = useJoystick ? this.joyZ : kz;
     const dashPressed = this.dashQueued;
+    const jumpPressed = this.jumpQueued;
     this.dashQueued = false;
+    this.jumpQueued = false;
 
-    return { moveX, moveZ, dashPressed };
+    return { moveX, moveZ, dashPressed, jumpPressed };
   }
 }

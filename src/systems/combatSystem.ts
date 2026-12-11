@@ -74,7 +74,7 @@ export function triggerRadialBlast(
   const dmg = calculateDamage(rawDamage, ctx.player.damageMultiplier);
   for (let i = ctx.enemies.length - 1; i >= 0; i--) {
     const enemy = ctx.enemies[i];
-    if (!enemy || enemy.hp <= 0) continue;
+    if (!enemy || enemy.hp <= 0 || enemy.isFlying) continue;
     const dist = Math.hypot(enemy.x - x, enemy.z - z);
     if (dist <= radius + enemy.hitRadius * 0.5) {
       applyKnockback(enemy, x, z, knockbackForce);
@@ -165,7 +165,7 @@ function selectNearestTarget(
   let bestDist = range;
 
   for (const enemy of enemies) {
-    if (enemy.hp <= 0) continue;
+    if (enemy.hp <= 0 || enemy.isFlying) continue;
     const dist = Math.hypot(enemy.x - player.x, enemy.z - player.z);
     const effective = enemy.id === previousTargetId ? dist * 0.9 : dist;
     if (dist <= range && effective < bestDist) {
@@ -274,8 +274,10 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
             id: ctx.nextId(),
             fromPlayer: true,
             x: player.x + dirX * 0.55,
+            y: 0.85,
             z: player.z + dirZ * 0.55,
             vx: dirX * weapons.pulseBolt.projectileSpeed,
+            vy: 0,
             vz: dirZ * weapons.pulseBolt.projectileSpeed,
             radius: WEAPON_DEFAULTS.pulseBolt.projectileRadius,
             damage: weapons.pulseBolt.damage,
@@ -303,7 +305,7 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
 
       for (let i = enemies.length - 1; i >= 0; i--) {
         const enemy = enemies[i];
-        if (!enemy || enemy.hp <= 0 || enemy.orbitHitCooldownTimer > 0) continue;
+        if (!enemy || enemy.hp <= 0 || enemy.isFlying || enemy.orbitHitCooldownTimer > 0) continue;
         const dist = Math.hypot(enemy.x - bx, enemy.z - bz);
         if (dist <= enemy.hitRadius + bladeHitRadius) {
           enemy.orbitHitCooldownTimer = WEAPON_DEFAULTS.arcOrbit.perTargetCooldown;
@@ -331,7 +333,11 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
     if (nova.cooldownTimer <= 0) {
       let hasThreat = false;
       for (const enemy of enemies) {
-        if (enemy.hp > 0 && Math.hypot(enemy.x - player.x, enemy.z - player.z) <= nova.radius) {
+        if (
+          enemy.hp > 0 &&
+          !enemy.isFlying &&
+          Math.hypot(enemy.x - player.x, enemy.z - player.z) <= nova.radius
+        ) {
           hasThreat = true;
           break;
         }
@@ -348,7 +354,7 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
 
         for (let i = enemies.length - 1; i >= 0; i--) {
           const enemy = enemies[i];
-          if (!enemy || enemy.hp <= 0) continue;
+          if (!enemy || enemy.hp <= 0 || enemy.isFlying) continue;
           const dist = Math.hypot(enemy.x - player.x, enemy.z - player.z);
           if (dist <= nova.radius + enemy.hitRadius * 0.5) {
             applyKnockback(enemy, player.x, player.z, WEAPON_DEFAULTS.novaBurst.knockbackForce);
@@ -368,12 +374,51 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
     }
   }
 
-  // 4. Projectile movement & collision resolution
+  // 4. Aimed Sky Lance anti-air laser (requires facing alignment within aim cone)
+  if (weapons.skyLance.unlocked) {
+    const lance = weapons.skyLance;
+    lance.cooldownTimer = Math.max(0, lance.cooldownTimer - dt * rateScale);
+
+    const minDot = Math.cos(lance.aimConeRadians);
+    let lockedEnemy: EnemyEntity | null = null;
+    let bestDist = lance.range;
+
+    for (const enemy of enemies) {
+      if (enemy.hp <= 0 || !enemy.isFlying) continue;
+      const dx = enemy.x - player.x;
+      const dz = enemy.z - player.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      if (dist > lance.range) continue;
+      const dot = (dx / dist) * player.facingX + (dz / dist) * player.facingZ;
+      if (dot >= minDot && dist < bestDist) {
+        bestDist = dist;
+        lockedEnemy = enemy;
+      }
+    }
+
+    lance.lockedTargetId = lockedEnemy ? lockedEnemy.id : null;
+    if (lockedEnemy && lance.cooldownTimer <= 0) {
+      lance.cooldownTimer = lance.interval;
+      const hit = rollHitDamage(lance.damage, player, rng);
+      events.push({
+        type: 'sky_lance_fire',
+        fromX: player.x,
+        fromZ: player.z,
+        toX: lockedEnemy.x,
+        toY: lockedEnemy.altitude,
+        toZ: lockedEnemy.z
+      });
+      damageEnemy(ctx, lockedEnemy, hit.amount, hit.isCrit);
+    }
+  }
+
+  // 5. Projectile movement & collision resolution
   const bound = ARENA_CONFIG.halfExtent;
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const proj = projectiles[i];
     if (!proj) continue;
     proj.x += proj.vx * dt;
+    proj.y = Math.max(0.85, proj.y + proj.vy * dt);
     proj.z += proj.vz * dt;
     proj.remainingLife -= dt;
 
@@ -390,7 +435,7 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
       let consumed = false;
       for (let eIdx = enemies.length - 1; eIdx >= 0; eIdx--) {
         const enemy = enemies[eIdx];
-        if (!enemy || enemy.hp <= 0) continue;
+        if (!enemy || enemy.hp <= 0 || enemy.isFlying) continue;
         if (proj.hitEnemyIds.includes(enemy.id)) continue;
 
         const dist = Math.hypot(enemy.x - proj.x, enemy.z - proj.z);
@@ -431,6 +476,9 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         projectiles.splice(i, 1);
       }
     } else {
+      // High-altitude enemy bolts don't hit ground pickups or player until descending near ground level
+      if (proj.y > 1.75) continue;
+
       // Hostile projectile vs scattered ArenaPickups (enemy bullets destroy health/arena drops!)
       let hitPickup = false;
       if (arenaPickups && arenaPickups.length > 0) {

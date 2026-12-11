@@ -4,7 +4,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'overcharge',
     name: 'Overcharge',
-    description: 'Pulse Bolt hits 35% harder.',
+    description: '+35% Bolt Dmg',
     rarity: 'common',
     iconKey: 'pulse_dmg',
     maxStacks: 6
@@ -12,7 +12,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'rapid_cycling',
     name: 'Rapid Cycling',
-    description: 'Pulse Bolt fires 22% faster.',
+    description: '+22% Bolt Speed',
     rarity: 'common',
     iconKey: 'pulse_rate',
     maxStacks: 6
@@ -20,7 +20,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'piercing_core',
     name: 'Piercing Core',
-    description: 'Pulse Bolt pierces +2 enemies & +15% bolt speed.',
+    description: '+2 Bolt Pierce',
     rarity: 'rare',
     iconKey: 'pulse_pierce',
     maxStacks: 3
@@ -28,7 +28,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'twin_discharge',
     name: 'Twin Discharge',
-    description: '+1 extra Pulse Bolt per volley & +10% damage.',
+    description: '+1 Extra Bolt',
     rarity: 'epic',
     iconKey: 'pulse_multi',
     maxStacks: 3
@@ -36,7 +36,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'orbit_shard',
     name: 'Orbit Shard',
-    description: 'Unlocks 2 orbiting blades or adds +1 blade & +15% spin.',
+    description: '+Arc Blade',
     rarity: 'rare',
     iconKey: 'orbit_add',
     maxStacks: 5
@@ -44,7 +44,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'wide_orbit',
     name: 'Wide Orbit',
-    description: 'Arc Orbit radius +25% & spin speed +20%.',
+    description: '+25% Orbit Range',
     rarity: 'common',
     iconKey: 'orbit_radius',
     maxStacks: 4,
@@ -53,7 +53,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'volatile_orbit',
     name: 'Volatile Orbit',
-    description: 'Arc Orbit blade damage +35%.',
+    description: '+35% Orbit Dmg',
     rarity: 'common',
     iconKey: 'orbit_dmg',
     maxStacks: 5,
@@ -62,7 +62,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'nova_amplifier',
     name: 'Nova Amplifier',
-    description: 'Unlocks shockwave Nova Burst or boosts Nova damage +40%.',
+    description: 'Nova Shockwave',
     rarity: 'rare',
     iconKey: 'nova_dmg',
     maxStacks: 5
@@ -70,7 +70,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'expanded_wave',
     name: 'Expanded Wave',
-    description: 'Nova Burst shockwave radius +30%.',
+    description: '+30% Nova Range',
     rarity: 'common',
     iconKey: 'nova_radius',
     maxStacks: 4,
@@ -79,7 +79,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'quick_recharge',
     name: 'Quick Recharge',
-    description: 'Nova Burst cooldown reduced by 25%.',
+    description: '-25% Nova CD',
     rarity: 'rare',
     iconKey: 'nova_cd',
     maxStacks: 4,
@@ -87,8 +87,8 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   },
   {
     id: 'reinforced_plating',
-    name: 'Reinforced Plating',
-    description: 'Max HP +30, heal 35 HP, and +8% armor damage reduction.',
+    name: 'Plating',
+    description: '+30 HP & Armor',
     rarity: 'common',
     iconKey: 'plating',
     maxStacks: 5
@@ -96,7 +96,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'kinetic_servos',
     name: 'Kinetic Servos',
-    description: 'Move speed +16% and Dash cooldown -18%.',
+    description: '+16% Speed & Dash',
     rarity: 'common',
     iconKey: 'servos',
     maxStacks: 4
@@ -104,7 +104,7 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'energy_magnet',
     name: 'Energy Magnet',
-    description: 'XP crystal magnet radius +75%.',
+    description: '+75% XP Magnet',
     rarity: 'common',
     iconKey: 'magnet',
     maxStacks: 4
@@ -112,42 +112,63 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'emergency_shield',
     name: 'Emergency Shield',
-    description: 'Once per run: survive lethal hit with 40 HP & shockwave blast.',
+    description: '1× Lethal Save',
     rarity: 'epic',
     iconKey: 'shield',
-    maxStacks: 1
+    maxStacks: 1,
+    minLevel: 4
   },
   {
     id: 'scavenger_protocol',
-    name: 'Scavenger Protocol',
-    description: 'XP gained +30% and global damage +10%.',
+    name: 'Scavenger',
+    description: '+30% XP & +10% Dmg',
     rarity: 'rare',
     iconKey: 'scavenger',
     maxStacks: 4
   },
   {
     id: 'aegis_capacitor',
-    name: 'Aegis Capacitor',
-    description: 'Max Shield +25 & Shield recharges 35% faster over time.',
+    name: 'Aegis Shield',
+    description: '+25 Shield & Regen',
     rarity: 'rare',
     iconKey: 'aegis',
-    maxStacks: 5
+    maxStacks: 5,
+    minLevel: 4
   },
   {
     id: 'nano_regenerator',
-    name: 'Nano Regenerator',
-    description: 'Passively regenerate +2.5 HP/sec continuously over time.',
+    name: 'Nano Regen',
+    description: '+1.8 HP/sec',
     rarity: 'rare',
     iconKey: 'regen',
-    maxStacks: 4
+    maxStacks: 4,
+    minLevel: 5
   },
   {
     id: 'flux_capacitor',
-    name: 'Flux Capacitor',
-    description: 'All weapon, dash & shield recharges run +20% faster.',
+    name: 'Flux Overdrive',
+    description: '+20% All Recharges',
     rarity: 'epic',
     iconKey: 'flux',
     maxStacks: 4
+  },
+  {
+    id: 'jump_thrusters',
+    name: 'Aero Thrusters',
+    description: 'Higher Jump Boost',
+    rarity: 'rare',
+    iconKey: 'jump',
+    maxStacks: 2,
+    minLevel: 3
+  },
+  {
+    id: 'sky_lance_overclock',
+    name: 'Sky Lance+',
+    description: '+35% Anti-Air Dmg',
+    rarity: 'rare',
+    iconKey: 'skylance',
+    maxStacks: 4,
+    requiresWeapon: 'skyLance'
   }
 ];
 

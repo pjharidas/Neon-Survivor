@@ -35,9 +35,19 @@ describe('Enemies, Safe Spawning, and Wave Director', () => {
     expect(director.getPhaseAt(380).id).toBe('pre_boss');
     expect(director.isWarningActive(412)).toBe(true);
     expect(director.getPhaseAt(425).id).toBe('boss_encounter');
+
+    // Sentry frequency starts rare and scales up across late phases
+    const w1 = director.getPhaseAt(100).weights.sentry ?? 0;
+    const w2 = director.getPhaseAt(180).weights.sentry ?? 0;
+    const w3 = director.getPhaseAt(260).weights.sentry ?? 0;
+    const w4 = director.getPhaseAt(380).weights.sentry ?? 0;
+    expect(w1).toBeGreaterThan(0);
+    expect(w1).toBeLessThan(w2);
+    expect(w2).toBeLessThan(w3);
+    expect(w3).toBeLessThan(w4);
   });
 
-  it('fires dodgeable projectile after wind-up for Sentry ranged enemy', () => {
+  it('fires dodgeable descending projectile after wind-up for high-flying Sentry enemy', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(808)
     });
@@ -45,6 +55,8 @@ describe('Enemies, Safe Spawning, and Wave Director', () => {
     sim.enemies = [];
     const sentry = sim.spawnEnemyForTest('sentry');
     expect(sentry).not.toBeNull();
+    expect(sentry!.isFlying).toBe(true);
+    expect(sentry!.altitude).toBeGreaterThanOrEqual(4.0);
     sentry!.x = sim.player.x + 8;
     sentry!.z = sim.player.z;
     sentry!.attackCooldownTimer = 0.05;
@@ -53,6 +65,8 @@ describe('Enemies, Safe Spawning, and Wave Director', () => {
       sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false });
     }
 
-    expect(sim.projectiles.some((p) => !p.fromPlayer)).toBe(true);
+    const bolt = sim.projectiles.find((p) => !p.fromPlayer);
+    expect(bolt).toBeDefined();
+    expect(bolt!.vy).toBeLessThan(0);
   });
 });

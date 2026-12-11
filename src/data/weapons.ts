@@ -27,5 +27,12 @@ export const WEAPON_DEFAULTS = {
     cooldown: 3.6,
     minCooldown: 1.1,
     knockbackForce: 4.5
+  },
+  skyLance: {
+    damage: 34,
+    interval: 0.9,
+    minInterval: 0.35,
+    range: 16.0,
+    aimConeRadians: 0.56
   }
 } as const;

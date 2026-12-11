@@ -158,6 +158,11 @@ export class GameController {
     this.input.triggerDash();
   }
 
+  public triggerJump(): void {
+    this.audio.unlock();
+    this.input.triggerJump();
+  }
+
   public updateSettings(partial: Partial<GameSettings>): void {
     const merged: GameSettings = {
       ...this.persistentData.settings,
@@ -240,7 +245,14 @@ export class GameController {
     }
 
     this.hudTimer += dt;
-    if (prevState !== nextState || this.hudTimer >= SIMULATION_CONFIG.hudSnapshotIntervalSeconds) {
+    const immediateEvent = events.some(
+      (e) => e.type === 'level_up' || e.type === 'jump_unlocked'
+    );
+    if (
+      prevState !== nextState ||
+      immediateEvent ||
+      this.hudTimer >= SIMULATION_CONFIG.hudSnapshotIntervalSeconds
+    ) {
       this.hudTimer = 0;
       this.publishSnapshot();
     }
@@ -350,8 +362,10 @@ export class GameController {
             id: 999999,
             fromPlayer: true,
             x: this.simulation.boss.x,
+            y: 0.85,
             z: this.simulation.boss.z,
             vx: 0,
+            vy: 0,
             vz: 0,
             radius: 1,
             damage: 50,

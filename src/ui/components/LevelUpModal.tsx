@@ -4,124 +4,97 @@ import { UpgradeIcon } from '../icons/GameIcons';
 
 interface LevelUpModalProps {
   level: number;
+  pendingCount?: number;
   choices: readonly UpgradeChoiceView[];
   onChoose: (index: number) => void;
 }
 
-export const LevelUpModal: React.FC<LevelUpModalProps> = ({ level, choices, onChoose }) => {
+export const LevelUpModal: React.FC<LevelUpModalProps> = ({
+  level,
+  pendingCount = 1,
+  choices,
+  onChoose
+}) => {
   return (
-    <div className="modal-backdrop" data-testid="level-up-modal">
-      <div className="modal-card neon-panel chamfer">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2
-            style={{
-              margin: 0,
-              fontSize: 22,
-              fontWeight: 800,
-              letterSpacing: '0.12em',
-              color: 'var(--cyan)'
-            }}
-          >
-            LEVEL UP
-          </h2>
+    <div className="live-upgrade-dock" data-testid="level-up-modal">
+      <div className="live-upgrade-header chamfer-sm">
+        <span style={{ color: 'var(--cyan)', fontWeight: 800, letterSpacing: '0.1em' }}>
+          LVL {level} UPGRADE
+        </span>
+        {pendingCount > 1 && (
           <span
-            className="chamfer-sm"
             style={{
-              padding: '4px 10px',
-              background: 'rgba(0,240,255,0.16)',
-              border: '1px solid var(--cyan)',
-              fontSize: 13,
+              padding: '1px 6px',
+              background: 'rgba(255, 43, 214, 0.28)',
+              border: '1px solid var(--magenta)',
+              color: '#FFD6F7',
+              fontSize: 10,
               fontWeight: 800
             }}
           >
-            LVL {level}
+            +{pendingCount - 1} QUEUED
           </span>
-        </div>
-        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
-          Select one core upgrade to power up your build
-        </div>
+        )}
+        <span style={{ fontSize: 10, color: 'var(--xp-teal)', fontWeight: 700 }}>
+          TAP OR 1–3
+        </span>
+      </div>
 
-        <div className="upgrade-stack">
-          {choices.map((card, idx) => (
-            <button
-              key={card.id}
-              type="button"
-              data-testid={`upgrade-card-${idx}`}
-              className={`upgrade-card chamfer-sm ${card.rarity}`}
-              onClick={() => onChoose(idx)}
-            >
-              <div className="hex-badge">
-                <UpgradeIcon iconKey={card.iconKey} />
-              </div>
-              <div>
-                <div
+      <div className="live-upgrade-row">
+        {choices.map((card, idx) => (
+          <button
+            key={card.id}
+            type="button"
+            data-testid={`upgrade-card-${idx}`}
+            className={`live-upgrade-card chamfer-sm ${card.rarity}`}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+            }}
+            onClick={() => onChoose(idx)}
+          >
+            <div className="live-upgrade-card-top">
+              <span className="live-key-badge">{idx + 1}</span>
+              {card.isNewWeapon ? (
+                <span className="live-new-badge">NEW</span>
+              ) : (
+                <span
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8
+                    fontSize: 9,
+                    fontWeight: 800,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.08em',
+                    color:
+                      card.rarity === 'epic'
+                        ? 'var(--magenta)'
+                        : card.rarity === 'rare'
+                          ? 'var(--violet)'
+                          : 'var(--cyan)'
                   }}
                 >
-                  <span style={{ fontSize: 16, fontWeight: 800, letterSpacing: '0.06em' }}>
-                    {card.name.toUpperCase()}
-                  </span>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    {card.isNewWeapon && (
-                      <span
-                        style={{
-                          fontSize: 9,
-                          fontWeight: 800,
-                          padding: '2px 5px',
-                          background: 'rgba(44, 242, 214, 0.22)',
-                          border: '1px solid var(--xp-teal)',
-                          color: 'var(--xp-teal)'
-                        }}
-                      >
-                        NEW WEAPON
-                      </span>
-                    )}
-                    <span
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 800,
-                        letterSpacing: '0.1em',
-                        textTransform: 'uppercase',
-                        color:
-                          card.rarity === 'epic'
-                            ? 'var(--magenta)'
-                            : card.rarity === 'rare'
-                              ? 'var(--violet)'
-                              : 'var(--cyan)'
-                      }}
-                    >
-                      {card.rarity}
-                    </span>
-                  </div>
-                </div>
-                <div style={{ fontSize: 13, color: '#D3E2FA', marginTop: 3, lineHeight: 1.3 }}>
-                  {card.description}
-                </div>
-                {card.statPreview && (
-                  <div
-                    className="tabular"
-                    style={{
-                      display: 'inline-block',
-                      marginTop: 6,
-                      padding: '2px 8px',
-                      fontSize: 11,
-                      fontWeight: 800,
-                      letterSpacing: '0.06em',
-                      color: '#070A12',
-                      background: card.isNewWeapon ? 'var(--xp-teal)' : 'var(--cyan)'
-                    }}
-                  >
-                    {card.statPreview}
-                  </div>
-                )}
+                  {card.rarity}
+                </span>
+              )}
+            </div>
+
+            <div className="hex-badge hex-badge-sm">
+              <UpgradeIcon iconKey={card.iconKey} />
+            </div>
+
+            <div className="live-upgrade-name">{card.name}</div>
+            <div className="live-upgrade-desc">{card.description}</div>
+
+            {card.statPreview && (
+              <div
+                className="live-upgrade-stat tabular"
+                style={{
+                  background: card.isNewWeapon ? 'var(--xp-teal)' : 'var(--cyan)'
+                }}
+              >
+                {card.statPreview}
               </div>
-            </button>
-          ))}
-        </div>
+            )}
+          </button>
+        ))}
       </div>
     </div>
   );

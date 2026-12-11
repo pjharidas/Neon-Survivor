@@ -115,9 +115,18 @@ export class AudioManager {
         case 'shield_recharged':
           this.playChord([523.25, 783.99], 0.16, 'sine', 0.2);
           break;
-        case 'combo_overdrive':
-          this.playChord([440, 554.37, 659.25, 880], 0.28, 'sawtooth', 0.25);
-          this.triggerHaptic(ImpactStyle.Medium);
+        case 'jump_unlocked':
+          this.playChord([440, 659.25, 880], 0.22, 'triangle', 0.22);
+          break;
+        case 'player_jump':
+          this.playTone(320, 820, 0.14, 'triangle', 0.2);
+          this.triggerHaptic(ImpactStyle.Light);
+          break;
+        case 'player_land':
+          this.playTone(210, 85, 0.09, 'sine', 0.18);
+          break;
+        case 'sky_lance_fire':
+          this.playTone(1080, 520, 0.14, 'sawtooth', 0.22);
           break;
         case 'volatile_armed':
           this.playTone(300, 740, 0.38, 'sawtooth', 0.2);

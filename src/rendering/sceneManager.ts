@@ -194,6 +194,7 @@ export class SceneManager {
     this.vfx.syncProjectiles(state.projectiles);
     this.vfx.syncArcOrbit(state.player.x, state.player.z, state.weapons);
     this.vfx.syncPlayerAuras(state.player, state.elapsedSeconds);
+    this.vfx.syncSkyLanceSight(state.player, state.weapons, state.enemies);
     this.vfx.syncArenaPickups(state.arenaPickups, state.elapsedSeconds);
     this.vfx.syncVolatileExplosions(state.volatileExplosions, state.elapsedSeconds);
     this.vfx.syncBossTelegraphs(state.boss);
@@ -253,20 +254,31 @@ export class SceneManager {
   }
 
   private syncPlayer(player: PlayerState, elapsed: number, _dt: number): void {
-    this.playerVisual.group.position.set(player.x, 0, player.z);
     const angle = Math.atan2(player.facingX, player.facingZ);
     this.playerVisual.group.rotation.y = angle;
 
     const speed = Math.hypot(player.vx, player.vz);
-    if (speed > 0.25) {
+    let bob = 0;
+    if (player.y > 0.05) {
+      if (this.playerVisual.leftLimb) this.playerVisual.leftLimb.rotation.x = -0.35;
+      if (this.playerVisual.rightLimb) this.playerVisual.rightLimb.rotation.x = 0.45;
+    } else if (speed > 0.25) {
       const stride = Math.sin(elapsed * 14) * 0.55;
       if (this.playerVisual.leftLimb) this.playerVisual.leftLimb.rotation.x = stride;
       if (this.playerVisual.rightLimb) this.playerVisual.rightLimb.rotation.x = -stride;
-      this.playerVisual.group.position.y = Math.abs(Math.sin(elapsed * 14)) * 0.08;
+      bob = Math.abs(Math.sin(elapsed * 14)) * 0.08;
     } else {
       if (this.playerVisual.leftLimb) this.playerVisual.leftLimb.rotation.x = 0;
       if (this.playerVisual.rightLimb) this.playerVisual.rightLimb.rotation.x = 0;
-      this.playerVisual.group.position.y = Math.sin(elapsed * 3.0) * 0.03;
+      bob = Math.sin(elapsed * 3.0) * 0.03;
+    }
+
+    const totalY = player.y + bob;
+    this.playerVisual.group.position.set(player.x, totalY, player.z);
+    if (this.playerVisual.groundGlow) {
+      this.playerVisual.groundGlow.position.y = 0.03 - totalY;
+      const gScale = Math.max(1.05, 2.0 - player.y * 0.22);
+      this.playerVisual.groundGlow.scale.set(gScale, gScale, 1);
     }
 
     const flash = player.hitFlashTimer > 0;
@@ -290,10 +302,14 @@ export class SceneManager {
           ? Math.sin(elapsed * 4.5 + enemy.phaseOffset) * 0.14
           : Math.abs(Math.sin(elapsed * 9 + enemy.phaseOffset)) * 0.06;
 
-      vis.group.position.set(enemy.x, bob, enemy.z);
+      const totalY = enemy.altitude + bob;
+      vis.group.position.set(enemy.x, totalY, enemy.z);
       vis.group.rotation.y = enemy.facingAngle;
       const scale = enemy.isElite ? 1.35 : 1.0;
       vis.group.scale.set(scale, scale, scale);
+      if (vis.groundGlow && enemy.altitude > 0.1) {
+        vis.groundGlow.position.y = (0.04 - totalY) / scale;
+      }
 
       if (enemy.archetype === 'sentry' && vis.coreMesh) {
         vis.coreMesh.material =

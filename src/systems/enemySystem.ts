@@ -73,6 +73,9 @@ export function spawnEnemy(
     id: nextId(),
     archetype,
     isElite,
+    isFlying: def.isFlying,
+    altitude: def.altitude,
+    clearanceHeight: def.clearanceHeight,
     x: pos.x,
     z: pos.z,
     vx: 0,
@@ -154,14 +157,19 @@ export function updateEnemies(
         moveX = 0;
         moveZ = 0;
         if (enemy.windupTimer <= 0) {
-          const speed = def.projectileSpeed ?? 4.5;
-          const dmg = Math.round((def.projectileDamage ?? 9) * enemy.damageScale);
+          const speed = def.projectileSpeed ?? 5.2;
+          const dmg = Math.round((def.projectileDamage ?? 12) * enemy.damageScale);
+          const startY = enemy.isFlying ? enemy.altitude : 0.85;
+          const travelTime = Math.max(0.25, distToPlayer / speed);
+          const vy = enemy.isFlying ? (0.85 - startY) / travelTime : 0;
           projectiles.push({
             id: nextId(),
             fromPlayer: false,
             x: enemy.x + enemy.aimDirX * 0.65,
+            y: startY,
             z: enemy.z + enemy.aimDirZ * 0.65,
             vx: enemy.aimDirX * speed,
+            vy,
             vz: enemy.aimDirZ * speed,
             radius: def.projectileRadius ?? 0.24,
             damage: dmg,
@@ -169,7 +177,7 @@ export function updateEnemies(
             remainingPierce: 0,
             hitEnemyIds: []
           });
-          enemy.attackCooldownTimer = def.attackInterval ?? 2.5;
+          enemy.attackCooldownTimer = def.attackInterval ?? 2.2;
         }
       } else {
         enemy.attackCooldownTimer = Math.max(0, enemy.attackCooldownTimer - dt);
@@ -224,8 +232,14 @@ export function updateEnemies(
     enemy.knockbackX *= kbDecay;
     enemy.knockbackZ *= kbDecay;
 
+    // Ground contact check respects jump clearance!
+    // Flying enemies hover high overhead and never deal ground contact damage.
     const postDist = Math.hypot(player.x - enemy.x, player.z - enemy.z);
-    if (postDist <= PLAYER_CONFIG.hitRadius + enemy.hitRadius) {
+    if (
+      !enemy.isFlying &&
+      player.y <= enemy.clearanceHeight &&
+      postDist <= PLAYER_CONFIG.hitRadius + enemy.hitRadius
+    ) {
       const dmg = Math.round(enemy.contactDamage * enemy.damageScale);
       applyDamageToPlayer(player, dmg, events, onEmergencyShieldBlast);
     }

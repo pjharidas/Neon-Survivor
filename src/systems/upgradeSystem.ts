@@ -1,4 +1,5 @@
 import { UPGRADE_MAP, UPGRADE_POOL } from '../data/upgrades';
+import { PLAYER_CONFIG } from '../data/config';
 import { WEAPON_DEFAULTS } from '../data/weapons';
 import type { RngSource } from '../core/rng';
 import type {
@@ -12,11 +13,15 @@ import type {
 export function isUpgradeEligible(
   upgrade: UpgradeDefinition,
   stacks: Partial<Record<UpgradeId, number>>,
-  weapons: WeaponLoadoutState
+  weapons: WeaponLoadoutState,
+  playerLevel = 99
 ): boolean {
   const current = stacks[upgrade.id] ?? 0;
   if (current >= upgrade.maxStacks) return false;
   if (upgrade.requiresWeapon && !weapons[upgrade.requiresWeapon].unlocked) {
+    return false;
+  }
+  if (upgrade.minLevel && playerLevel < upgrade.minLevel) {
     return false;
   }
   return true;
@@ -43,7 +48,7 @@ export function buildUpgradeChoiceView(
         WEAPON_DEFAULTS.pulseBolt.minInterval,
         weapons.pulseBolt.interval * 0.78
       ).toFixed(2);
-      statPreview = `INTERVAL ${cur}s → ${next}s`;
+      statPreview = `CD ${cur}s → ${next}s`;
       break;
     }
     case 'piercing_core':
@@ -111,20 +116,33 @@ export function buildUpgradeChoiceView(
       statPreview = `MAGNET ${player.pickupRadius.toFixed(1)}u → ${(player.pickupRadius * 1.75).toFixed(1)}u`;
       break;
     case 'emergency_shield':
-      statPreview = `REVIVE 40 HP + BLAST`;
+      statPreview = `40 HP + BLAST`;
       break;
     case 'scavenger_protocol':
-      statPreview = `XP ×${player.xpMultiplier.toFixed(2)} → ×${(player.xpMultiplier + 0.3).toFixed(2)}`;
+      statPreview = `XP ×${player.xpMultiplier.toFixed(1)} → ×${(player.xpMultiplier + 0.3).toFixed(1)}`;
       break;
     case 'aegis_capacitor':
       statPreview = `SHIELD ${player.maxShield} → ${player.maxShield + 25}`;
       break;
     case 'nano_regenerator':
-      statPreview = `REGEN +${player.hpRegenPerSec.toFixed(1)}/s → +${(player.hpRegenPerSec + 2.5).toFixed(1)}/s`;
+      statPreview = `REGEN +${player.hpRegenPerSec.toFixed(1)} → +${(player.hpRegenPerSec + 1.8).toFixed(1)}/s`;
       break;
     case 'flux_capacitor':
-      statPreview = `RECHARGE ×${player.globalRechargeMultiplier.toFixed(2)} → ×${(player.globalRechargeMultiplier * 1.2).toFixed(2)}`;
+      statPreview = `HASTE ×${player.globalRechargeMultiplier.toFixed(2)} → ×${(player.globalRechargeMultiplier * 1.2).toFixed(2)}`;
       break;
+    case 'jump_thrusters':
+      if (player.jumpMaxHeight < 2.4) {
+        statPreview = `JUMP ${player.jumpMaxHeight.toFixed(1)}u → 2.6u`;
+      } else {
+        statPreview = `JUMP ${player.jumpMaxHeight.toFixed(1)}u → 3.3u`;
+      }
+      break;
+    case 'sky_lance_overclock': {
+      const cur = Math.round(weapons.skyLance.damage);
+      const next = Math.round(weapons.skyLance.damage * 1.35);
+      statPreview = `AA DMG ${cur} → ${next}`;
+      break;
+    }
   }
 
   return {
@@ -141,7 +159,9 @@ export function rollUpgradeChoices(
   player: PlayerState,
   count = 3
 ): UpgradeChoiceView[] {
-  const pool = UPGRADE_POOL.filter((u) => isUpgradeEligible(u, stacks, weapons));
+  const pool = UPGRADE_POOL.filter((u) =>
+    isUpgradeEligible(u, stacks, weapons, player.level)
+  );
   const copy = [...pool];
   const picks: UpgradeDefinition[] = [];
 
@@ -180,7 +200,7 @@ export function applyUpgrade(
   stacks: Partial<Record<UpgradeId, number>>
 ): boolean {
   const def = UPGRADE_MAP[id];
-  if (!def || !isUpgradeEligible(def, stacks, weapons)) {
+  if (!def || !isUpgradeEligible(def, stacks, weapons, player.level)) {
     return false;
   }
 
@@ -265,11 +285,28 @@ export function applyUpgrade(
       player.shieldRechargeRate *= 1.35;
       break;
     case 'nano_regenerator':
-      player.hpRegenPerSec += 2.5;
+      player.hpRegenPerSec += 1.8;
       break;
     case 'flux_capacitor':
       player.globalRechargeMultiplier *= 1.2;
       player.shieldRechargeDelay = Math.max(1.2, player.shieldRechargeDelay * 0.85);
+      break;
+    case 'jump_thrusters':
+      player.jumpUnlocked = true;
+      if (player.jumpMaxHeight < 2.4) {
+        player.jumpMaxHeight = 2.6;
+      } else {
+        player.jumpMaxHeight = Math.min(PLAYER_CONFIG.maxJumpHeightCap, 3.25);
+        player.jumpCooldownMultiplier *= 0.8;
+      }
+      break;
+    case 'sky_lance_overclock':
+      weapons.skyLance.damage = Math.round(weapons.skyLance.damage * 1.35 * 100) / 100;
+      weapons.skyLance.interval = Math.max(
+        WEAPON_DEFAULTS.skyLance.minInterval,
+        weapons.skyLance.interval * 0.85
+      );
+      weapons.skyLance.aimConeRadians = Math.min(0.85, weapons.skyLance.aimConeRadians * 1.12);
       break;
   }
 

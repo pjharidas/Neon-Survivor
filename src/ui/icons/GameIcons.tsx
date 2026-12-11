@@ -70,6 +70,14 @@ export const WeaponIcon: React.FC<{ weapon: WeaponId; size?: number }> = ({
       </svg>
     );
   }
+  if (weapon === 'skyLance') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <polygon points="12,2 18,16 12,13 6,16" fill="#00F0FF" />
+        <line x1="12" y1="13" x2="12" y2="22" stroke="#FF2BD6" strokeWidth="2.4" />
+      </svg>
+    );
+  }
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <circle cx="12" cy="12" r="9" stroke="#FF2BD6" strokeWidth="2" />
@@ -129,6 +137,22 @@ export const UpgradeIcon: React.FC<{ iconKey: string }> = ({ iconKey }) => {
     return (
       <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <polygon points="15,2 7,15 14,15 12,26 21,12 14,12" fill="#FF2BD6" />
+      </svg>
+    );
+  }
+  if (iconKey === 'jump') {
+    return (
+      <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <polygon points="14,3 23,13 18,13 18,22 10,22 10,13 5,13" fill="#00F0FF" />
+        <line x1="6" y1="25" x2="22" y2="25" stroke="#8B5CF6" strokeWidth="2.4" />
+      </svg>
+    );
+  }
+  if (iconKey === 'skylance') {
+    return (
+      <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <polygon points="14,2 22,18 14,14 6,18" fill="#00F0FF" />
+        <line x1="14" y1="14" x2="14" y2="26" stroke="#FF2BD6" strokeWidth="3" />
       </svg>
     );
   }

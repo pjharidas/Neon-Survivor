@@ -6,8 +6,8 @@ import { GameSimulation } from '../../src/gameplay/simulation';
 import { applyUpgrade, rollUpgradeChoices } from '../../src/systems/upgradeSystem';
 import { magnetizeAllXp, updateXpPickups, xpRequiredForLevel } from '../../src/systems/xpSystem';
 
-describe('XP, Magnet Vacuum, and All 18 Upgrades', () => {
-  it('increases XP requirements monotonically and queues multi-level pickups safely', () => {
+describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
+  it('increases XP requirements monotonically and queues multi-level pickups live without pausing', () => {
     expect(xpRequiredForLevel(2)).toBeGreaterThan(xpRequiredForLevel(1));
     expect(xpRequiredForLevel(5)).toBeGreaterThan(xpRequiredForLevel(4));
 
@@ -25,16 +25,16 @@ describe('XP, Magnet Vacuum, and All 18 Upgrades', () => {
     });
 
     const events = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
-    expect(sim.state).toBe('LEVEL_UP');
+    expect(sim.state).toBe('PLAYING');
     expect(sim.player.level).toBeGreaterThanOrEqual(3);
     expect(sim.pendingLevelUps).toBeGreaterThanOrEqual(2);
+    expect(sim.pendingChoices.length).toBe(3);
     expect(events.filter((e) => e.type === 'level_up').length).toBeGreaterThanOrEqual(2);
 
-    sim.chooseUpgrade(0);
-    expect(sim.state).toBe('LEVEL_UP');
-    while (sim.state === 'LEVEL_UP') {
-      sim.chooseUpgrade(0);
+    while (sim.pendingLevelUps > 0) {
+      expect(sim.chooseUpgrade(0)).toBe(true);
     }
+    expect(sim.pendingChoices.length).toBe(0);
     expect(sim.state).toBe('PLAYING');
   });
 
@@ -51,10 +51,22 @@ describe('XP, Magnet Vacuum, and All 18 Upgrades', () => {
     expect(initialRoll.some((u) => u.requiresWeapon === 'arcOrbit')).toBe(false);
     expect(initialRoll.some((u) => u.requiresWeapon === 'novaBurst')).toBe(false);
     expect(initialRoll.every((u) => u.statPreview.length > 0)).toBe(true);
+
+    // Regen & sustain upgrades are strictly gated out of early levels (1–3)
+    for (let lvl = 1; lvl <= 3; lvl++) {
+      sim.player.level = lvl;
+      for (let s = 0; s < 25; s++) {
+        const roll = rollUpgradeChoices(new SeededRng(505 + s), sim.upgradeStacks, sim.weapons, sim.player, 3);
+        expect(roll.some((u) => u.id === 'nano_regenerator')).toBe(false);
+        expect(roll.some((u) => u.id === 'aegis_capacitor')).toBe(false);
+        expect(roll.some((u) => u.id === 'emergency_shield')).toBe(false);
+      }
+      expect(applyUpgrade('nano_regenerator', sim.player, sim.weapons, sim.upgradeStacks)).toBe(false);
+    }
   });
 
-  it('applies exact effects for all 18 upgrades including recharge-over-time upgrades', () => {
-    expect(UPGRADE_POOL.length).toBe(18);
+  it('applies exact effects for all 20 upgrades including jump thrusters and sky lance', () => {
+    expect(UPGRADE_POOL.length).toBe(20);
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(606)
     });
@@ -116,6 +128,8 @@ describe('XP, Magnet Vacuum, and All 18 Upgrades', () => {
     expect(applyUpgrade('energy_magnet', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.pickupRadius).toBeCloseTo(basePickup * 1.75, 2);
 
+    // Level 5 unlocks mid-game sustain & regen upgrades
+    sim.player.level = 5;
     expect(applyUpgrade('emergency_shield', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.emergencyShieldAvailable).toBe(true);
 
@@ -128,10 +142,20 @@ describe('XP, Magnet Vacuum, and All 18 Upgrades', () => {
     expect(sim.player.shield).toBe(40);
 
     expect(applyUpgrade('nano_regenerator', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.player.hpRegenPerSec).toBeCloseTo(2.5, 2);
+    expect(sim.player.hpRegenPerSec).toBeCloseTo(1.8, 2);
 
     expect(applyUpgrade('flux_capacitor', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.globalRechargeMultiplier).toBeCloseTo(1.2, 2);
+
+    expect(applyUpgrade('jump_thrusters', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.jumpMaxHeight).toBeCloseTo(2.6, 2);
+    expect(applyUpgrade('jump_thrusters', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.jumpMaxHeight).toBeCloseTo(3.25, 2);
+
+    sim.weapons.skyLance.unlocked = true;
+    const baseSkyDmg = sim.weapons.skyLance.damage;
+    expect(applyUpgrade('sky_lance_overclock', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.skyLance.damage).toBeCloseTo(baseSkyDmg * 1.35, 1);
 
     // Verify passive HP regeneration over time ticks upward
     sim.player.hp = 70;

@@ -11,7 +11,7 @@ export type GameState =
 
 export type EnemyArchetype = 'scrapper' | 'needle' | 'sentry' | 'bulwark';
 
-export type WeaponId = 'pulseBolt' | 'arcOrbit' | 'novaBurst';
+export type WeaponId = 'pulseBolt' | 'arcOrbit' | 'novaBurst' | 'skyLance';
 
 export type UpgradeRarity = 'common' | 'rare' | 'epic';
 
@@ -33,7 +33,9 @@ export type UpgradeId =
   | 'scavenger_protocol'
   | 'aegis_capacitor'
   | 'nano_regenerator'
-  | 'flux_capacitor';
+  | 'flux_capacitor'
+  | 'jump_thrusters'
+  | 'sky_lance_overclock';
 
 export interface UpgradeDefinition {
   id: UpgradeId;
@@ -43,6 +45,7 @@ export interface UpgradeDefinition {
   iconKey: string;
   maxStacks: number;
   requiresWeapon?: WeaponId;
+  minLevel?: number;
 }
 
 export interface UpgradeChoiceView extends UpgradeDefinition {
@@ -88,8 +91,10 @@ export interface Vec2 {
 
 export interface PlayerState {
   x: number;
+  y: number;
   z: number;
   vx: number;
+  vy: number;
   vz: number;
   facingX: number;
   facingZ: number;
@@ -117,14 +122,16 @@ export interface PlayerState {
   dashCooldownMultiplier: number;
   dashDirX: number;
   dashDirZ: number;
+  jumpUnlocked: boolean;
+  jumpMaxHeight: number;
+  jumpCooldownTimer: number;
+  jumpCooldownMultiplier: number;
   momentum: number;
   boostTimer: number;
   phaseDodgeUsedThisDash: boolean;
   invulnerableTimer: number;
   hitFlashTimer: number;
   overdriveTimer: number;
-  comboCount: number;
-  comboTimer: number;
   emergencyShieldAvailable: boolean;
   emergencyShieldUsed: boolean;
 }
@@ -155,12 +162,24 @@ export interface WeaponLoadoutState {
     cooldown: number;
     cooldownTimer: number;
   };
+  skyLance: {
+    unlocked: boolean;
+    damage: number;
+    interval: number;
+    cooldownTimer: number;
+    range: number;
+    aimConeRadians: number;
+    lockedTargetId: number | null;
+  };
 }
 
 export interface EnemyEntity {
   id: number;
   archetype: EnemyArchetype;
   isElite: boolean;
+  isFlying: boolean;
+  altitude: number;
+  clearanceHeight: number;
   x: number;
   z: number;
   vx: number;
@@ -190,8 +209,10 @@ export interface ProjectileEntity {
   id: number;
   fromPlayer: boolean;
   x: number;
+  y: number;
   z: number;
   vx: number;
+  vy: number;
   vz: number;
   radius: number;
   damage: number;
@@ -252,7 +273,10 @@ export type SimEvent =
   | { type: 'pickup_destroyed'; kind: ArenaPickupKind; x: number; z: number }
   | { type: 'shield_break'; x: number; z: number }
   | { type: 'shield_recharged'; x: number; z: number }
-  | { type: 'combo_overdrive'; streak: number }
+  | { type: 'jump_unlocked' }
+  | { type: 'player_jump'; x: number; z: number; maxHeight: number }
+  | { type: 'player_land'; x: number; z: number }
+  | { type: 'sky_lance_fire'; fromX: number; fromZ: number; toX: number; toY: number; toZ: number }
   | { type: 'volatile_armed'; x: number; z: number; radius: number; isElite: boolean }
   | { type: 'volatile_explode'; x: number; z: number; radius: number; isElite: boolean }
   | { type: 'phase_dodge'; x: number; z: number }
@@ -316,18 +340,24 @@ export interface HudSnapshot {
   xpToNext: number;
   kills: number;
   score: number;
-  comboCount: number;
   overdriveActive: boolean;
   overdriveRatio: number;
   alertBanner: string | null;
   showXpHint: boolean;
   dashCooldownRatio: number;
   dashReady: boolean;
+  jumpUnlocked: boolean;
+  jumpReady: boolean;
+  jumpCooldownRatio: number;
+  jumpMaxHeight: number;
+  skyLanceUnlocked: boolean;
+  skyLanceLocked: boolean;
   momentumRatio: number;
   boostActive: boolean;
   emergencyShieldReady: boolean;
   activeWeapons: WeaponId[];
   pendingChoices: UpgradeChoiceView[];
+  pendingLevelUps: number;
   bossWarningActive: boolean;
   boss: {
     active: boolean;

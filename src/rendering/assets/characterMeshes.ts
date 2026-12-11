@@ -71,6 +71,7 @@ export class CharacterMeshFactory {
     ring: THREE.BufferGeometry;
     pod: THREE.BufferGeometry;
     emitter: THREE.BufferGeometry;
+    tether: THREE.BufferGeometry;
   };
 
   private bulwarkGeos?: {
@@ -289,7 +290,8 @@ export class CharacterMeshFactory {
         hull: this.track(new THREE.OctahedronGeometry(0.46, 0)),
         ring: this.track(new THREE.TorusGeometry(0.54, 0.06, 4, 8)),
         pod: this.track(new THREE.CylinderGeometry(0.11, 0.14, 0.48, 6)),
-        emitter: this.track(new THREE.OctahedronGeometry(0.19, 0))
+        emitter: this.track(new THREE.OctahedronGeometry(0.19, 0)),
+        tether: this.track(new THREE.CylinderGeometry(0.02, 0.04, 4.4, 4))
       };
     }
     const g = this.sentryGeos;
@@ -297,7 +299,10 @@ export class CharacterMeshFactory {
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
 
-    const groundGlow = this.addGroundGlow(group, 2.0, this.materials.glowMagentaMat);
+    const groundGlow = this.addGroundGlow(group, 2.4, this.materials.glowMagentaMat);
+    const tether = new THREE.Mesh(g.tether, this.materials.violetEmissive);
+    tether.position.set(0, -1.6, 0);
+    group.add(tether);
 
     const hull = new THREE.Mesh(g.hull, this.materials.darkArmor);
     hull.position.set(0, 0.95, 0);

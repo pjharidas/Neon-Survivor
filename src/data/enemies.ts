@@ -7,6 +7,9 @@ export interface EnemyDefinition {
   speed: number;
   contactDamage: number;
   hitRadius: number;
+  altitude: number;
+  clearanceHeight: number;
+  isFlying: boolean;
   xpReward: number;
   scoreReward: number;
   preferredRange?: number;
@@ -26,6 +29,9 @@ export const ENEMY_DEFINITIONS: Record<EnemyArchetype, EnemyDefinition> = {
     speed: 2.5,
     contactDamage: 10,
     hitRadius: 0.5,
+    altitude: 0,
+    clearanceHeight: 1.15,
+    isFlying: false,
     xpReward: 4,
     scoreReward: 15
   },
@@ -36,6 +42,9 @@ export const ENEMY_DEFINITIONS: Record<EnemyArchetype, EnemyDefinition> = {
     speed: 4.1,
     contactDamage: 8,
     hitRadius: 0.42,
+    altitude: 0,
+    clearanceHeight: 1.05,
+    isFlying: false,
     xpReward: 5,
     scoreReward: 20
   },
@@ -46,6 +55,9 @@ export const ENEMY_DEFINITIONS: Record<EnemyArchetype, EnemyDefinition> = {
     speed: 1.5,
     contactDamage: 8,
     hitRadius: 0.58,
+    altitude: 4.2,
+    clearanceHeight: 99,
+    isFlying: true,
     xpReward: 8,
     scoreReward: 35,
     preferredRange: 8.5,
@@ -63,6 +75,9 @@ export const ENEMY_DEFINITIONS: Record<EnemyArchetype, EnemyDefinition> = {
     speed: 1.3,
     contactDamage: 22,
     hitRadius: 0.95,
+    altitude: 0,
+    clearanceHeight: 2.35,
+    isFlying: false,
     xpReward: 16,
     scoreReward: 75
   }

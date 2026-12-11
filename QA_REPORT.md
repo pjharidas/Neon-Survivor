@@ -15,27 +15,24 @@
 - Architecture isolation check (`grep` on `src/core`, `src/data`, `src/gameplay`, `src/systems`): **PASS** (0 `react` or `three` imports)
 
 ### 2. Vitest Unit & Integration Suites (`npx vitest run`)
-- **Result:** **5 / 5 test files passed, 19 / 19 tests passed**
-  - `tests/unit/combatAndWeapons.test.ts` (6 tests): centralized damage calc, Pulse Bolt nearest-target + pierce + knockback, Arc Orbit (2 blades) & Nova Burst unlocks/damage, Aegis Shield absorption + recharge over time + dash i-frames + Emergency Shield blast, conditional low-HP Health Drops + enemy bullet destruction, and Bulwark/Elite Volatile Death Explosions damaging players inside blast radius.
-  - `tests/unit/xpAndUpgrades.test.ts` (3 tests): monotonic XP curve & multi-level queue, distinct 3-card rolls + `statPreview` + dependent weapon unlock gating, exact effects for all 18 upgrades (including `aegis_capacitor`, `nano_regenerator`, `flux_capacitor` + passive HP regen & `magnetizeAllXp`).
-  - `tests/unit/enemiesAndWaves.test.ts` (3 tests): safe perimeter spawn distance (`>= 9u`) + 45-enemy cap, 8-minute phase schedule + boss warning/spawn timing, Sentry ranged wind-up & projectile firing.
+- **Result:** **5 / 5 test files passed, 20 / 20 tests passed**
+  - `tests/unit/combatAndWeapons.test.ts` (7 tests): centralized damage calc, Pulse Bolt nearest-target + pierce + knockback, Arc Orbit (2 blades) & Nova Burst unlocks/damage, Aegis Shield absorption + recharge over time + dash i-frames + Emergency Shield blast, conditional low-HP Health Drops + enemy bullet destruction, Bulwark/Elite Volatile Death Explosions, and 3D Jump clearance (`Scrapper` base vault -> `Bulwark` vault with `jump_thrusters`) + high-flying `Sentry` ground-weapon immunity & aimed `Sky Lance`.
+  - `tests/unit/xpAndUpgrades.test.ts` (3 tests): monotonic XP curve & live non-pausing multi-level queue (`state === 'PLAYING'`), distinct 3-card rolls + `statPreview` + early-game regen gating (`minLevel`), exact effects for all 20 upgrades (including `aegis_capacitor`, `nano_regenerator`, `flux_capacitor`, `jump_thrusters`, `sky_lance_overclock`).
+  - `tests/unit/enemiesAndWaves.test.ts` (3 tests): safe perimeter spawn distance (`>= 9u`) + 45-enemy cap, 8-minute phase schedule with escalating `Sentry` spawn frequency (`0.10 -> 0.15 -> 0.22 -> 0.28`) + boss timing, and high-flying `Sentry` descending bolt (`vy < 0`).
   - `tests/unit/bossAndPersistence.test.ts` (2 tests): Reactor Warden Volley/Ground Pulse/Charge cycle bounded inside arena, corrupt `localStorage` recovery & save persistence.
-  - `tests/integration/gameLoop.test.ts` (5 tests): initial 4-Scrapper + 0-Health-Drop setup, arena boundary clamping, pause/resume freeze, clean restart reset, Overdrive 20-kill surge + Elite 18-kill spawn, Momentum Sprint + Boost Pads + Phase Dodge during dash, accelerated boss Victory -> Results, and player death Defeat -> Results.
+  - `tests/integration/gameLoop.test.ts` (5 tests): initial 4-Scrapper + 0-Health-Drop setup, arena boundary clamping, pause/resume freeze, clean restart reset, Elite 18-kill spawn + Jump unlock at Level 3 / 60s, Momentum Sprint + Boost Pads + Phase Dodge during dash, accelerated boss Victory -> Results, and player death Defeat -> Results.
 
 ### 3. Portrait Mobile Playwright E2E (`npx playwright test`)
 - **Result:** **1 / 1 E2E suite passed** (`390×844` portrait viewport, `hasTouch: true`, SwiftShader WebGL)
 - **Console / Page Errors:** **0** `console.error`, **0** `pageerror`
 - Verified user flow:
-  - Main Menu render & live 3D arena background -> How To Play modal -> Settings toggles (`haptics`, `quality`) persisting across full `page.reload()` -> Play -> Keyboard (`WASD`, `Space` dash) + Touch virtual joystick drag -> Auto-combat & score increase -> Pause freezing timer -> Resume -> Level-Up modal & upgrade selection -> Accelerated Reactor Warden boss spawn -> Victory Results & score -> Play Again clean reset (`00:00`, boss bar hidden) -> Defeat Results -> Main Menu showing persisted Best Score > 0.
+  - Main Menu render & live 3D arena background -> How To Play modal -> Settings toggles (`haptics`, `quality`) persisting across full `page.reload()` -> Play -> Keyboard (`WASD`, `Space` dash) + Touch virtual joystick drag -> Auto-combat & score increase -> Pause freezing timer -> Resume -> Live non-pausing Upgrade Dock (clock keeps ticking during upgrade selection, zero `COMBO` pill) -> Accelerated Reactor Warden boss spawn -> Victory Results & score -> Play Again clean reset (`00:00`, boss bar hidden) -> Defeat Results -> Main Menu showing persisted Best Score > 0.
 
 ### 4. Visual Screenshot Inspection (`artifacts/screenshots/`)
-Inspected all 5 screenshots against [`docs/VISUAL_DIRECTION.md`](docs/VISUAL_DIRECTION.md):
-- `01-main-menu.png`: Neon Survivor emblem, Best Score/Time card, Play/How To Play/Settings buttons clear and centered; 3D Neon Foundry floor grid, central octagonal reactor, cyan perimeter rail, and skyline towers visible behind UI.
-- `02-gameplay-combat.png`: Portrait HUD corners clean inside safe margins (top-left Level/XP/HP, top-center Timer/Kills/Score, top-right Pause + weapon pill, bottom-left virtual joystick, bottom-right Dash button). Survivor cyan visor/core/boot trim clearly readable on dark graphite floor.
-- `03-level-up.png`: 3 vertically stacked chamfered cards with glowing cyan hexagonal SVG icon badges, rarity labels, and exact effect text.
-- `04-boss-fight.png`: Reactor Warden boss health bar at top-center, orange 5-bolt fan projectiles and cyan Pulse Bolt dart crisp against dark arena floor.
-- `05-results.png`: Victory summary card showing Score, Duration, Enemies Defeated, Final Level, Boss Status, Build Summary chips, Play Again & Main Menu buttons.
-- **Visual Fix Applied During QA:** Initial inspection revealed `ACESFilmicToneMapping` + dim ambient lighting washed out emissive cyan saturation and made the floor/player overly dark; switched to `NoToneMapping`, added subtle `AmbientLight` + raised `HemisphereLight` intensity, adjusted floor/charcoal contrast, and widened portrait camera framing before re-capturing and verifying.
+Inspected updated screenshots (`02-gameplay-combat.png`, `03-level-up.png`, `04-boss-fight.png`) against [`docs/VISUAL_DIRECTION.md`](docs/VISUAL_DIRECTION.md):
+- `02-gameplay-combat.png`: Top-left explicit `HP` / `SHIELD` / `LVL 1 XP` meters, top-center timer/kills/score, top-right Pause + weapon icon strip, diagonal Turbo Boost Pads, bottom virtual joystick, and right `DASH` + `SPRINT` indicator cleanly inside portrait safe margins.
+- `03-level-up.png`: Non-pausing `Live Upgrade Dock` (`LVL 2 UPGRADE • TAP OR 1–3`) with 3 concise horizontal cards positioned cleanly between the Survivor and bottom touch controls, leaving combat fully visible.
+- `04-boss-fight.png`: Violet `JUMP` button (`1.6U`) cleanly stacked above `DASH` and `SPRINT`, Reactor Warden health bar crisp at top-center, projectile fan & crit damage numbers readable.
 
 ---
 

@@ -82,7 +82,6 @@ export class GameSimulation {
   private readonly events: SimEvent[] = [];
 
   private nextEliteAtKills = SIMULATION_CONFIG.eliteKillInterval;
-  private nextOverdriveAtKills = SIMULATION_CONFIG.overdriveKillInterval;
   private nextPeriodicPickupTime = SIMULATION_CONFIG.periodicPickupIntervalSeconds;
   private healthDropCooldownTimer = 0;
   private alertBanner: string | null = null;
@@ -159,7 +158,6 @@ export class GameSimulation {
     this.events.length = 0;
 
     this.nextEliteAtKills = SIMULATION_CONFIG.eliteKillInterval;
-    this.nextOverdriveAtKills = SIMULATION_CONFIG.overdriveKillInterval;
     this.nextPeriodicPickupTime = SIMULATION_CONFIG.periodicPickupIntervalSeconds;
     this.healthDropCooldownTimer = 0;
     this.alertBanner = null;
@@ -211,7 +209,7 @@ export class GameSimulation {
   }
 
   public chooseUpgrade(index: number): boolean {
-    if (this.fsm.state !== 'LEVEL_UP') return false;
+    if (this.fsm.state !== 'PLAYING' && this.fsm.state !== 'LEVEL_UP') return false;
     const chosen = this.pendingChoices[index];
     if (!chosen) return false;
 
@@ -228,10 +226,12 @@ export class GameSimulation {
       );
       if (this.pendingChoices.length === 0) {
         this.pendingLevelUps = 0;
-        this.fsm.transition('PLAYING');
       }
     } else {
       this.pendingChoices = [];
+    }
+
+    if (this.fsm.state === 'LEVEL_UP') {
       this.fsm.transition('PLAYING');
     }
     return true;
@@ -239,7 +239,7 @@ export class GameSimulation {
 
   public step(
     rawDt: number,
-    input: { moveX: number; moveZ: number; dashPressed: boolean },
+    input: { moveX: number; moveZ: number; dashPressed: boolean; jumpPressed?: boolean },
     onRunFinished?: (summary: RunSummary) => void
   ): SimEvent[] {
     if (this.fsm.state !== 'PLAYING') {
@@ -251,6 +251,22 @@ export class GameSimulation {
 
     this.elapsedSeconds += dt;
     this.updateTimers(dt);
+
+    if (
+      !this.player.jumpUnlocked &&
+      (this.player.level >= PLAYER_CONFIG.jumpUnlockLevel ||
+        this.elapsedSeconds >= PLAYER_CONFIG.jumpUnlockTimeSeconds)
+    ) {
+      this.player.jumpUnlocked = true;
+      this.events.push({ type: 'jump_unlocked' });
+      this.setAlertBanner('JUMP ONLINE // VAULT SMALL BOTS');
+    }
+
+    if (!this.weapons.skyLance.unlocked && this.enemies.some((e) => e.isFlying)) {
+      this.weapons.skyLance.unlocked = true;
+      this.setAlertBanner('HIGH FLIER // SKY LANCE ARMED');
+    }
+
     this.updatePlayerMovement(dt, input);
 
     const phase = this.waveDirector.update(
@@ -336,19 +352,19 @@ export class GameSimulation {
     const xpResult = updateXpPickups(dt, this.player, this.xpFragments, this.events);
     if (xpResult.leveledUpCount > 0) {
       this.pendingLevelUps += xpResult.leveledUpCount;
-      const choices = rollUpgradeChoices(
-        this.rng,
-        this.upgradeStacks,
-        this.weapons,
-        this.player,
-        3
-      );
-      if (choices.length > 0) {
-        this.pendingChoices = choices;
-        this.fsm.transition('LEVEL_UP');
-        return this.flushEvents();
-      } else {
-        this.pendingLevelUps = 0;
+      if (this.pendingChoices.length === 0) {
+        const choices = rollUpgradeChoices(
+          this.rng,
+          this.upgradeStacks,
+          this.weapons,
+          this.player,
+          3
+        );
+        if (choices.length > 0) {
+          this.pendingChoices = choices;
+        } else {
+          this.pendingLevelUps = 0;
+        }
       }
     }
 
@@ -373,8 +389,31 @@ export class GameSimulation {
     if (this.weapons.pulseBolt.unlocked) activeWeapons.push('pulseBolt');
     if (this.weapons.arcOrbit.unlocked) activeWeapons.push('arcOrbit');
     if (this.weapons.novaBurst.unlocked) activeWeapons.push('novaBurst');
+    if (this.weapons.skyLance.unlocked) activeWeapons.push('skyLance');
 
     const effectiveDashCd = PLAYER_CONFIG.dashCooldown * this.player.dashCooldownMultiplier;
+    const effectiveJumpCd = PLAYER_CONFIG.jumpCooldown * this.player.jumpCooldownMultiplier;
+
+    let skyLanceLocked = false;
+    if (this.weapons.skyLance.unlocked) {
+      const fLen = Math.hypot(this.player.facingX, this.player.facingZ) || 1;
+      const fx = this.player.facingX / fLen;
+      const fz = this.player.facingZ / fLen;
+      const cosThreshold = Math.cos(this.weapons.skyLance.aimConeRadians);
+      for (const e of this.enemies) {
+        if (!e.isFlying) continue;
+        const dx = e.x - this.player.x;
+        const dz = e.z - this.player.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.05 && dist <= this.weapons.skyLance.range) {
+          const dot = (dx * fx + dz * fz) / dist;
+          if (dot >= cosThreshold) {
+            skyLanceLocked = true;
+            break;
+          }
+        }
+      }
+    }
 
     return {
       state: this.fsm.state,
@@ -392,7 +431,6 @@ export class GameSimulation {
       xpToNext: this.player.xpToNext,
       kills: this.kills,
       score: this.computeScore(),
-      comboCount: this.player.comboCount,
       overdriveActive: this.player.overdriveTimer > 0,
       overdriveRatio: Math.min(
         1,
@@ -402,11 +440,18 @@ export class GameSimulation {
       showXpHint: this.player.level === 1 && this.elapsedSeconds < 24,
       dashCooldownRatio: 1 - Math.min(1, this.player.dashCooldownTimer / effectiveDashCd),
       dashReady: this.player.dashCooldownTimer <= 0,
+      jumpUnlocked: this.player.jumpUnlocked,
+      jumpReady: this.player.jumpUnlocked && this.player.jumpCooldownTimer <= 0 && this.player.y <= 0.01,
+      jumpCooldownRatio: 1 - Math.min(1, this.player.jumpCooldownTimer / effectiveJumpCd),
+      jumpMaxHeight: this.player.jumpMaxHeight,
+      skyLanceUnlocked: this.weapons.skyLance.unlocked,
+      skyLanceLocked,
       momentumRatio: this.player.momentum,
       boostActive: this.player.boostTimer > 0,
       emergencyShieldReady: this.player.emergencyShieldAvailable,
       activeWeapons,
       pendingChoices: [...this.pendingChoices],
+      pendingLevelUps: this.pendingLevelUps,
       bossWarningActive: this.waveDirector.isWarningActive(this.elapsedSeconds),
       boss:
         this.boss && this.boss.active
@@ -504,12 +549,6 @@ export class GameSimulation {
     if (this.player.boostTimer > 0) {
       this.player.boostTimer = Math.max(0, this.player.boostTimer - dt);
     }
-    if (this.player.comboTimer > 0) {
-      this.player.comboTimer = Math.max(0, this.player.comboTimer - dt);
-      if (this.player.comboTimer <= 0) {
-        this.player.comboCount = 0;
-      }
-    }
     if (this.alertBannerTimer > 0) {
       this.alertBannerTimer = Math.max(0, this.alertBannerTimer - dt);
       if (this.alertBannerTimer <= 0) {
@@ -520,15 +559,41 @@ export class GameSimulation {
 
   private updatePlayerMovement(
     dt: number,
-    input: { moveX: number; moveZ: number; dashPressed: boolean }
+    input: { moveX: number; moveZ: number; dashPressed: boolean; jumpPressed?: boolean }
   ): void {
     const p = this.player;
     p.dashCooldownTimer = Math.max(
       0,
       p.dashCooldownTimer - dt * p.globalRechargeMultiplier
     );
+    p.jumpCooldownTimer = Math.max(
+      0,
+      p.jumpCooldownTimer - dt * p.globalRechargeMultiplier
+    );
     p.invulnerableTimer = Math.max(0, p.invulnerableTimer - dt);
     p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
+
+    if (p.jumpUnlocked && input.jumpPressed && p.jumpCooldownTimer <= 0 && p.y <= 0.01) {
+      p.vy = Math.sqrt(2 * PLAYER_CONFIG.jumpGravity * p.jumpMaxHeight);
+      p.y = 0.02;
+      p.jumpCooldownTimer = PLAYER_CONFIG.jumpCooldown * p.jumpCooldownMultiplier;
+      this.events.push({
+        type: 'player_jump',
+        x: p.x,
+        z: p.z,
+        maxHeight: p.jumpMaxHeight
+      });
+    }
+
+    if (p.y > 0 || p.vy !== 0) {
+      p.vy -= PLAYER_CONFIG.jumpGravity * dt;
+      p.y += p.vy * dt;
+      if (p.y <= 0) {
+        p.y = 0;
+        p.vy = 0;
+        this.events.push({ type: 'player_land', x: p.x, z: p.z });
+      }
+    }
 
     const len = Math.hypot(input.moveX, input.moveZ);
     const nx = len > 0.01 ? input.moveX / len : 0;
@@ -830,18 +895,6 @@ export class GameSimulation {
     }
     this.kills += 1;
     this.enemyScore += enemy.scoreReward;
-    this.player.comboCount += 1;
-    this.player.comboTimer = SIMULATION_CONFIG.comboDecaySeconds;
-
-    if (this.kills >= this.nextOverdriveAtKills) {
-      this.nextOverdriveAtKills += SIMULATION_CONFIG.overdriveKillInterval;
-      this.player.overdriveTimer = Math.max(
-        this.player.overdriveTimer,
-        SIMULATION_CONFIG.overdriveDurationSeconds
-      );
-      this.events.push({ type: 'combo_overdrive', streak: this.player.comboCount });
-      this.setAlertBanner('OVERDRIVE SURGE // +35% FIRE RATE');
-    }
 
     if (this.kills >= this.nextEliteAtKills && !this.boss) {
       this.nextEliteAtKills += SIMULATION_CONFIG.eliteKillInterval;
@@ -977,8 +1030,10 @@ export class GameSimulation {
   private createInitialPlayer(): PlayerState {
     return {
       x: 0,
+      y: 0,
       z: 3.2,
       vx: 0,
+      vy: 0,
       vz: 0,
       facingX: 0,
       facingZ: -1,
@@ -1006,14 +1061,16 @@ export class GameSimulation {
       dashCooldownMultiplier: 1.0,
       dashDirX: 0,
       dashDirZ: -1,
+      jumpUnlocked: false,
+      jumpMaxHeight: PLAYER_CONFIG.baseJumpHeight,
+      jumpCooldownTimer: 0,
+      jumpCooldownMultiplier: 1.0,
       momentum: 0,
       boostTimer: 0,
       phaseDodgeUsedThisDash: false,
       invulnerableTimer: 0,
       hitFlashTimer: 0,
       overdriveTimer: 0,
-      comboCount: 0,
-      comboTimer: 0,
       emergencyShieldAvailable: false,
       emergencyShieldUsed: false
     };
@@ -1045,6 +1102,15 @@ export class GameSimulation {
         radius: WEAPON_DEFAULTS.novaBurst.radius,
         cooldown: WEAPON_DEFAULTS.novaBurst.cooldown,
         cooldownTimer: 0
+      },
+      skyLance: {
+        unlocked: false,
+        damage: WEAPON_DEFAULTS.skyLance.damage,
+        interval: WEAPON_DEFAULTS.skyLance.interval,
+        cooldownTimer: 0.1,
+        range: WEAPON_DEFAULTS.skyLance.range,
+        aimConeRadians: WEAPON_DEFAULTS.skyLance.aimConeRadians,
+        lockedTargetId: null
       }
     };
   }
