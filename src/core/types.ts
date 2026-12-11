@@ -153,7 +153,8 @@ export type UpgradeId =
   | 'nano_regenerator'
   | 'flux_capacitor'
   | 'jump_thrusters'
-  | 'sky_lance_overclock';
+  | 'sky_lance_overclock'
+  | 'recon_optics';
 
 export interface UpgradeDefinition {
   id: UpgradeId;
@@ -256,6 +257,7 @@ export interface PlayerState {
   overdriveTimer: number;
   upgradesTaken: number;
   evolutionStage: number;
+  cameraViewLevel: number;
   emergencyShieldAvailable: boolean;
   emergencyShieldUsed: boolean;
 }

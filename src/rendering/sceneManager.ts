@@ -78,9 +78,12 @@ export class SceneManager {
   private lastCosmetic: CosmeticId = 'default';
 
   private readonly camTarget = new THREE.Vector3(0, 0.5, 0);
-  private readonly camOffset = new THREE.Vector3(0, 24, 15);
+  private readonly camOffset = new THREE.Vector3(0, 11.2, 11.4);
+  private readonly targetCamOffset = new THREE.Vector3(0, 11.2, 11.4);
+  private camLookY = 0.9;
   private cutsceneZoomFactor = 1.0;
   private cinematicBlend = 0;
+  private cinemaClock = 0;
   private readonly lastCinemaOffset = new THREE.Vector3(4.2, 5.4, 7.2);
   private readonly lastCinemaLook = new THREE.Vector3(0, 1.2, 0);
   private readonly normalCamPos = new THREE.Vector3();
@@ -414,6 +417,23 @@ export class SceneManager {
     this.camTarget.x += (focusX - this.camTarget.x) * alpha;
     this.camTarget.z += (focusZ - this.camTarget.z) * alpha;
 
+    // Close Hero default camera -> smoothly elevates to Tactical Recon (1) -> Bird's-Eye View (2)
+    const viewLevel = Math.max(0, Math.min(2, state.player.cameraViewLevel ?? 0));
+    let targetLookY = 0.9;
+    if (viewLevel >= 2) {
+      this.targetCamOffset.set(0, 27.5, 13.0);
+      targetLookY = 0.4;
+    } else if (viewLevel === 1) {
+      this.targetCamOffset.set(0, 18.5, 13.5);
+      targetLookY = 0.6;
+    } else {
+      this.targetCamOffset.set(0, 11.2, 11.4);
+      targetLookY = 0.9;
+    }
+    const camYAlpha = 1 - Math.exp(-3.5 * Math.max(0.001, dt));
+    this.camOffset.lerp(this.targetCamOffset, camYAlpha);
+    this.camLookY += (targetLookY - this.camLookY) * camYAlpha;
+
     const inCinema = state.activeCutscene?.mode === 'cinematic';
     const targetZoom = state.activeCutscene && !inCinema ? state.activeCutscene.cameraZoom : 1.0;
     const zoomAlpha = 1 - Math.exp(-5.5 * Math.max(0.001, dt));
@@ -440,7 +460,8 @@ export class SceneManager {
       this.cinematicBlend * this.cinematicBlend * (3 - 2 * this.cinematicBlend);
 
     if (inCinema && state.activeCutscene) {
-      const t = state.elapsedSeconds;
+      this.cinemaClock += dt;
+      const t = this.cinemaClock;
       const focus = state.activeCutscene.cameraFocus;
       if (focus === 'boss' && state.boss && state.boss.active) {
         this.lastCinemaLook.set(state.boss.x, 1.9, state.boss.z);
@@ -461,7 +482,7 @@ export class SceneManager {
         this.lastCinemaLook.z + this.lastCinemaOffset.z * (aspectZoom * 0.92)
       );
       this.camera.position.lerpVectors(this.normalCamPos, this.cinemaCamPos, smoothBlend);
-      this.finalLookTarget.set(this.camTarget.x, 0.5, this.camTarget.z).lerp(
+      this.finalLookTarget.set(this.camTarget.x, this.camLookY, this.camTarget.z).lerp(
         this.lastCinemaLook,
         smoothBlend
       );
@@ -470,7 +491,7 @@ export class SceneManager {
     }
 
     this.camera.position.copy(this.normalCamPos);
-    this.camera.lookAt(this.camTarget.x, 0.5, this.camTarget.z);
+    this.camera.lookAt(this.camTarget.x, this.camLookY, this.camTarget.z);
   }
 
   private syncPlayer(player: PlayerState, elapsed: number, _dt: number): void {

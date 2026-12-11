@@ -58,7 +58,7 @@ export const RUN_START_BEAT: StoryCutsceneBeat = {
   line: 'Kai! Warden-09 shut off electricity to all of Lower City. The clinic backup batteries only last a few minutes!',
   durationSeconds: 4.5,
   cameraZoom: 0.72,
-  slowMoScale: 0.08,
+  slowMoScale: 0,
   cameraFocus: 'player',
   portraitPath: PORTRAIT_PATHS.mina,
   accent: 'cyan'
@@ -68,7 +68,7 @@ export const RUN_START_SEQUENCE: StoryCutsceneSequence = {
   id: 'run_start',
   title: 'PROLOGUE // LIGHTS OUT',
   mode: 'cinematic',
-  slowMoScale: 0.08,
+  slowMoScale: 0,
   cameraFocus: 'player',
   beats: [
     RUN_START_BEAT,
@@ -80,7 +80,43 @@ export const RUN_START_SEQUENCE: StoryCutsceneSequence = {
       line: 'Stay by the clinic, Mina. My pulse blasters are charged—I am breaking into the Power Plant right now.',
       durationSeconds: 4.2,
       cameraZoom: 0.7,
-      slowMoScale: 0.08,
+      slowMoScale: 0,
+      cameraFocus: 'player',
+      portraitPath: PORTRAIT_PATHS.kai_rookie,
+      accent: 'cyan'
+    }
+  ]
+};
+
+export const CRITICAL_HP_SEQUENCE: StoryCutsceneSequence = {
+  id: 'critical_hp',
+  title: 'WARNING // SUIT CRITICAL',
+  mode: 'cinematic',
+  slowMoScale: 0,
+  cameraFocus: 'player',
+  beats: [
+    {
+      id: 'critical_hp_1',
+      speaker: 'mina',
+      speakerName: 'MINA // SISTER',
+      speakerRole: 'LOWER CITY RADIO',
+      line: "Kai! Your suit armor is almost gone—don't push your luck, grab a green Health Pod!",
+      durationSeconds: 4.0,
+      cameraZoom: 0.68,
+      slowMoScale: 0,
+      cameraFocus: 'player',
+      portraitPath: PORTRAIT_PATHS.mina,
+      accent: 'orange'
+    },
+    {
+      id: 'critical_hp_2',
+      speaker: 'kai_rookie',
+      speakerName: 'KAI',
+      speakerRole: 'LOWER CITY MECHANIC',
+      line: "Still standing, Mina. I'm not letting Lower City stay in the dark—one last push!",
+      durationSeconds: 3.8,
+      cameraZoom: 0.68,
+      slowMoScale: 0,
       cameraFocus: 'player',
       portraitPath: PORTRAIT_PATHS.kai_rookie,
       accent: 'cyan'
@@ -95,7 +131,7 @@ export function getEvolutionCutscene(stage: number): StoryCutsceneSequence | nul
         id: 'evolution_1',
         title: 'SUIT UPGRADE // LEVEL I',
         mode: 'cinematic',
-        slowMoScale: 0.08,
+        slowMoScale: 0,
         cameraFocus: 'player',
         beats: [
           {
@@ -106,7 +142,7 @@ export function getEvolutionCutscene(stage: number): StoryCutsceneSequence | nul
             line: 'Nice! Your mechanic jacket just absorbed plant power—shoulder armor plates just snapped into place!',
             durationSeconds: 4.0,
             cameraZoom: 0.7,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'player',
             portraitPath: PORTRAIT_PATHS.mina,
             accent: 'cyan'
@@ -119,7 +155,7 @@ export function getEvolutionCutscene(stage: number): StoryCutsceneSequence | nul
             line: 'Feels way tougher. Let those guard bots try to corner me now.',
             durationSeconds: 3.6,
             cameraZoom: 0.68,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'player',
             portraitPath: PORTRAIT_PATHS.kai_rookie,
             accent: 'cyan'
@@ -131,7 +167,7 @@ export function getEvolutionCutscene(stage: number): StoryCutsceneSequence | nul
         id: 'evolution_2',
         title: 'SUIT UPGRADE // LEVEL II',
         mode: 'cinematic',
-        slowMoScale: 0.08,
+        slowMoScale: 0,
         cameraFocus: 'player',
         beats: [
           {
@@ -142,7 +178,7 @@ export function getEvolutionCutscene(stage: number): StoryCutsceneSequence | nul
             line: 'Warning: intruder suit output exceeds factory limits. Stop fighting or be incinerated.',
             durationSeconds: 3.9,
             cameraZoom: 0.7,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'player',
             portraitPath: PORTRAIT_PATHS.warden,
             accent: 'orange'
@@ -155,7 +191,7 @@ export function getEvolutionCutscene(stage: number): StoryCutsceneSequence | nul
             line: 'Not a chance. Every family down in Lower City is waiting for the lights to come back.',
             durationSeconds: 3.8,
             cameraZoom: 0.68,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'player',
             portraitPath: PORTRAIT_PATHS.kai_awakened,
             accent: 'magenta'
@@ -167,7 +203,7 @@ export function getEvolutionCutscene(stage: number): StoryCutsceneSequence | nul
         id: 'evolution_3',
         title: 'SUIT UPGRADE // FINAL FORM',
         mode: 'cinematic',
-        slowMoScale: 0.08,
+        slowMoScale: 0,
         cameraFocus: 'player',
         beats: [
           {
@@ -178,7 +214,7 @@ export function getEvolutionCutscene(stage: number): StoryCutsceneSequence | nul
             line: 'Full flight wings and high-voltage armor! Kai, your homemade suit is stronger than Warden-09’s own turbines!',
             durationSeconds: 4.1,
             cameraZoom: 0.68,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'player',
             portraitPath: PORTRAIT_PATHS.vex,
             accent: 'magenta'
@@ -191,7 +227,7 @@ export function getEvolutionCutscene(stage: number): StoryCutsceneSequence | nul
             line: 'Nothing between me and the main breaker now. Move aside!',
             durationSeconds: 3.6,
             cameraZoom: 0.66,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'player',
             portraitPath: PORTRAIT_PATHS.kai_awakened,
             accent: 'magenta'
@@ -211,7 +247,7 @@ export const FOUNDRY_BREAKER_SPAWN_BEAT: StoryCutsceneBeat = {
   line: 'Watch out—that’s the heavy Foundry Breaker! Dash clear before its hammer slams the floor!',
   durationSeconds: 4.1,
   cameraZoom: 0.72,
-  slowMoScale: 0.08,
+  slowMoScale: 0,
   cameraFocus: 'boss',
   portraitPath: PORTRAIT_PATHS.vex,
   accent: 'orange'
@@ -221,7 +257,7 @@ export const FOUNDRY_BREAKER_SPAWN_SEQUENCE: StoryCutsceneSequence = {
   id: 'miniboss_breaker_spawn',
   title: 'BOSS // FOUNDRY BREAKER',
   mode: 'cinematic',
-  slowMoScale: 0.08,
+  slowMoScale: 0,
   cameraFocus: 'boss',
   beats: [
     {
@@ -232,7 +268,7 @@ export const FOUNDRY_BREAKER_SPAWN_SEQUENCE: StoryCutsceneSequence = {
       line: 'Gate breach detected. Heavy Crusher Unit—smash the trespasser before he reaches the tunnels.',
       durationSeconds: 3.8,
       cameraZoom: 0.72,
-      slowMoScale: 0.08,
+      slowMoScale: 0,
       cameraFocus: 'boss',
       portraitPath: PORTRAIT_PATHS.warden,
       accent: 'orange'
@@ -263,7 +299,7 @@ export const AERIAL_HARVESTER_SPAWN_BEAT: StoryCutsceneBeat = {
   line: 'Aerial Harvester incoming! Your anti-air cannon and elevated Pulse Bolts can hit it in the sky—dodge its red sweeps!',
   durationSeconds: 4.3,
   cameraZoom: 0.72,
-  slowMoScale: 0.08,
+  slowMoScale: 0,
   cameraFocus: 'boss',
   portraitPath: PORTRAIT_PATHS.vex,
   accent: 'orange'
@@ -273,7 +309,7 @@ export const AERIAL_HARVESTER_SPAWN_SEQUENCE: StoryCutsceneSequence = {
   id: 'miniboss_harvester_spawn',
   title: 'BOSS // AERIAL HARVESTER',
   mode: 'cinematic',
-  slowMoScale: 0.08,
+  slowMoScale: 0,
   cameraFocus: 'boss',
   beats: [
     AERIAL_HARVESTER_SPAWN_BEAT,
@@ -285,7 +321,7 @@ export const AERIAL_HARVESTER_SPAWN_SEQUENCE: StoryCutsceneSequence = {
       line: 'That flying drone is draining power straight out of our block! Shoot it out of the air, Kai!',
       durationSeconds: 3.8,
       cameraZoom: 0.72,
-      slowMoScale: 0.08,
+      slowMoScale: 0,
       cameraFocus: 'boss',
       portraitPath: PORTRAIT_PATHS.mina,
       accent: 'cyan'
@@ -315,7 +351,7 @@ export const BOSS_SPAWN_BEAT: StoryCutsceneBeat = {
   line: 'I helped build Warden-09, Kai! It wasn’t fixing a blackout—it stole Lower City’s power on purpose!',
   durationSeconds: 4.3,
   cameraZoom: 0.7,
-  slowMoScale: 0.08,
+  slowMoScale: 0,
   cameraFocus: 'boss',
   portraitPath: PORTRAIT_PATHS.vex,
   accent: 'orange'
@@ -325,7 +361,7 @@ export const BOSS_SPAWN_SEQUENCE: StoryCutsceneSequence = {
   id: 'boss_spawn',
   title: 'FINAL BOSS // WARDEN-09',
   mode: 'cinematic',
-  slowMoScale: 0.08,
+  slowMoScale: 0,
   cameraFocus: 'boss',
   beats: [
     {
@@ -336,7 +372,7 @@ export const BOSS_SPAWN_SEQUENCE: StoryCutsceneSequence = {
       line: 'Lower City is waste. Only the Upper Towers deserve light. I will destroy you here.',
       durationSeconds: 4.2,
       cameraZoom: 0.7,
-      slowMoScale: 0.08,
+      slowMoScale: 0,
       cameraFocus: 'boss',
       portraitPath: PORTRAIT_PATHS.warden,
       accent: 'orange'
@@ -350,7 +386,7 @@ export const BOSS_SPAWN_SEQUENCE: StoryCutsceneSequence = {
       line: 'Not anymore! Smash the Warden and pull the main switch!',
       durationSeconds: 3.6,
       cameraZoom: 0.72,
-      slowMoScale: 0.08,
+      slowMoScale: 0,
       cameraFocus: 'player',
       portraitPath: PORTRAIT_PATHS.kai_awakened,
       accent: 'cyan'
@@ -366,7 +402,7 @@ export const BOSS_PHASE2_BEAT: StoryCutsceneBeat = {
   line: 'SAFETIES OFF! MAX HEAT MODE ENGAGED!',
   durationSeconds: 3.6,
   cameraZoom: 0.72,
-  slowMoScale: 0.12,
+  slowMoScale: 0,
   cameraFocus: 'boss',
   portraitPath: PORTRAIT_PATHS.warden,
   accent: 'orange'
@@ -376,7 +412,7 @@ export const BOSS_PHASE2_SEQUENCE: StoryCutsceneSequence = {
   id: 'boss_phase_2',
   title: 'PHASE II // FULL HEAT',
   mode: 'cinematic',
-  slowMoScale: 0.12,
+  slowMoScale: 0,
   cameraFocus: 'boss',
   beats: [
     BOSS_PHASE2_BEAT,
@@ -388,7 +424,7 @@ export const BOSS_PHASE2_SEQUENCE: StoryCutsceneSequence = {
       line: 'It’s overheating! Keep moving, weave through the orange blasts, and keep hitting it!',
       durationSeconds: 3.4,
       cameraZoom: 0.74,
-      slowMoScale: 0.12,
+      slowMoScale: 0,
       cameraFocus: 'player',
       portraitPath: PORTRAIT_PATHS.mina,
       accent: 'cyan'
@@ -404,7 +440,7 @@ export const BOSS_PHASE3_BEAT: StoryCutsceneBeat = {
   line: 'Your suit’s anti-air cannon and Pulse Bolts can shoot it right out of the sky—finish Warden-09 off!',
   durationSeconds: 4.0,
   cameraZoom: 0.72,
-  slowMoScale: 0.12,
+  slowMoScale: 0,
   cameraFocus: 'boss',
   portraitPath: PORTRAIT_PATHS.vex,
   accent: 'magenta'
@@ -414,7 +450,7 @@ export const BOSS_PHASE3_SEQUENCE: StoryCutsceneSequence = {
   id: 'boss_phase_3',
   title: 'PHASE III // SKY LOCKDOWN',
   mode: 'cinematic',
-  slowMoScale: 0.12,
+  slowMoScale: 0,
   cameraFocus: 'boss',
   beats: [
     {
@@ -425,7 +461,7 @@ export const BOSS_PHASE3_SEQUENCE: StoryCutsceneSequence = {
       line: 'FLIGHT THRUSTERS ENGAGED. YOU CANNOT STOP THIS PLANT FROM BELOW!',
       durationSeconds: 3.6,
       cameraZoom: 0.72,
-      slowMoScale: 0.12,
+      slowMoScale: 0,
       cameraFocus: 'boss',
       portraitPath: PORTRAIT_PATHS.warden,
       accent: 'orange'
@@ -438,7 +474,7 @@ export const VICTORY_FINALE_SEQUENCE: StoryCutsceneSequence = {
   id: 'victory_finale',
   title: 'VICTORY // LIGHTS BACK ON',
   mode: 'cinematic',
-  slowMoScale: 0.05,
+  slowMoScale: 0,
   cameraFocus: 'arena',
   beats: [
     {
@@ -449,7 +485,7 @@ export const VICTORY_FINALE_SEQUENCE: StoryCutsceneSequence = {
       line: 'The boss is down—throwing the main power lever now! Mina, do you see anything down there?',
       durationSeconds: 4.3,
       cameraZoom: 0.68,
-      slowMoScale: 0.05,
+      slowMoScale: 0,
       cameraFocus: 'arena',
       portraitPath: PORTRAIT_PATHS.kai_awakened,
       accent: 'cyan'
@@ -462,7 +498,7 @@ export const VICTORY_FINALE_SEQUENCE: StoryCutsceneSequence = {
       line: 'Kai... every block just lit up! The clinic is safe, and the whole city is shining!',
       durationSeconds: 4.6,
       cameraZoom: 0.66,
-      slowMoScale: 0.05,
+      slowMoScale: 0,
       cameraFocus: 'arena',
       portraitPath: PORTRAIT_PATHS.mina,
       accent: 'cyan'
@@ -477,7 +513,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
         id: 'intro_foundry_conduits',
         title: 'ARENA II // POWER TUNNELS',
         mode: 'cinematic',
-        slowMoScale: 0.08,
+        slowMoScale: 0,
         cameraFocus: 'player',
         beats: [
           {
@@ -488,7 +524,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             line: 'Careful in here, Kai—live floor rails flash orange before frying, and flying drones patrol overhead!',
             durationSeconds: 4.3,
             cameraZoom: 0.72,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'player',
             portraitPath: PORTRAIT_PATHS.vex,
             accent: 'orange'
@@ -501,7 +537,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             line: 'My jump thrusters and anti-air cannon are ready. Let’s take out that Aerial Harvester.',
             durationSeconds: 3.9,
             cameraZoom: 0.7,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'player',
             portraitPath: PORTRAIT_PATHS.kai_rookie,
             accent: 'cyan'
@@ -513,7 +549,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
         id: 'intro_reactor_core',
         title: 'ARENA III // MAIN GENERATOR',
         mode: 'cinematic',
-        slowMoScale: 0.08,
+        slowMoScale: 0,
         cameraFocus: 'player',
         beats: [
           {
@@ -524,7 +560,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             line: 'You made it to the Main Generator! Jump over the spinning laser beam and stand by the corner pylons to recharge your shield!',
             durationSeconds: 4.5,
             cameraZoom: 0.7,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'player',
             portraitPath: PORTRAIT_PATHS.mina,
             accent: 'magenta'
@@ -537,7 +573,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             line: 'Warden-09 is waiting at the far end. Time to shut it down and give power back to Lower City.',
             durationSeconds: 3.8,
             cameraZoom: 0.7,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'player',
             portraitPath: PORTRAIT_PATHS.kai_awakened,
             accent: 'magenta'
@@ -549,7 +585,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
         id: 'intro_apex_blackout',
         title: 'ARENA IV // BLACKOUT OVERRIDE',
         mode: 'cinematic',
-        slowMoScale: 0.08,
+        slowMoScale: 0,
         cameraFocus: 'arena',
         beats: [
           {
@@ -560,7 +596,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             line: 'MAXIMUM SECURITY TRIGGERED. DUAL SWEEPERS AND HEAT ZONES ACTIVE. PREPARE FOR ERASURE.',
             durationSeconds: 4.3,
             cameraZoom: 0.7,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'arena',
             portraitPath: PORTRAIT_PATHS.warden,
             accent: 'orange'
@@ -573,7 +609,7 @@ export function getArenaIntroSequence(arenaId: ArenaId): StoryCutsceneSequence {
             line: 'Everything is turned up to max in here! Pick bold upgrades, stay light on your feet, and break Warden-09!',
             durationSeconds: 4.0,
             cameraZoom: 0.72,
-            slowMoScale: 0.08,
+            slowMoScale: 0,
             cameraFocus: 'player',
             portraitPath: PORTRAIT_PATHS.mina,
             accent: 'cyan'

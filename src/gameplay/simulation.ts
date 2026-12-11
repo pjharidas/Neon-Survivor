@@ -18,6 +18,7 @@ import {
   BOSS_PHASE2_SEQUENCE,
   BOSS_PHASE3_SEQUENCE,
   BOSS_SPAWN_SEQUENCE,
+  CRITICAL_HP_SEQUENCE,
   FOUNDRY_BREAKER_DEFEAT_BEAT,
   FOUNDRY_BREAKER_SPAWN_SEQUENCE,
   getArenaIntroSequence,
@@ -125,6 +126,7 @@ export class GameSimulation {
   private aerialHarvesterDefeated = false;
   private foundryBreakerSpawned = false;
   private survived2mRewarded = false;
+  private criticalHpCutsceneTriggered = false;
   public newlyDiscoveredStories: string[] = [];
   private persistentData: PersistentData;
   private readonly events: SimEvent[] = [];
@@ -213,6 +215,7 @@ export class GameSimulation {
     this.aerialHarvesterDefeated = false;
     this.foundryBreakerSpawned = false;
     this.survived2mRewarded = false;
+    this.criticalHpCutsceneTriggered = false;
     this.newlyDiscoveredStories = [];
     this.upgradeStacks = {};
     this.pendingLevelUps = 0;
@@ -398,6 +401,14 @@ export class GameSimulation {
   private completeActiveCutscene(): void {
     const state = this.activeCutsceneState;
     this.activeCutsceneState = null;
+    if (
+      state?.sequence.mode === 'cinematic' &&
+      this.fsm.state === 'PLAYING' &&
+      this.player.hp > 0 &&
+      this.elapsedSeconds > 0.1
+    ) {
+      this.player.invulnerableTimer = Math.max(this.player.invulnerableTimer, 1.0);
+    }
     state?.onComplete?.();
   }
 
@@ -419,6 +430,7 @@ export class GameSimulation {
     let dt = realDt;
     let freezeUpgradeTimer = false;
     if (this.activeCutsceneState) {
+      const wasCinematic = this.activeCutsceneState.sequence.mode === 'cinematic';
       const currentBeat =
         this.activeCutsceneState.sequence.beats[this.activeCutsceneState.beatIndex];
       const slowMo = currentBeat?.slowMoScale ?? this.activeCutsceneState.sequence.slowMoScale;
@@ -427,9 +439,9 @@ export class GameSimulation {
       this.activeCutsceneState.remainingSeconds -= realDt;
       if (this.activeCutsceneState.remainingSeconds <= 0) {
         this.advanceCutscene();
-        if (this.fsm.state !== 'PLAYING') {
-          return this.flushEvents();
-        }
+      }
+      if (wasCinematic || this.activeCutsceneState?.sequence.mode === 'cinematic') {
+        return this.flushEvents();
       }
     }
 
@@ -620,11 +632,40 @@ export class GameSimulation {
       }
     }
 
+    if (
+      !this.criticalHpCutsceneTriggered &&
+      this.player.hp > 0 &&
+      this.player.hp <= this.player.maxHp * 0.3 &&
+      this.fsm.state === 'PLAYING'
+    ) {
+      this.criticalHpCutsceneTriggered = true;
+      if (!this.arenaPickups.some((p) => p.kind === 'repair')) {
+        this.spawnHealthDropNearPlayer();
+      }
+      this.triggerCutsceneSequence(CRITICAL_HP_SEQUENCE);
+    }
+
     if (this.player.hp <= 0) {
       this.finishRun(false, onRunFinished);
     }
 
     return this.flushEvents();
+  }
+
+  private spawnHealthDropNearPlayer(): void {
+    const angle = this.rng.range(0, Math.PI * 2);
+    const dist = 5.5;
+    const limit = ARENA_CONFIG.playableHalfExtent - 1.5;
+    const x = Math.max(-limit, Math.min(limit, this.player.x + Math.cos(angle) * dist));
+    const z = Math.max(-limit, Math.min(limit, this.player.z + Math.sin(angle) * dist));
+    this.arenaPickups.push({
+      id: this.nextEntityId++,
+      kind: 'repair',
+      x,
+      z,
+      remainingLife: SIMULATION_CONFIG.pickupLifetimeSeconds,
+      bobOffset: this.rng.range(0, Math.PI * 2)
+    });
   }
 
   public computeScore(): number {
@@ -1638,6 +1679,7 @@ export class GameSimulation {
       overdriveTimer: 0,
       upgradesTaken: 0,
       evolutionStage: 0,
+      cameraViewLevel: 0,
       emergencyShieldAvailable: false,
       emergencyShieldUsed: false
     };

@@ -170,6 +170,7 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
       rng: new SeededRng(350)
     });
     sim.startNewRun(350);
+    sim.dismissCutscene();
 
     // At 100% HP, zero health drops exist
     expect(sim.arenaPickups.filter((p) => p.kind === 'repair').length).toBe(0);

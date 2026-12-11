@@ -56,6 +56,9 @@ export function buildUpgradeChoiceView(
     statPreview = 'NEW WEAPON';
   } else if (upgrade.id === 'jump_thrusters') {
     statPreview = player.jumpMaxHeight < 2.4 ? '2.6u Jump' : '3.3u Jump';
+  } else if (upgrade.id === 'recon_optics') {
+    statPreview =
+      player.cameraViewLevel === 0 ? 'WIDE VIEW +12% RNG' : 'BIRD’S-EYE +12% RNG';
   }
 
   return {
@@ -246,6 +249,12 @@ export function applyUpgrade(
         weapons.skyLance.interval * 0.85
       );
       weapons.skyLance.aimConeRadians = Math.min(0.85, weapons.skyLance.aimConeRadians * 1.12);
+      break;
+    case 'recon_optics':
+      player.cameraViewLevel = Math.min(2, player.cameraViewLevel + 1);
+      weapons.pulseBolt.range = Math.round(weapons.pulseBolt.range * 1.12 * 10) / 10;
+      weapons.skyLance.range = Math.round(weapons.skyLance.range * 1.12 * 10) / 10;
+      player.critChance = Math.min(0.65, player.critChance + 0.06);
       break;
   }
 

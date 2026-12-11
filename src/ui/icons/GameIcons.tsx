@@ -164,6 +164,20 @@ export const UpgradeIcon: React.FC<{ iconKey: string }> = ({ iconKey }) => {
       </svg>
     );
   }
+  if (iconKey === 'optics') {
+    return (
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path
+          d="M3 14C6.5 8.2 10.2 6 14 6C17.8 6 21.5 8.2 25 14C21.5 19.8 17.8 22 14 22C10.2 22 6.5 19.8 3 14Z"
+          stroke="#00F0FF"
+          strokeWidth="2.3"
+          fill="rgba(0,240,255,0.12)"
+        />
+        <circle cx="14" cy="14" r="3.6" fill="#2CF2D6" />
+        <circle cx="14" cy="14" r="1.4" fill="#070A12" />
+      </svg>
+    );
+  }
   return (
     <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
       <polygon points="14,2 22,10 18,25 10,25 6,10" fill="#2CF2D6" />

@@ -86,6 +86,7 @@ describe('Neon Survivor v2.0 Expansion Systems', () => {
   it('unlocks all three weapon evolutions and enforces Aegis Node & Mine Weaver mechanics', () => {
     const sim = new GameSimulation(createDefaultPersistentData());
     sim.startNewRun(303);
+    sim.dismissCutscene();
 
     // Unlock Pulse Bolt -> Chain Reactor
     applyUpgrade('overcharge', sim.player, sim.weapons, sim.upgradeStacks);

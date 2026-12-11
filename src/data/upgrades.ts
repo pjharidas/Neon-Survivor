@@ -234,6 +234,17 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
     iconKey: 'skylance',
     maxStacks: 3,
     requiresWeapon: 'skyLance'
+  },
+  {
+    id: 'recon_optics',
+    name: "Bird's-Eye View",
+    description: 'Pulls camera higher +12% Range & +6% Crit',
+    category: 'tactical',
+    buffText: 'Wider View · +12% Range · +6% Crit',
+    tip: 'Soars camera overhead to spot flanks & lasers early',
+    rarity: 'rare',
+    iconKey: 'optics',
+    maxStacks: 2
   }
 ];
 

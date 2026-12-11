@@ -75,8 +75,8 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(arena1Roll.some((u) => u.id === 'sky_lance_overclock')).toBe(false);
   });
 
-  it('applies exact buff and trade-off effects for all 20 upgrades including anti-air and thrusters', () => {
-    expect(UPGRADE_POOL.length).toBe(20);
+  it('applies exact buff and trade-off effects for all 21 upgrades including Bird’s-Eye View', () => {
+    expect(UPGRADE_POOL.length).toBe(21);
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(606),
       arenaId: 'foundry_conduits'
@@ -177,6 +177,17 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     const baseSkyDmg = sim.weapons.skyLance.damage;
     expect(applyUpgrade('sky_lance_overclock', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.weapons.skyLance.damage).toBeCloseTo(baseSkyDmg * 1.35, 1);
+
+    // Bird's-Eye View: elevates camera (0 -> 1 -> 2), +12% weapon range, +6% crit
+    const basePulseRange = sim.weapons.pulseBolt.range;
+    const baseCrit = sim.player.critChance;
+    expect(sim.player.cameraViewLevel).toBe(0);
+    expect(applyUpgrade('recon_optics', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.cameraViewLevel).toBe(1);
+    expect(sim.weapons.pulseBolt.range).toBeGreaterThan(basePulseRange);
+    expect(sim.player.critChance).toBeCloseTo(baseCrit + 0.06, 3);
+    expect(applyUpgrade('recon_optics', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.cameraViewLevel).toBe(2);
 
     sim.player.hp = 70;
     sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false });
@@ -308,6 +319,78 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(sim.activeCutscene?.id).toBe('boss_spawn_1');
     expect(sim.activeCutscene?.speaker).toBe('warden');
     sim.dismissCutscene();
+    expect(sim.activeCutscene).toBeNull();
+  });
+
+  it('completely pauses simulation during cinematic cutscenes and grants post-cutscene grace invulnerability', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(1002)
+    });
+    sim.startNewRun(1002);
+    expect(sim.activeCutscene?.mode).toBe('cinematic');
+
+    // Place a touching Scrapper and an inbound projectile directly beside Kai
+    const foe = sim.enemies[0]!;
+    foe.x = sim.player.x;
+    foe.z = sim.player.z;
+    sim.projectiles.push({
+      id: 7777,
+      fromPlayer: false,
+      x: sim.player.x + 1.0,
+      y: 0.85,
+      z: sim.player.z,
+      vx: -8,
+      vy: 0,
+      vz: 0,
+      radius: 0.25,
+      damage: 25,
+      remainingLife: 2,
+      remainingPierce: 0,
+      hitEnemyIds: []
+    });
+
+    for (let i = 0; i < 10; i++) {
+      sim.step(0.05, { moveX: 1, moveZ: 0, dashPressed: false });
+    }
+
+    expect(sim.elapsedSeconds).toBe(0);
+    expect(sim.player.hp).toBe(100);
+    expect(sim.player.shield).toBe(15);
+    expect(sim.projectiles[0]!.x).toBeCloseTo(sim.player.x + 1.0, 5);
+
+    sim.dismissCutscene();
+    expect(sim.activeCutscene).toBeNull();
+
+    // Mid-run boss cutscene also freezes simulation and grants 1.0s post-cutscene grace i-frames
+    for (let i = 0; i < 4; i++) {
+      sim.step(0.05, { moveX: 0, moveZ: 0, dashPressed: false });
+    }
+    sim.triggerBossSpawn();
+    sim.dismissCutscene();
+    expect(sim.player.invulnerableTimer).toBeGreaterThanOrEqual(1.0);
+  });
+
+  it('triggers a one-time cinematic cutscene and recovery pod when HP drops critically low', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(1003)
+    });
+    sim.startNewRun(1003);
+    sim.dismissCutscene();
+    sim.enemies = [];
+
+    // Drop HP to 25 (<= 30% of 100 maxHp) -> triggers CRITICAL_HP_SEQUENCE + health drop once
+    sim.player.hp = 25;
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.activeCutscene?.mode).toBe('cinematic');
+    expect(sim.activeCutscene?.id).toBe('critical_hp_1');
+    expect(sim.arenaPickups.some((p) => p.kind === 'repair')).toBe(true);
+
+    // Heal and drop below 30% again -> must NOT trigger a second time in the same run
+    sim.dismissCutscene();
+    sim.player.hp = 85;
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    sim.player.hp = 20;
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
     expect(sim.activeCutscene).toBeNull();
   });
 });
