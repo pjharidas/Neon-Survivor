@@ -383,29 +383,28 @@ body,
   box-shadow: none;
 }
 
-/* Live non-pausing upgrade dock */
+/* Live non-pausing upgrade strip */
 .live-upgrade-dock {
   position: absolute;
   left: calc(10px + var(--safe-left));
   right: calc(10px + var(--safe-right));
-  bottom: calc(194px + var(--safe-bottom));
+  bottom: calc(150px + var(--safe-bottom));
   z-index: 22;
   pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
-.live-upgrade-header {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
-  font-size: 11px;
-  background: rgba(8, 12, 24, 0.9);
-  border: 1px solid rgba(0, 240, 255, 0.65);
-  box-shadow: 0 0 14px rgba(0, 240, 255, 0.22);
+.live-upgrade-queue {
+  padding: 2px 8px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+  background: rgba(8, 12, 24, 0.72);
+  border: 1px solid rgba(0, 240, 255, 0.55);
 }
 
 .live-upgrade-row {
@@ -418,94 +417,82 @@ body,
 
 .live-upgrade-card {
   pointer-events: auto;
-  min-height: 108px;
-  display: flex;
-  flex-direction: column;
+  min-height: 50px;
+  display: grid;
+  grid-template-columns: 24px 1fr;
   align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
-  padding: 7px 5px;
-  text-align: center;
-  border: 1.5px solid rgba(0, 240, 255, 0.7);
-  background: linear-gradient(155deg, rgba(14, 22, 44, 0.92), rgba(7, 10, 18, 0.94));
+  gap: 6px;
+  padding: 6px 7px;
+  text-align: left;
+  border: 1.5px solid rgba(0, 240, 255, 0.78);
+  background: rgba(8, 13, 26, 0.7);
+  backdrop-filter: blur(2px);
   color: var(--text-main);
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
   transition: transform 80ms ease;
 }
 
 .live-upgrade-card:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
 }
 
 .live-upgrade-card.rare {
-  border-color: rgba(139, 92, 246, 0.9);
+  border-color: rgba(139, 92, 246, 0.92);
 }
 
 .live-upgrade-card.epic {
-  border-color: rgba(255, 43, 214, 0.92);
+  border-color: rgba(255, 43, 214, 0.94);
 }
 
-.live-upgrade-card-top {
-  width: 100%;
+.live-upgrade-card.new-weapon {
+  border-color: var(--xp-teal);
+}
+
+.live-upgrade-icon {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-
-.live-key-badge {
-  width: 16px;
-  height: 16px;
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  background: rgba(0, 240, 255, 0.16);
-  border: 1px solid rgba(0, 240, 255, 0.6);
-  color: var(--cyan);
-  font-size: 9px;
-  font-weight: 800;
 }
 
-.live-new-badge {
-  padding: 1px 4px;
-  background: rgba(44, 242, 214, 0.24);
-  border: 1px solid var(--xp-teal);
-  color: var(--xp-teal);
-  font-size: 8px;
-  font-weight: 800;
+.live-upgrade-icon svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.live-upgrade-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
 }
 
 .live-upgrade-name {
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.03em;
-  line-height: 1.1;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
   color: #ffffff;
-}
-
-.live-upgrade-desc {
-  font-size: 9.5px;
-  font-weight: 600;
-  color: #bfd4f2;
-  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .live-upgrade-stat {
-  margin-top: auto;
-  padding: 2px 5px;
-  font-size: 8.5px;
+  font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.03em;
-  color: #070a12;
-  border-radius: 2px;
-  max-width: 100%;
+  line-height: 1.05;
+  color: var(--cyan);
 }
 
-.hex-badge-sm {
-  width: 34px;
-  height: 34px;
+.live-upgrade-card.epic .live-upgrade-stat {
+  color: var(--magenta);
+}
+
+.live-upgrade-card.new-weapon .live-upgrade-stat {
+  color: var(--xp-teal);
 }
 
 /* Level up cards */

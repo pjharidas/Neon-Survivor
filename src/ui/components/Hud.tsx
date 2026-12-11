@@ -374,7 +374,7 @@ export const Hud: React.FC<HudProps> = ({
             />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }}>
             {snapshot.jumpUnlocked && (
               <button
                 type="button"
@@ -394,48 +394,50 @@ export const Hud: React.FC<HudProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              data-testid="dash-button"
-              className={`dash-btn hud-interactive ${snapshot.dashReady ? '' : 'cooling'}`}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                onDash();
-              }}
-            >
-              <span>DASH</span>
-              {!snapshot.dashReady && (
-                <span className="tabular" style={{ fontSize: 10 }}>
-                  {Math.round(snapshot.dashCooldownRatio * 100)}%
-                </span>
-              )}
-            </button>
-
-            <div className="momentum-pill" data-testid="hud-momentum">
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: 8,
-                  fontWeight: 800,
-                  letterSpacing: '0.07em',
-                  color: snapshot.boostActive ? '#34F59A' : 'var(--cyan)'
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+              <button
+                type="button"
+                data-testid="dash-button"
+                className={`dash-btn hud-interactive ${snapshot.dashReady ? '' : 'cooling'}`}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  onDash();
                 }}
               >
-                <span>{snapshot.boostActive ? 'TURBO' : 'SPRINT'}</span>
-                <span className="tabular">{momentumPct}%</span>
-              </div>
-              <div className="momentum-track">
+                <span>DASH</span>
+                {!snapshot.dashReady && (
+                  <span className="tabular" style={{ fontSize: 10 }}>
+                    {Math.round(snapshot.dashCooldownRatio * 100)}%
+                  </span>
+                )}
+              </button>
+
+              <div className="momentum-pill" data-testid="hud-momentum">
                 <div
                   style={{
-                    height: '100%',
-                    width: `${momentumPct}%`,
-                    background: snapshot.boostActive
-                      ? 'linear-gradient(90deg, #2CF2D6, #FF2BD6)'
-                      : 'var(--cyan)',
-                    transition: 'width 80ms linear'
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: 8,
+                    fontWeight: 800,
+                    letterSpacing: '0.07em',
+                    color: snapshot.boostActive ? '#34F59A' : 'var(--cyan)'
                   }}
-                />
+                >
+                  <span>{snapshot.boostActive ? 'TURBO' : 'SPRINT'}</span>
+                  <span className="tabular">{momentumPct}%</span>
+                </div>
+                <div className="momentum-track">
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${momentumPct}%`,
+                      background: snapshot.boostActive
+                        ? 'linear-gradient(90deg, #2CF2D6, #FF2BD6)'
+                        : 'var(--cyan)',
+                      transition: 'width 80ms linear'
+                    }}
+                  />
+                </div>
               </div>
             </div>
           </div>

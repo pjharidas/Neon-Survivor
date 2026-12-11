@@ -3,48 +3,48 @@ import type { UpgradeDefinition, UpgradeId } from '../core/types';
 export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   {
     id: 'overcharge',
-    name: 'Overcharge',
-    description: '+35% Bolt Dmg',
+    name: 'Bolt Dmg',
+    description: '+35%',
     rarity: 'common',
     iconKey: 'pulse_dmg',
     maxStacks: 6
   },
   {
     id: 'rapid_cycling',
-    name: 'Rapid Cycling',
-    description: '+22% Bolt Speed',
+    name: 'Fire Rate',
+    description: '+22%',
     rarity: 'common',
     iconKey: 'pulse_rate',
     maxStacks: 6
   },
   {
     id: 'piercing_core',
-    name: 'Piercing Core',
-    description: '+2 Bolt Pierce',
+    name: 'Pierce',
+    description: '+2 HIT',
     rarity: 'rare',
     iconKey: 'pulse_pierce',
     maxStacks: 3
   },
   {
     id: 'twin_discharge',
-    name: 'Twin Discharge',
-    description: '+1 Extra Bolt',
+    name: 'Multi Bolt',
+    description: '+1 BOLT',
     rarity: 'epic',
     iconKey: 'pulse_multi',
     maxStacks: 3
   },
   {
     id: 'orbit_shard',
-    name: 'Orbit Shard',
-    description: '+Arc Blade',
+    name: 'Arc Orbit',
+    description: '+BLADE',
     rarity: 'rare',
     iconKey: 'orbit_add',
     maxStacks: 5
   },
   {
     id: 'wide_orbit',
-    name: 'Wide Orbit',
-    description: '+25% Orbit Range',
+    name: 'Orbit Size',
+    description: '+25%',
     rarity: 'common',
     iconKey: 'orbit_radius',
     maxStacks: 4,
@@ -52,8 +52,8 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   },
   {
     id: 'volatile_orbit',
-    name: 'Volatile Orbit',
-    description: '+35% Orbit Dmg',
+    name: 'Orbit Dmg',
+    description: '+35%',
     rarity: 'common',
     iconKey: 'orbit_dmg',
     maxStacks: 5,
@@ -61,16 +61,16 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   },
   {
     id: 'nova_amplifier',
-    name: 'Nova Amplifier',
-    description: 'Nova Shockwave',
+    name: 'Nova Blast',
+    description: 'AOE RING',
     rarity: 'rare',
     iconKey: 'nova_dmg',
     maxStacks: 5
   },
   {
     id: 'expanded_wave',
-    name: 'Expanded Wave',
-    description: '+30% Nova Range',
+    name: 'Nova Size',
+    description: '+30%',
     rarity: 'common',
     iconKey: 'nova_radius',
     maxStacks: 4,
@@ -78,8 +78,8 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   },
   {
     id: 'quick_recharge',
-    name: 'Quick Recharge',
-    description: '-25% Nova CD',
+    name: 'Nova CD',
+    description: '-25%',
     rarity: 'rare',
     iconKey: 'nova_cd',
     maxStacks: 4,
@@ -87,32 +87,32 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   },
   {
     id: 'reinforced_plating',
-    name: 'Plating',
-    description: '+30 HP & Armor',
+    name: 'Max HP',
+    description: '+30 HP',
     rarity: 'common',
     iconKey: 'plating',
     maxStacks: 5
   },
   {
     id: 'kinetic_servos',
-    name: 'Kinetic Servos',
-    description: '+16% Speed & Dash',
+    name: 'Speed',
+    description: '+16%',
     rarity: 'common',
     iconKey: 'servos',
     maxStacks: 4
   },
   {
     id: 'energy_magnet',
-    name: 'Energy Magnet',
-    description: '+75% XP Magnet',
+    name: 'Magnet',
+    description: '+75%',
     rarity: 'common',
     iconKey: 'magnet',
     maxStacks: 4
   },
   {
     id: 'emergency_shield',
-    name: 'Emergency Shield',
-    description: '1× Lethal Save',
+    name: 'Revive',
+    description: '1× SAVE',
     rarity: 'epic',
     iconKey: 'shield',
     maxStacks: 1,
@@ -120,16 +120,16 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   },
   {
     id: 'scavenger_protocol',
-    name: 'Scavenger',
-    description: '+30% XP & +10% Dmg',
+    name: 'XP Boost',
+    description: '+30% XP',
     rarity: 'rare',
     iconKey: 'scavenger',
     maxStacks: 4
   },
   {
     id: 'aegis_capacitor',
-    name: 'Aegis Shield',
-    description: '+25 Shield & Regen',
+    name: 'Shield',
+    description: '+25 SHD',
     rarity: 'rare',
     iconKey: 'aegis',
     maxStacks: 5,
@@ -137,8 +137,8 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   },
   {
     id: 'nano_regenerator',
-    name: 'Nano Regen',
-    description: '+1.8 HP/sec',
+    name: 'HP Regen',
+    description: '+1.8/s',
     rarity: 'rare',
     iconKey: 'regen',
     maxStacks: 4,
@@ -146,16 +146,16 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   },
   {
     id: 'flux_capacitor',
-    name: 'Flux Overdrive',
-    description: '+20% All Recharges',
+    name: 'Haste',
+    description: '+20% CD',
     rarity: 'epic',
     iconKey: 'flux',
     maxStacks: 4
   },
   {
     id: 'jump_thrusters',
-    name: 'Aero Thrusters',
-    description: 'Higher Jump Boost',
+    name: 'High Jump',
+    description: 'JUMP+',
     rarity: 'rare',
     iconKey: 'jump',
     maxStacks: 2,
@@ -163,8 +163,8 @@ export const UPGRADE_POOL: readonly UpgradeDefinition[] = [
   },
   {
     id: 'sky_lance_overclock',
-    name: 'Sky Lance+',
-    description: '+35% Anti-Air Dmg',
+    name: 'Sky Lance',
+    description: '+35% AA',
     rarity: 'rare',
     iconKey: 'skylance',
     maxStacks: 4,

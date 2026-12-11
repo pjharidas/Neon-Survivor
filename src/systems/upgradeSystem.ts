@@ -36,113 +36,76 @@ export function buildUpgradeChoiceView(
   let isNewWeapon = false;
 
   switch (upgrade.id) {
-    case 'overcharge': {
-      const cur = Math.round(weapons.pulseBolt.damage);
-      const next = Math.round(weapons.pulseBolt.damage * 1.35);
-      statPreview = `BOLT DMG ${cur} → ${next}`;
+    case 'overcharge':
+      statPreview = '+35%';
       break;
-    }
-    case 'rapid_cycling': {
-      const cur = weapons.pulseBolt.interval.toFixed(2);
-      const next = Math.max(
-        WEAPON_DEFAULTS.pulseBolt.minInterval,
-        weapons.pulseBolt.interval * 0.78
-      ).toFixed(2);
-      statPreview = `CD ${cur}s → ${next}s`;
+    case 'rapid_cycling':
+      statPreview = '+22%';
       break;
-    }
     case 'piercing_core':
-      statPreview = `PIERCE ${weapons.pulseBolt.pierce} → ${weapons.pulseBolt.pierce + 2}`;
+      statPreview = '+2 HIT';
       break;
     case 'twin_discharge':
-      statPreview = `BOLTS ${weapons.pulseBolt.projectileCount} → ${weapons.pulseBolt.projectileCount + 1}`;
+      statPreview = '+1 BOLT';
       break;
     case 'orbit_shard':
       if (!weapons.arcOrbit.unlocked) {
         isNewWeapon = true;
-        statPreview = `UNLOCK • ${WEAPON_DEFAULTS.arcOrbit.unlockBlades} BLADES`;
+        statPreview = 'NEW';
       } else {
-        const nextCount = Math.min(
-          WEAPON_DEFAULTS.arcOrbit.maxBlades,
-          weapons.arcOrbit.bladeCount + 1
-        );
-        statPreview = `BLADES ${weapons.arcOrbit.bladeCount} → ${nextCount}`;
+        statPreview = '+1 BLADE';
       }
       break;
-    case 'wide_orbit': {
-      const cur = weapons.arcOrbit.radius.toFixed(1);
-      const next = (weapons.arcOrbit.radius * 1.25).toFixed(1);
-      statPreview = `RADIUS ${cur}u → ${next}u`;
+    case 'wide_orbit':
+      statPreview = '+25%';
       break;
-    }
-    case 'volatile_orbit': {
-      const cur = Math.round(weapons.arcOrbit.damage);
-      const next = Math.round(weapons.arcOrbit.damage * 1.35);
-      statPreview = `ORBIT DMG ${cur} → ${next}`;
+    case 'volatile_orbit':
+      statPreview = '+35%';
       break;
-    }
     case 'nova_amplifier':
       if (!weapons.novaBurst.unlocked) {
         isNewWeapon = true;
-        statPreview = `UNLOCK • ${Math.round(weapons.novaBurst.damage)} AOE DMG`;
+        statPreview = 'NEW';
       } else {
-        const cur = Math.round(weapons.novaBurst.damage);
-        const next = Math.round(weapons.novaBurst.damage * 1.4);
-        statPreview = `NOVA DMG ${cur} → ${next}`;
+        statPreview = '+40%';
       }
       break;
-    case 'expanded_wave': {
-      const cur = weapons.novaBurst.radius.toFixed(1);
-      const next = (weapons.novaBurst.radius * 1.3).toFixed(1);
-      statPreview = `RADIUS ${cur}u → ${next}u`;
+    case 'expanded_wave':
+      statPreview = '+30%';
       break;
-    }
-    case 'quick_recharge': {
-      const cur = weapons.novaBurst.cooldown.toFixed(2);
-      const next = Math.max(
-        WEAPON_DEFAULTS.novaBurst.minCooldown,
-        weapons.novaBurst.cooldown * 0.75
-      ).toFixed(2);
-      statPreview = `COOLDOWN ${cur}s → ${next}s`;
+    case 'quick_recharge':
+      statPreview = '-25%';
       break;
-    }
     case 'reinforced_plating':
-      statPreview = `MAX HP ${player.maxHp} → ${player.maxHp + 30}`;
+      statPreview = '+30 HP';
       break;
     case 'kinetic_servos':
-      statPreview = `SPEED ${player.speed.toFixed(1)} → ${(player.speed * 1.16).toFixed(1)}`;
+      statPreview = '+16%';
       break;
     case 'energy_magnet':
-      statPreview = `MAGNET ${player.pickupRadius.toFixed(1)}u → ${(player.pickupRadius * 1.75).toFixed(1)}u`;
+      statPreview = '+75%';
       break;
     case 'emergency_shield':
-      statPreview = `40 HP + BLAST`;
+      statPreview = '1× SAVE';
       break;
     case 'scavenger_protocol':
-      statPreview = `XP ×${player.xpMultiplier.toFixed(1)} → ×${(player.xpMultiplier + 0.3).toFixed(1)}`;
+      statPreview = '+30% XP';
       break;
     case 'aegis_capacitor':
-      statPreview = `SHIELD ${player.maxShield} → ${player.maxShield + 25}`;
+      statPreview = '+25 SHD';
       break;
     case 'nano_regenerator':
-      statPreview = `REGEN +${player.hpRegenPerSec.toFixed(1)} → +${(player.hpRegenPerSec + 1.8).toFixed(1)}/s`;
+      statPreview = '+1.8/s';
       break;
     case 'flux_capacitor':
-      statPreview = `HASTE ×${player.globalRechargeMultiplier.toFixed(2)} → ×${(player.globalRechargeMultiplier * 1.2).toFixed(2)}`;
+      statPreview = '+20% CD';
       break;
     case 'jump_thrusters':
-      if (player.jumpMaxHeight < 2.4) {
-        statPreview = `JUMP ${player.jumpMaxHeight.toFixed(1)}u → 2.6u`;
-      } else {
-        statPreview = `JUMP ${player.jumpMaxHeight.toFixed(1)}u → 3.3u`;
-      }
+      statPreview = player.jumpMaxHeight < 2.4 ? '2.6u' : '3.3u';
       break;
-    case 'sky_lance_overclock': {
-      const cur = Math.round(weapons.skyLance.damage);
-      const next = Math.round(weapons.skyLance.damage * 1.35);
-      statPreview = `AA DMG ${cur} → ${next}`;
+    case 'sky_lance_overclock':
+      statPreview = '+35% AA';
       break;
-    }
   }
 
   return {
