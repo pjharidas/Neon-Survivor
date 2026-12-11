@@ -76,28 +76,54 @@ export class AudioManager {
     for (const ev of events) {
       switch (ev.type) {
         case 'pulse_fire':
-          if (now - this.lastPulseTime >= 160) {
+          if (now - this.lastPulseTime >= 130) {
             this.lastPulseTime = now;
-            this.playTone(680, 420, 0.07, 'triangle', 0.14);
+            this.playTone(720, 420, 0.065, 'triangle', 0.14);
           }
           break;
         case 'enemy_hit':
-          if (now - this.lastHitTime >= 85) {
+          if (now - this.lastHitTime >= 70) {
             this.lastHitTime = now;
-            this.playTone(ev.isBoss ? 190 : 280, 140, 0.06, 'square', 0.11);
+            this.playTone(ev.isBoss ? 190 : 300, 140, 0.06, 'square', 0.12);
+          }
+          break;
+        case 'damage_number':
+          if (ev.isCrit) {
+            this.playTone(980, 1380, 0.08, 'triangle', 0.16);
           }
           break;
         case 'enemy_death':
-          this.playTone(240, 75, 0.14, 'sawtooth', 0.18);
+          this.playTone(ev.isElite ? 320 : 240, 72, 0.15, 'sawtooth', 0.2);
           break;
         case 'xp_pickup':
-          if (now - this.lastXpTime >= 75) {
+          if (now - this.lastXpTime >= 65) {
             this.lastXpTime = now;
-            this.playTone(760, 1140, 0.08, 'sine', 0.15);
+            this.playTone(800, 1220, 0.075, 'sine', 0.15);
           }
           break;
+        case 'pickup_collect':
+          this.playChord([587.33, 880, 1174.66], 0.18, 'triangle', 0.24);
+          this.triggerHaptic(ImpactStyle.Light);
+          break;
+        case 'pickup_destroyed':
+          this.playTone(210, 65, 0.18, 'sawtooth', 0.22);
+          break;
+        case 'shield_break':
+          this.playTone(620, 160, 0.22, 'sawtooth', 0.28);
+          this.triggerHaptic(ImpactStyle.Medium);
+          break;
+        case 'shield_recharged':
+          this.playChord([523.25, 783.99], 0.16, 'sine', 0.2);
+          break;
+        case 'combo_overdrive':
+          this.playChord([440, 554.37, 659.25, 880], 0.28, 'sawtooth', 0.25);
+          this.triggerHaptic(ImpactStyle.Medium);
+          break;
+        case 'elite_spawn':
+          this.playTone(150, 320, 0.28, 'sawtooth', 0.24);
+          break;
         case 'level_up':
-          this.playChord([523.25, 659.25, 783.99, 1046.5], 0.24, 'triangle', 0.24);
+          this.playChord([523.25, 659.25, 783.99, 1046.5], 0.24, 'triangle', 0.26);
           this.triggerHaptic(ImpactStyle.Medium);
           break;
         case 'player_hit':
@@ -105,7 +131,7 @@ export class AudioManager {
           this.triggerHaptic(ImpactStyle.Heavy);
           break;
         case 'player_dash':
-          this.playTone(440, 920, 0.12, 'sine', 0.2);
+          this.playTone(440, 960, 0.12, 'sine', 0.22);
           this.triggerHaptic(ImpactStyle.Light);
           break;
         case 'emergency_shield':
@@ -156,18 +182,33 @@ export class AudioManager {
 
   private startMusicLoop(mode: MusicMode): void {
     if (typeof window === 'undefined') return;
-    const tempoMs = mode === 'gameplay' ? 230 : 420;
-    const notes =
-      mode === 'gameplay'
-        ? [110, 110, 130.81, 146.83, 110, 164.81, 146.83, 130.81]
-        : [110, 130.81, 164.81, 146.83];
+    const tempoMs = mode === 'gameplay' ? 165 : 420;
+    const gameplayBass = [
+      110, 110, 220, 110, 130.81, 130.81, 261.63, 130.81,
+      146.83, 146.83, 293.66, 146.83, 164.81, 146.83, 130.81, 110
+    ];
+    const menuNotes = [110, 130.81, 164.81, 146.83];
 
     this.musicIntervalId = window.setInterval(() => {
       const vol = this.effectiveMusicVolume();
       if (!this.ctx || this.ctx.state !== 'running' || vol <= 0.001) return;
-      const freq = notes[this.musicStep % notes.length] ?? 110;
+      const stepIdx = this.musicStep;
       this.musicStep += 1;
-      this.playMusicPulse(freq, mode === 'gameplay' ? 0.16 : 0.3, vol * 0.12);
+
+      if (mode === 'gameplay') {
+        const freq = gameplayBass[stepIdx % gameplayBass.length] ?? 110;
+        this.playMusicPulse(freq, 0.13, vol * 0.12, 'sawtooth');
+        if (stepIdx % 4 === 0) {
+          // Punchy synth kick on beat
+          this.playTone(130, 42, 0.1, 'sine', vol * 0.22);
+        } else if (stepIdx % 4 === 2) {
+          // Crisp offbeat synth accent
+          this.playMusicPulse(freq * 2, 0.06, vol * 0.07, 'triangle');
+        }
+      } else {
+        const freq = menuNotes[stepIdx % menuNotes.length] ?? 110;
+        this.playMusicPulse(freq, 0.3, vol * 0.11, 'triangle');
+      }
     }, tempoMs);
   }
 
@@ -178,16 +219,21 @@ export class AudioManager {
     }
   }
 
-  private playMusicPulse(freq: number, duration: number, gainLevel: number): void {
+  private playMusicPulse(
+    freq: number,
+    duration: number,
+    gainLevel: number,
+    type: OscillatorType = 'triangle'
+  ): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
     try {
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = 'triangle';
+      osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(gainLevel, now + 0.02);
+      gain.gain.linearRampToValueAtTime(gainLevel, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
       osc.connect(gain);
       gain.connect(this.ctx.destination);

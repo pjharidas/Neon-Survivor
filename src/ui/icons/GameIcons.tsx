@@ -104,7 +104,7 @@ export const UpgradeIcon: React.FC<{ iconKey: string }> = ({ iconKey }) => {
       </svg>
     );
   }
-  if (iconKey === 'plating' || iconKey === 'shield') {
+  if (iconKey === 'plating' || iconKey === 'shield' || iconKey === 'aegis') {
     return (
       <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <polygon
@@ -114,6 +114,21 @@ export const UpgradeIcon: React.FC<{ iconKey: string }> = ({ iconKey }) => {
           fill="rgba(0,240,255,0.16)"
         />
         <path d="M14 9V19M9 14H19" stroke="#F3F7FF" strokeWidth="2.4" />
+      </svg>
+    );
+  }
+  if (iconKey === 'regen') {
+    return (
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <circle cx="14" cy="14" r="9.5" stroke="#34F59A" strokeWidth="2.3" />
+        <path d="M14 8V20M8 14H20" stroke="#34F59A" strokeWidth="2.8" />
+      </svg>
+    );
+  }
+  if (iconKey === 'flux') {
+    return (
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <polygon points="15,2 7,15 14,15 12,26 21,12 14,12" fill="#FF2BD6" />
       </svg>
     );
   }

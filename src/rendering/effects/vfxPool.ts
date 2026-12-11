@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { PALETTE } from '../../data/palette';
 import type {
+  ArenaPickup,
   BossEntity,
   GraphicsQuality,
+  PlayerState,
   ProjectileEntity,
   SimEvent,
   WeaponLoadoutState
@@ -40,6 +42,8 @@ export class VfxPool {
   private readonly ringGeo: THREE.BufferGeometry;
   private readonly telegraphCircleGeo: THREE.BufferGeometry;
   private readonly telegraphLaneGeo: THREE.BufferGeometry;
+  private readonly pickupCoreGeo: THREE.BufferGeometry;
+  private readonly pickupRingGeo: THREE.BufferGeometry;
 
   private readonly pulseBoltMat: THREE.MeshBasicMaterial;
   private readonly enemyBoltMat: THREE.MeshBasicMaterial;
@@ -48,14 +52,22 @@ export class VfxPool {
   private readonly cyanShardMat: THREE.MeshBasicMaterial;
   private readonly magentaShardMat: THREE.MeshBasicMaterial;
   private readonly orangeShardMat: THREE.MeshBasicMaterial;
+  private readonly repairPickupMat: THREE.MeshBasicMaterial;
+  private readonly magnetPickupMat: THREE.MeshBasicMaterial;
+  private readonly overdrivePickupMat: THREE.MeshBasicMaterial;
   private readonly groundPulseMat: THREE.MeshBasicMaterial;
   private readonly chargeLaneMat: THREE.MeshBasicMaterial;
   private readonly volleyLineMat: THREE.LineBasicMaterial;
+  private readonly shieldAuraMat: THREE.MeshBasicMaterial;
+  private readonly overdriveAuraMat: THREE.MeshBasicMaterial;
 
   private readonly playerBolts: THREE.Mesh[] = [];
   private readonly enemyBolts: THREE.Mesh[] = [];
   private readonly orbitBlades: THREE.Mesh[] = [];
   private readonly orbitGuideRing: THREE.Mesh;
+  private readonly playerShieldRing: THREE.Mesh;
+  private readonly playerOverdriveRing: THREE.Mesh;
+  private readonly pickupVisuals = new Map<number, THREE.Group>();
   private readonly particles: ParticleSlot[] = [];
   private readonly rings: RingSlot[] = [];
 
@@ -66,15 +78,17 @@ export class VfxPool {
   private quality: GraphicsQuality = 'high';
 
   public constructor() {
-    this.pulseBoltGeo = new THREE.OctahedronGeometry(0.22, 0);
-    this.pulseBoltGeo.scale(0.65, 0.65, 1.85);
-    this.enemyBoltGeo = new THREE.OctahedronGeometry(0.25, 0);
-    this.orbitBladeGeo = new THREE.OctahedronGeometry(0.28, 0);
-    this.orbitBladeGeo.scale(1.5, 0.45, 0.7);
-    this.shardGeo = new THREE.TetrahedronGeometry(0.16, 0);
+    this.pulseBoltGeo = new THREE.OctahedronGeometry(0.26, 0);
+    this.pulseBoltGeo.scale(0.68, 0.68, 2.2);
+    this.enemyBoltGeo = new THREE.OctahedronGeometry(0.26, 0);
+    this.orbitBladeGeo = new THREE.OctahedronGeometry(0.32, 0);
+    this.orbitBladeGeo.scale(1.65, 0.45, 0.72);
+    this.shardGeo = new THREE.TetrahedronGeometry(0.18, 0);
     this.ringGeo = new THREE.RingGeometry(0.82, 1.0, 24);
     this.telegraphCircleGeo = new THREE.CircleGeometry(1, 28);
     this.telegraphLaneGeo = new THREE.PlaneGeometry(1, 1);
+    this.pickupCoreGeo = new THREE.OctahedronGeometry(0.38, 0);
+    this.pickupRingGeo = new THREE.RingGeometry(0.58, 0.72, 16);
 
     this.pulseBoltMat = new THREE.MeshBasicMaterial({ color: PALETTE.primaryCyan });
     this.enemyBoltMat = new THREE.MeshBasicMaterial({ color: PALETTE.dangerOrange });
@@ -82,13 +96,17 @@ export class VfxPool {
     this.orbitGuideMat = new THREE.MeshBasicMaterial({
       color: PALETTE.primaryCyan,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.22,
       side: THREE.DoubleSide,
       depthWrite: false
     });
     this.cyanShardMat = new THREE.MeshBasicMaterial({ color: PALETTE.primaryCyan });
     this.magentaShardMat = new THREE.MeshBasicMaterial({ color: PALETTE.secondaryMagenta });
     this.orangeShardMat = new THREE.MeshBasicMaterial({ color: PALETTE.dangerOrange });
+
+    this.repairPickupMat = new THREE.MeshBasicMaterial({ color: 0x34f59a });
+    this.magnetPickupMat = new THREE.MeshBasicMaterial({ color: PALETTE.xpTeal });
+    this.overdrivePickupMat = new THREE.MeshBasicMaterial({ color: PALETTE.secondaryMagenta });
 
     this.groundPulseMat = new THREE.MeshBasicMaterial({
       color: PALETTE.criticalRed,
@@ -107,10 +125,24 @@ export class VfxPool {
     this.volleyLineMat = new THREE.LineBasicMaterial({
       color: PALETTE.dangerOrange,
       transparent: true,
-      opacity: 0.75
+      opacity: 0.8
+    });
+    this.shieldAuraMat = new THREE.MeshBasicMaterial({
+      color: PALETTE.primaryCyan,
+      transparent: true,
+      opacity: 0.34,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    this.overdriveAuraMat = new THREE.MeshBasicMaterial({
+      color: PALETTE.secondaryMagenta,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      depthWrite: false
     });
 
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 72; i++) {
       const m = new THREE.Mesh(this.pulseBoltGeo, this.pulseBoltMat);
       m.visible = false;
       this.group.add(m);
@@ -124,7 +156,7 @@ export class VfxPool {
       this.enemyBolts.push(m);
     }
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(this.orbitBladeGeo, this.orbitBladeMat);
       m.visible = false;
       this.group.add(m);
@@ -140,7 +172,25 @@ export class VfxPool {
     this.orbitGuideRing.visible = false;
     this.group.add(this.orbitGuideRing);
 
-    for (let i = 0; i < 120; i++) {
+    this.playerShieldRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.78, 0.9, 24),
+      this.shieldAuraMat
+    );
+    this.playerShieldRing.rotation.x = -Math.PI / 2;
+    this.playerShieldRing.position.y = 0.14;
+    this.playerShieldRing.visible = false;
+    this.group.add(this.playerShieldRing);
+
+    this.playerOverdriveRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.05, 1.22, 24),
+      this.overdriveAuraMat
+    );
+    this.playerOverdriveRing.rotation.x = -Math.PI / 2;
+    this.playerOverdriveRing.position.y = 0.11;
+    this.playerOverdriveRing.visible = false;
+    this.group.add(this.playerOverdriveRing);
+
+    for (let i = 0; i < 140; i++) {
       const mat =
         i % 3 === 0
           ? this.cyanShardMat
@@ -162,11 +212,11 @@ export class VfxPool {
       });
     }
 
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 24; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: PALETTE.primaryCyan,
         transparent: true,
-        opacity: 0.8,
+        opacity: 0.85,
         side: THREE.DoubleSide,
         depthWrite: false
       });
@@ -219,6 +269,12 @@ export class VfxPool {
     for (const m of this.enemyBolts) m.visible = false;
     for (const m of this.orbitBlades) m.visible = false;
     this.orbitGuideRing.visible = false;
+    this.playerShieldRing.visible = false;
+    this.playerOverdriveRing.visible = false;
+    for (const [, grp] of this.pickupVisuals) {
+      this.group.remove(grp);
+    }
+    this.pickupVisuals.clear();
     for (const p of this.particles) {
       p.active = false;
       p.mesh.visible = false;
@@ -230,6 +286,76 @@ export class VfxPool {
     this.bossGroundWarning.visible = false;
     this.bossChargeLane.visible = false;
     for (const l of this.bossVolleyLines) l.visible = false;
+  }
+
+  public syncPlayerAuras(player: PlayerState, elapsed: number): void {
+    if (player.shield > 0 && player.maxShield > 0) {
+      this.playerShieldRing.visible = true;
+      this.playerShieldRing.position.set(player.x, 0.14, player.z);
+      const pulse = 1 + Math.sin(elapsed * 5) * 0.05;
+      this.playerShieldRing.scale.set(pulse, pulse, 1);
+      this.shieldAuraMat.opacity = 0.2 + (player.shield / player.maxShield) * 0.35;
+    } else {
+      this.playerShieldRing.visible = false;
+    }
+
+    if (player.overdriveTimer > 0) {
+      this.playerOverdriveRing.visible = true;
+      this.playerOverdriveRing.position.set(player.x, 0.11, player.z);
+      const pulse = 1 + Math.sin(elapsed * 12) * 0.1;
+      this.playerOverdriveRing.scale.set(pulse, pulse, 1);
+    } else {
+      this.playerOverdriveRing.visible = false;
+    }
+  }
+
+  public syncArenaPickups(pickups: readonly ArenaPickup[], elapsed: number): void {
+    const aliveIds = new Set<number>();
+    for (const p of pickups) {
+      aliveIds.add(p.id);
+      let grp = this.pickupVisuals.get(p.id);
+      if (!grp) {
+        grp = new THREE.Group();
+        const mat =
+          p.kind === 'repair'
+            ? this.repairPickupMat
+            : p.kind === 'magnet'
+              ? this.magnetPickupMat
+              : this.overdrivePickupMat;
+        const core = new THREE.Mesh(this.pickupCoreGeo, mat);
+        core.position.y = 0.62;
+        if (p.kind === 'repair') {
+          core.scale.set(1.15, 0.85, 1.15);
+        }
+        grp.add(core);
+
+        const ring = new THREE.Mesh(this.pickupRingGeo, mat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.12;
+        grp.add(ring);
+
+        this.group.add(grp);
+        this.pickupVisuals.set(p.id, grp);
+      }
+
+      grp.position.set(p.x, Math.sin(elapsed * 4 + p.bobOffset) * 0.12, p.z);
+      const core = grp.children[0];
+      if (core) {
+        core.rotation.y = elapsed * 2.5 + p.bobOffset;
+      }
+      const ring = grp.children[1];
+      if (ring) {
+        const s = 1 + Math.sin(elapsed * 5 + p.bobOffset) * 0.12;
+        ring.scale.set(s, s, 1);
+      }
+    }
+
+    for (const [id, grp] of this.pickupVisuals) {
+      if (!aliveIds.has(id)) {
+        this.group.remove(grp);
+        this.pickupVisuals.delete(id);
+      }
+    }
   }
 
   public syncProjectiles(projectiles: readonly ProjectileEntity[]): void {
@@ -344,22 +470,50 @@ export class VfxPool {
     for (const ev of events) {
       switch (ev.type) {
         case 'enemy_hit':
-          this.spawnBurst(ev.x, 0.75, ev.z, Math.round(4 * burstScale), 3.6, 0.22, 'cyan');
+          this.spawnBurst(ev.x, 0.75, ev.z, Math.round(4 * burstScale), 4.0, 0.22, 'cyan');
           break;
         case 'enemy_spawn':
-          this.spawnRing(ev.x, ev.z, PALETTE.secondaryMagenta, 0.35, 1.35, 0.35);
+          this.spawnRing(ev.x, ev.z, PALETTE.secondaryMagenta, 0.35, 1.4, 0.32);
+          break;
+        case 'elite_spawn':
+          this.spawnRing(ev.x, ev.z, PALETTE.dangerOrange, 0.5, 2.8, 0.45);
           break;
         case 'enemy_death':
-          this.spawnBurst(ev.x, 0.65, ev.z, Math.round(7 * burstScale), 4.8, 0.34, 'magenta');
+          this.spawnBurst(
+            ev.x,
+            0.65,
+            ev.z,
+            Math.round((ev.isElite ? 14 : 7) * burstScale),
+            ev.isElite ? 6.5 : 4.8,
+            0.36,
+            ev.isElite ? 'orange' : 'magenta'
+          );
           break;
         case 'nova_burst':
           this.spawnRing(ev.x, ev.z, PALETTE.primaryCyan, 0.6, ev.radius, 0.28);
+          this.spawnRing(ev.x, ev.z, PALETTE.secondaryMagenta, 0.3, ev.radius * 0.85, 0.34);
+          break;
+        case 'dash_burst':
+          this.spawnRing(ev.x, ev.z, PALETTE.primaryCyan, 0.4, ev.radius, 0.24);
+          break;
+        case 'pickup_collect':
+          this.spawnRing(ev.x, ev.z, 0x34f59a, 0.4, 2.1, 0.28);
+          break;
+        case 'pickup_destroyed':
+          this.spawnBurst(ev.x, 0.6, ev.z, Math.round(10 * burstScale), 5.2, 0.32, 'orange');
+          this.spawnRing(ev.x, ev.z, PALETTE.criticalRed, 0.4, 1.8, 0.26);
+          break;
+        case 'shield_break':
+          this.spawnRing(ev.x, ev.z, PALETTE.primaryCyan, 0.8, 2.6, 0.28);
+          break;
+        case 'shield_recharged':
+          this.spawnRing(ev.x, ev.z, PALETTE.xpTeal, 0.5, 1.8, 0.28);
           break;
         case 'boss_ground_pulse_hit':
           this.spawnRing(ev.x, ev.z, PALETTE.criticalRed, 0.7, ev.radius, 0.32);
           break;
         case 'player_dash':
-          this.spawnBurst(ev.x, 0.7, ev.z, Math.round(6 * burstScale), 4.2, 0.25, 'cyan');
+          this.spawnBurst(ev.x, 0.7, ev.z, Math.round(7 * burstScale), 4.4, 0.25, 'cyan');
           break;
         case 'boss_defeat':
           this.spawnBurst(ev.x, 1.4, ev.z, Math.round(24 * burstScale), 8.5, 0.65, 'orange');
@@ -476,7 +630,11 @@ export class VfxPool {
     this.ringGeo.dispose();
     this.telegraphCircleGeo.dispose();
     this.telegraphLaneGeo.dispose();
+    this.pickupCoreGeo.dispose();
+    this.pickupRingGeo.dispose();
     this.orbitGuideRing.geometry.dispose();
+    this.playerShieldRing.geometry.dispose();
+    this.playerOverdriveRing.geometry.dispose();
 
     this.pulseBoltMat.dispose();
     this.enemyBoltMat.dispose();
@@ -485,9 +643,14 @@ export class VfxPool {
     this.cyanShardMat.dispose();
     this.magentaShardMat.dispose();
     this.orangeShardMat.dispose();
+    this.repairPickupMat.dispose();
+    this.magnetPickupMat.dispose();
+    this.overdrivePickupMat.dispose();
     this.groundPulseMat.dispose();
     this.chargeLaneMat.dispose();
     this.volleyLineMat.dispose();
+    this.shieldAuraMat.dispose();
+    this.overdriveAuraMat.dispose();
 
     for (const r of this.rings) {
       r.material.dispose();

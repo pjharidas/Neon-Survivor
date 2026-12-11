@@ -15,12 +15,12 @@
 - Architecture isolation check (`grep` on `src/core`, `src/data`, `src/gameplay`, `src/systems`): **PASS** (0 `react` or `three` imports)
 
 ### 2. Vitest Unit & Integration Suites (`npx vitest run`)
-- **Result:** **5 / 5 test files passed, 15 / 15 tests passed**
-  - `tests/unit/combatAndWeapons.test.ts` (4 tests): centralized damage calc, Pulse Bolt nearest-target + pierce + Twin Discharge spread, Arc Orbit & Nova Burst unlocks and damage, dash i-frames & Emergency Shield one-time lethal-hit save.
-  - `tests/unit/xpAndUpgrades.test.ts` (3 tests): monotonic XP curve & multi-level queue, distinct 3-card rolls + dependent weapon unlock gating, exact effects for all 15 upgrades.
+- **Result:** **5 / 5 test files passed, 17 / 17 tests passed**
+  - `tests/unit/combatAndWeapons.test.ts` (5 tests): centralized damage calc, Pulse Bolt nearest-target + pierce + knockback, Arc Orbit (2 blades) & Nova Burst unlocks/damage, Aegis Shield absorption + recharge over time + dash i-frames + Emergency Shield blast, and scattered Health Drops (`+25 HP` & `+5 Max HP`) + enemy bullet destruction (while player bolts leave drops intact).
+  - `tests/unit/xpAndUpgrades.test.ts` (3 tests): monotonic XP curve & multi-level queue, distinct 3-card rolls + `statPreview` + dependent weapon unlock gating, exact effects for all 18 upgrades (including `aegis_capacitor`, `nano_regenerator`, `flux_capacitor` + passive HP regen & `magnetizeAllXp`).
   - `tests/unit/enemiesAndWaves.test.ts` (3 tests): safe perimeter spawn distance (`>= 9u`) + 45-enemy cap, 8-minute phase schedule + boss warning/spawn timing, Sentry ranged wind-up & projectile firing.
   - `tests/unit/bossAndPersistence.test.ts` (2 tests): Reactor Warden Volley/Ground Pulse/Charge cycle bounded inside arena, corrupt `localStorage` recovery & save persistence.
-  - `tests/integration/gameLoop.test.ts` (3 tests): arena boundary clamping, pause/resume freeze, clean restart reset, accelerated boss Victory -> Results, and player death Defeat -> Results.
+  - `tests/integration/gameLoop.test.ts` (4 tests): initial 4-Scrapper + 3-Health-Pod setup, arena boundary clamping, pause/resume freeze, clean restart reset, Overdrive 15-kill surge + Elite 18-kill spawn, accelerated boss Victory -> Results, and player death Defeat -> Results.
 
 ### 3. Portrait Mobile Playwright E2E (`npx playwright test`)
 - **Result:** **1 / 1 E2E suite passed** (`390×844` portrait viewport, `hasTouch: true`, SwiftShader WebGL)

@@ -5,30 +5,34 @@ import { GameSimulation } from '../../src/gameplay/simulation';
 import { applyDamageToPlayer, calculateDamage } from '../../src/systems/combatSystem';
 import { applyUpgrade } from '../../src/systems/upgradeSystem';
 
-describe('Combat and Weapon Systems', () => {
+describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
   it('computes centralized damage cleanly', () => {
-    expect(calculateDamage(18, 1.0)).toBe(18);
-    expect(calculateDamage(18, 1.25)).toBe(23);
+    expect(calculateDamage(20, 1.0)).toBe(20);
+    expect(calculateDamage(20, 1.25)).toBe(25);
   });
 
-  it('fires Pulse Bolt at nearest enemy, pierces, and respects Twin Discharge spread', () => {
+  it('fires Pulse Bolt at nearest enemy, pierces, and applies knockback', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(101)
     });
     sim.startNewRun(101);
+    sim.enemies = []; // Clear opening squad for isolated target test
     applyUpgrade('piercing_core', sim.player, sim.weapons, sim.upgradeStacks);
     applyUpgrade('twin_discharge', sim.player, sim.weapons, sim.upgradeStacks);
 
     sim.enemies.push({
       id: 1,
       archetype: 'scrapper',
+      isElite: false,
       x: sim.player.x + 4,
       z: sim.player.z,
       vx: 0,
       vz: 0,
+      knockbackX: 0,
+      knockbackZ: 0,
       facingAngle: 0,
-      hp: 40,
-      maxHp: 40,
+      hp: 80,
+      maxHp: 80,
       speed: 0,
       contactDamage: 8,
       hitRadius: 0.6,
@@ -45,38 +49,44 @@ describe('Combat and Weapon Systems', () => {
       orbitHitCooldownTimer: 0
     });
 
-    // Step past initial 0.2s cooldown
     for (let i = 0; i < 8; i++) {
       sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false });
     }
 
-    expect(sim.projectiles.some((p) => p.fromPlayer)).toBe(true);
     const playerBolts = sim.projectiles.filter((p) => p.fromPlayer);
     expect(playerBolts.length).toBeGreaterThanOrEqual(1);
+    // Started with 2 pierce, pierced through the enemy once -> 1 remaining, and dealt knockback
     expect(playerBolts[0]?.remainingPierce).toBe(1);
+    expect(sim.enemies[0]!.hp).toBeLessThan(80);
+    expect(sim.enemies[0]!.x).toBeGreaterThan(sim.player.x + 4);
   });
 
-  it('unlocks and damages enemies with Arc Orbit and Nova Burst', () => {
+  it('unlocks and damages enemies with Arc Orbit (2 blades) and Nova Burst', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(202)
     });
     sim.startNewRun(202);
+    sim.enemies = [];
 
     applyUpgrade('orbit_shard', sim.player, sim.weapons, sim.upgradeStacks);
     applyUpgrade('nova_amplifier', sim.player, sim.weapons, sim.upgradeStacks);
     expect(sim.weapons.arcOrbit.unlocked).toBe(true);
+    expect(sim.weapons.arcOrbit.bladeCount).toBe(2);
     expect(sim.weapons.novaBurst.unlocked).toBe(true);
 
     sim.enemies.push({
       id: 55,
       archetype: 'bulwark',
+      isElite: false,
       x: sim.player.x + sim.weapons.arcOrbit.radius,
       z: sim.player.z,
       vx: 0,
       vz: 0,
+      knockbackX: 0,
+      knockbackZ: 0,
       facingAngle: 0,
-      hp: 100,
-      maxHp: 100,
+      hp: 150,
+      maxHp: 150,
       speed: 0,
       contactDamage: 0,
       hitRadius: 0.95,
@@ -100,31 +110,42 @@ describe('Combat and Weapon Systems', () => {
     }
 
     expect(sawNova).toBe(true);
-    expect(sim.enemies[0]!.hp).toBeLessThan(100);
+    expect(sim.enemies[0]!.hp).toBeLessThan(150);
   });
 
-  it('grants dash i-frames and triggers Emergency Shield once on lethal damage', () => {
+  it('absorbs hits with Aegis Shield first, recharges over time, and triggers Emergency Shield once', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(303)
     });
     sim.startNewRun(303);
+    sim.enemies = [];
 
-    // Dash grants temporary damage immunity
-    sim.step(0.02, { moveX: 1, moveZ: 0, dashPressed: true });
-    expect(sim.player.dashTimer).toBeGreaterThan(0);
-    const hitDuringDash = applyDamageToPlayer(sim.player, 50, []);
-    expect(hitDuringDash).toBe(false);
+    // Initial shield absorbs 15 dmg cleanly without touching HP
+    const events: ReturnType<GameSimulation['flushEvents']> = [];
+    expect(sim.player.shield).toBe(25);
+    applyDamageToPlayer(sim.player, 15, events);
+    expect(sim.player.shield).toBe(10);
     expect(sim.player.hp).toBe(100);
 
-    // Clear dash + i-frames and equip Emergency Shield
+    // Wait out recharge delay + recharge window
+    sim.player.invulnerableTimer = 0;
+    for (let i = 0; i < 160; i++) {
+      sim.step(0.05, { moveX: 0, moveZ: 0, dashPressed: false });
+    }
+    expect(sim.player.shield).toBe(25);
+
+    // Dash i-frames block damage
+    sim.step(0.02, { moveX: 1, moveZ: 0, dashPressed: true });
+    expect(sim.player.dashTimer).toBeGreaterThan(0);
+    expect(applyDamageToPlayer(sim.player, 50, [])).toBe(false);
+
+    // Emergency Shield saves from lethal overflow and heals to 40 HP
     sim.player.dashTimer = 0;
     sim.player.invulnerableTimer = 0;
     applyUpgrade('emergency_shield', sim.player, sim.weapons, sim.upgradeStacks);
 
-    const events: ReturnType<GameSimulation['flushEvents']> = [];
-    const saved = applyDamageToPlayer(sim.player, 999, events);
-    expect(saved).toBe(true);
-    expect(sim.player.hp).toBe(20);
+    applyDamageToPlayer(sim.player, 999, events);
+    expect(sim.player.hp).toBe(40);
     expect(sim.player.emergencyShieldUsed).toBe(true);
     expect(events.some((e) => e.type === 'emergency_shield')).toBe(true);
 
@@ -132,5 +153,60 @@ describe('Combat and Weapon Systems', () => {
     sim.player.invulnerableTimer = 0;
     applyDamageToPlayer(sim.player, 999, events);
     expect(sim.player.hp).toBe(0);
+  });
+
+  it('scatters health drops around the map and lets enemy bullets (but not player bolts) destroy them', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(350)
+    });
+    sim.startNewRun(350);
+
+    // Initial scattered health drops exist on run start
+    const initialRepairs = sim.arenaPickups.filter((p) => p.kind === 'repair');
+    expect(initialRepairs.length).toBeGreaterThanOrEqual(3);
+
+    // Collecting a health drop boosts Max HP +5 and heals +25 HP
+    sim.player.hp = 60;
+    const drop = sim.spawnArenaPickupForTest('repair', sim.player.x, sim.player.z);
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.player.maxHp).toBe(105);
+    expect(sim.player.hp).toBe(85);
+    expect(sim.arenaPickups.some((p) => p.id === drop.id)).toBe(false);
+
+    // Enemy bullet destroys scattered drop; player bullet does not
+    sim.enemies = [];
+    const targetDrop = sim.spawnArenaPickupForTest('repair', 5, 5);
+    sim.projectiles.push({
+      id: 9001,
+      fromPlayer: true,
+      x: 5,
+      z: 5,
+      vx: 0,
+      vz: 0,
+      radius: 0.3,
+      damage: 20,
+      remainingLife: 1.0,
+      remainingPierce: 0,
+      hitEnemyIds: []
+    });
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.arenaPickups.some((p) => p.id === targetDrop.id)).toBe(true);
+
+    sim.projectiles.push({
+      id: 9002,
+      fromPlayer: false,
+      x: 5,
+      z: 5,
+      vx: 0,
+      vz: 0,
+      radius: 0.3,
+      damage: 10,
+      remainingLife: 1.0,
+      remainingPierce: 0,
+      hitEnemyIds: []
+    });
+    const evs = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.arenaPickups.some((p) => p.id === targetDrop.id)).toBe(false);
+    expect(evs.some((e) => e.type === 'pickup_destroyed')).toBe(true);
   });
 });

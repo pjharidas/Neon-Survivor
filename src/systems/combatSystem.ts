@@ -1,6 +1,8 @@
-import { ARENA_CONFIG, PLAYER_CONFIG } from '../data/config';
+import { ARENA_CONFIG, PLAYER_CONFIG, SIMULATION_CONFIG } from '../data/config';
 import { WEAPON_DEFAULTS } from '../data/weapons';
+import type { RngSource } from '../core/rng';
 import type {
+  ArenaPickup,
   BossEntity,
   EnemyEntity,
   PlayerState,
@@ -15,7 +17,9 @@ export interface CombatContext {
   enemies: EnemyEntity[];
   boss: BossEntity | null;
   projectiles: ProjectileEntity[];
+  arenaPickups?: ArenaPickup[];
   events: SimEvent[];
+  rng?: RngSource;
   nextId: () => number;
   lastPulseTargetId: number | null;
   onEnemyKilled: (enemy: EnemyEntity) => void;
@@ -26,22 +30,110 @@ export function calculateDamage(rawDamage: number, damageMultiplier: number): nu
   return Math.max(1, Math.round(rawDamage * damageMultiplier));
 }
 
+function rollHitDamage(
+  rawDamage: number,
+  player: PlayerState,
+  rng?: RngSource
+): { amount: number; isCrit: boolean } {
+  const base = calculateDamage(rawDamage, player.damageMultiplier);
+  if (rng && rng.next() < player.critChance) {
+    return {
+      amount: Math.max(1, Math.round(base * player.critMultiplier)),
+      isCrit: true
+    };
+  }
+  return { amount: base, isCrit: false };
+}
+
+function applyKnockback(
+  enemy: EnemyEntity,
+  fromX: number,
+  fromZ: number,
+  force: number
+): void {
+  if (force <= 0) return;
+  const dx = enemy.x - fromX;
+  const dz = enemy.z - fromZ;
+  const dist = Math.hypot(dx, dz) || 0.001;
+  const resist = enemy.archetype === 'bulwark' ? 0.35 : enemy.isElite ? 0.5 : 1.0;
+  enemy.knockbackX += (dx / dist) * force * resist;
+  enemy.knockbackZ += (dz / dist) * force * resist;
+}
+
+export function triggerRadialBlast(
+  x: number,
+  z: number,
+  radius: number,
+  rawDamage: number,
+  knockbackForce: number,
+  ctx: Pick<
+    CombatContext,
+    'player' | 'enemies' | 'boss' | 'events' | 'rng' | 'onEnemyKilled' | 'onBossDefeated'
+  >
+): void {
+  const dmg = calculateDamage(rawDamage, ctx.player.damageMultiplier);
+  for (let i = ctx.enemies.length - 1; i >= 0; i--) {
+    const enemy = ctx.enemies[i];
+    if (!enemy || enemy.hp <= 0) continue;
+    const dist = Math.hypot(enemy.x - x, enemy.z - z);
+    if (dist <= radius + enemy.hitRadius * 0.5) {
+      applyKnockback(enemy, x, z, knockbackForce);
+      damageEnemy(ctx, enemy, dmg, false);
+    }
+  }
+  if (ctx.boss && ctx.boss.active && ctx.boss.hp > 0) {
+    const dist = Math.hypot(ctx.boss.x - x, ctx.boss.z - z);
+    if (dist <= radius + ctx.boss.hitRadius) {
+      damageBoss(ctx, ctx.boss, dmg, false);
+    }
+  }
+}
+
 export function applyDamageToPlayer(
   player: PlayerState,
   amount: number,
-  events: SimEvent[]
+  events: SimEvent[],
+  onEmergencyShieldBlast?: () => void
 ): boolean {
   if (player.hp <= 0) return false;
   if (player.dashTimer > 0 || player.invulnerableTimer > 0) return false;
 
-  const nextHp = player.hp - amount;
+  const reducedAmount = Math.max(1, Math.round(amount * (1 - player.damageReduction)));
+  player.shieldDelayTimer = player.shieldRechargeDelay;
+
+  let remainingDamage = reducedAmount;
+  if (player.shield > 0) {
+    const absorbed = Math.min(player.shield, remainingDamage);
+    player.shield = Math.max(0, player.shield - absorbed);
+    remainingDamage -= absorbed;
+    if (player.shield === 0) {
+      events.push({ type: 'shield_break', x: player.x, z: player.z });
+    }
+  }
+
+  if (remainingDamage <= 0) {
+    player.invulnerableTimer = PLAYER_CONFIG.hitInvulnerabilityDuration * 0.6;
+    player.hitFlashTimer = 0.1;
+    events.push({
+      type: 'damage_number',
+      x: player.x,
+      z: player.z,
+      amount: reducedAmount,
+      isCrit: false,
+      isPlayer: true
+    });
+    return true;
+  }
+
+  const nextHp = player.hp - remainingDamage;
   if (nextHp <= 0 && player.emergencyShieldAvailable && !player.emergencyShieldUsed) {
     player.emergencyShieldAvailable = false;
     player.emergencyShieldUsed = true;
-    player.hp = Math.min(player.maxHp, 20);
-    player.invulnerableTimer = 1.25;
+    player.hp = Math.min(player.maxHp, 40);
+    player.invulnerableTimer = 1.5;
     player.hitFlashTimer = 0.25;
     events.push({ type: 'emergency_shield', x: player.x, z: player.z });
+    onEmergencyShieldBlast?.();
     return true;
   }
 
@@ -49,6 +141,14 @@ export function applyDamageToPlayer(
   player.invulnerableTimer = PLAYER_CONFIG.hitInvulnerabilityDuration;
   player.hitFlashTimer = 0.16;
   events.push({ type: 'player_hit', x: player.x, z: player.z });
+  events.push({
+    type: 'damage_number',
+    x: player.x,
+    z: player.z,
+    amount: remainingDamage,
+    isCrit: false,
+    isPlayer: true
+  });
   return true;
 }
 
@@ -67,7 +167,6 @@ function selectNearestTarget(
   for (const enemy of enemies) {
     if (enemy.hp <= 0) continue;
     const dist = Math.hypot(enemy.x - player.x, enemy.z - player.z);
-    // Small 10% stickiness bonus prevents frame-to-frame target jitter
     const effective = enemy.id === previousTargetId ? dist * 0.9 : dist;
     if (dist <= range && effective < bestDist) {
       bestDist = effective;
@@ -92,23 +191,45 @@ function selectNearestTarget(
 }
 
 function damageEnemy(
-  ctx: CombatContext,
+  ctx: Pick<CombatContext, 'events' | 'onEnemyKilled'>,
   enemy: EnemyEntity,
-  amount: number
+  amount: number,
+  isCrit: boolean
 ): void {
   enemy.hp -= amount;
   enemy.hitFlashTimer = 0.1;
   ctx.events.push({ type: 'enemy_hit', x: enemy.x, z: enemy.z, isBoss: false });
+  ctx.events.push({
+    type: 'damage_number',
+    x: enemy.x,
+    z: enemy.z,
+    amount,
+    isCrit,
+    isPlayer: false
+  });
   if (enemy.hp <= 0) {
     ctx.onEnemyKilled(enemy);
   }
 }
 
-function damageBoss(ctx: CombatContext, boss: BossEntity, amount: number): void {
+function damageBoss(
+  ctx: Pick<CombatContext, 'events' | 'onBossDefeated'>,
+  boss: BossEntity,
+  amount: number,
+  isCrit: boolean
+): void {
   if (!boss.active || boss.defeated) return;
   boss.hp = Math.max(0, boss.hp - amount);
   boss.hitFlashTimer = 0.08;
   ctx.events.push({ type: 'enemy_hit', x: boss.x, z: boss.z, isBoss: true });
+  ctx.events.push({
+    type: 'damage_number',
+    x: boss.x,
+    z: boss.z,
+    amount,
+    isCrit,
+    isPlayer: false
+  });
   if (boss.hp <= 0) {
     boss.defeated = true;
     boss.active = false;
@@ -117,11 +238,17 @@ function damageBoss(ctx: CombatContext, boss: BossEntity, amount: number): void 
 }
 
 export function updateCombat(dt: number, ctx: CombatContext): number | null {
-  const { player, weapons, enemies, boss, projectiles, events } = ctx;
+  const { player, weapons, enemies, boss, projectiles, arenaPickups, events, rng } = ctx;
+  const overdriveScale =
+    player.overdriveTimer > 0 ? SIMULATION_CONFIG.overdriveAttackRateMultiplier : 1.0;
+  const rateScale = overdriveScale * player.globalRechargeMultiplier;
 
   // 1. Pulse Bolt automatic targeting & firing
   if (weapons.pulseBolt.unlocked) {
-    weapons.pulseBolt.cooldownTimer = Math.max(0, weapons.pulseBolt.cooldownTimer - dt);
+    weapons.pulseBolt.cooldownTimer = Math.max(
+      0,
+      weapons.pulseBolt.cooldownTimer - dt * rateScale
+    );
     if (weapons.pulseBolt.cooldownTimer <= 0) {
       const target = selectNearestTarget(
         player,
@@ -137,7 +264,6 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         const baseAngle = Math.atan2(target.x - player.x, target.z - player.z);
         const count = weapons.pulseBolt.projectileCount;
         const spread = WEAPON_DEFAULTS.pulseBolt.spreadRadians;
-        const dmg = calculateDamage(weapons.pulseBolt.damage, player.damageMultiplier);
 
         for (let i = 0; i < count; i++) {
           const offset = count > 1 ? (i - (count - 1) / 2) * spread : 0;
@@ -152,8 +278,8 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
             vx: dirX * weapons.pulseBolt.projectileSpeed,
             vz: dirZ * weapons.pulseBolt.projectileSpeed,
             radius: WEAPON_DEFAULTS.pulseBolt.projectileRadius,
-            damage: dmg,
-            remainingLife: 1.35,
+            damage: weapons.pulseBolt.damage,
+            remainingLife: 1.4,
             remainingPierce: weapons.pulseBolt.pierce,
             hitEnemyIds: []
           });
@@ -167,9 +293,8 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
   // 2. Arc Orbit rotating blades
   if (weapons.arcOrbit.unlocked && weapons.arcOrbit.bladeCount > 0) {
     const orbit = weapons.arcOrbit;
-    orbit.angle = (orbit.angle + orbit.angularSpeed * dt) % (Math.PI * 2);
+    orbit.angle = (orbit.angle + orbit.angularSpeed * rateScale * dt) % (Math.PI * 2);
     const bladeHitRadius = WEAPON_DEFAULTS.arcOrbit.hitRadius;
-    const dmg = calculateDamage(orbit.damage, player.damageMultiplier);
 
     for (let b = 0; b < orbit.bladeCount; b++) {
       const a = orbit.angle + (b / orbit.bladeCount) * Math.PI * 2;
@@ -182,7 +307,9 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         const dist = Math.hypot(enemy.x - bx, enemy.z - bz);
         if (dist <= enemy.hitRadius + bladeHitRadius) {
           enemy.orbitHitCooldownTimer = WEAPON_DEFAULTS.arcOrbit.perTargetCooldown;
-          damageEnemy(ctx, enemy, dmg);
+          applyKnockback(enemy, player.x, player.z, WEAPON_DEFAULTS.arcOrbit.knockbackForce);
+          const hit = rollHitDamage(orbit.damage, player, rng);
+          damageEnemy(ctx, enemy, hit.amount, hit.isCrit);
         }
       }
 
@@ -190,7 +317,8 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         const dist = Math.hypot(boss.x - bx, boss.z - bz);
         if (dist <= boss.hitRadius + bladeHitRadius) {
           boss.orbitHitCooldownTimer = WEAPON_DEFAULTS.arcOrbit.perTargetCooldown;
-          damageBoss(ctx, boss, dmg);
+          const hit = rollHitDamage(orbit.damage, player, rng);
+          damageBoss(ctx, boss, hit.amount, hit.isCrit);
         }
       }
     }
@@ -199,7 +327,7 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
   // 3. Nova Burst area pulse when enemies are in range
   if (weapons.novaBurst.unlocked) {
     const nova = weapons.novaBurst;
-    nova.cooldownTimer = Math.max(0, nova.cooldownTimer - dt);
+    nova.cooldownTimer = Math.max(0, nova.cooldownTimer - dt * rateScale);
     if (nova.cooldownTimer <= 0) {
       let hasThreat = false;
       for (const enemy of enemies) {
@@ -216,7 +344,6 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
 
       if (hasThreat) {
         nova.cooldownTimer = nova.cooldown;
-        const dmg = calculateDamage(nova.damage, player.damageMultiplier);
         events.push({ type: 'nova_burst', x: player.x, z: player.z, radius: nova.radius });
 
         for (let i = enemies.length - 1; i >= 0; i--) {
@@ -224,14 +351,17 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
           if (!enemy || enemy.hp <= 0) continue;
           const dist = Math.hypot(enemy.x - player.x, enemy.z - player.z);
           if (dist <= nova.radius + enemy.hitRadius * 0.5) {
-            damageEnemy(ctx, enemy, dmg);
+            applyKnockback(enemy, player.x, player.z, WEAPON_DEFAULTS.novaBurst.knockbackForce);
+            const hit = rollHitDamage(nova.damage, player, rng);
+            damageEnemy(ctx, enemy, hit.amount, hit.isCrit);
           }
         }
 
         if (boss && boss.active && boss.hp > 0) {
           const dist = Math.hypot(boss.x - player.x, boss.z - player.z);
           if (dist <= nova.radius + boss.hitRadius) {
-            damageBoss(ctx, boss, dmg);
+            const hit = rollHitDamage(nova.damage, player, rng);
+            damageBoss(ctx, boss, hit.amount, hit.isCrit);
           }
         }
       }
@@ -266,7 +396,14 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         const dist = Math.hypot(enemy.x - proj.x, enemy.z - proj.z);
         if (dist <= enemy.hitRadius + proj.radius) {
           proj.hitEnemyIds.push(enemy.id);
-          damageEnemy(ctx, enemy, proj.damage);
+          applyKnockback(
+            enemy,
+            proj.x - proj.vx * 0.05,
+            proj.z - proj.vz * 0.05,
+            WEAPON_DEFAULTS.pulseBolt.knockbackForce
+          );
+          const hit = rollHitDamage(proj.damage, player, rng);
+          damageEnemy(ctx, enemy, hit.amount, hit.isCrit);
           if (proj.remainingPierce > 0) {
             proj.remainingPierce -= 1;
           } else {
@@ -280,7 +417,8 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         const dist = Math.hypot(boss.x - proj.x, boss.z - proj.z);
         if (dist <= boss.hitRadius + proj.radius) {
           proj.hitEnemyIds.push(-999);
-          damageBoss(ctx, boss, proj.damage);
+          const hit = rollHitDamage(proj.damage, player, rng);
+          damageBoss(ctx, boss, hit.amount, hit.isCrit);
           if (proj.remainingPierce > 0) {
             proj.remainingPierce -= 1;
           } else {
@@ -293,10 +431,35 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         projectiles.splice(i, 1);
       }
     } else {
+      // Hostile projectile vs scattered ArenaPickups (enemy bullets destroy health/arena drops!)
+      let hitPickup = false;
+      if (arenaPickups && arenaPickups.length > 0) {
+        for (let pIdx = arenaPickups.length - 1; pIdx >= 0; pIdx--) {
+          const drop = arenaPickups[pIdx];
+          if (!drop) continue;
+          const distToDrop = Math.hypot(drop.x - proj.x, drop.z - proj.z);
+          if (distToDrop <= proj.radius + 0.68) {
+            events.push({
+              type: 'pickup_destroyed',
+              kind: drop.kind,
+              x: drop.x,
+              z: drop.z
+            });
+            arenaPickups.splice(pIdx, 1);
+            projectiles.splice(i, 1);
+            hitPickup = true;
+            break;
+          }
+        }
+      }
+      if (hitPickup) continue;
+
       // Hostile projectile vs Player
       const dist = Math.hypot(player.x - proj.x, player.z - proj.z);
       if (dist <= PLAYER_CONFIG.hitRadius + proj.radius) {
-        applyDamageToPlayer(player, proj.damage, events);
+        applyDamageToPlayer(player, proj.damage, events, () => {
+          triggerRadialBlast(player.x, player.z, 6.0, 60, 6.5, ctx);
+        });
         projectiles.splice(i, 1);
       }
     }

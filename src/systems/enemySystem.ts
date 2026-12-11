@@ -41,7 +41,6 @@ export function pickSafePerimeterPoint(
     }
   }
 
-  // Deterministic farthest corner fallback
   const fx = player.x >= 0 ? -edge : edge;
   const fz = player.z >= 0 ? -edge : edge;
   return { x: fx, z: fz };
@@ -55,7 +54,8 @@ export function spawnEnemy(
   archetype: EnemyArchetype,
   hpScale = 1,
   damageScale = 1,
-  events?: SimEvent[]
+  events?: SimEvent[],
+  isElite = false
 ): EnemyEntity | null {
   if (enemies.length >= SIMULATION_CONFIG.normalEnemyCap) {
     return null;
@@ -63,24 +63,30 @@ export function spawnEnemy(
 
   const def = ENEMY_DEFINITIONS[archetype];
   const pos = pickSafePerimeterPoint(rng, player);
-  const maxHp = Math.round(def.maxHp * hpScale);
+  const eliteHpMult = isElite ? 2.2 : 1.0;
+  const eliteSpeedMult = isElite ? 1.2 : 1.0;
+  const eliteRewardMult = isElite ? 3 : 1;
+  const maxHp = Math.round(def.maxHp * hpScale * eliteHpMult);
   const angleToPlayer = Math.atan2(player.x - pos.x, player.z - pos.z);
 
   const entity: EnemyEntity = {
     id: nextId(),
     archetype,
+    isElite,
     x: pos.x,
     z: pos.z,
     vx: 0,
     vz: 0,
+    knockbackX: 0,
+    knockbackZ: 0,
     facingAngle: angleToPlayer,
     hp: maxHp,
     maxHp,
-    speed: def.speed,
+    speed: def.speed * eliteSpeedMult,
     contactDamage: def.contactDamage,
-    hitRadius: def.hitRadius,
-    xpReward: def.xpReward,
-    scoreReward: def.scoreReward,
+    hitRadius: def.hitRadius * (isElite ? 1.25 : 1.0),
+    xpReward: def.xpReward * eliteRewardMult,
+    scoreReward: def.scoreReward * eliteRewardMult,
     damageScale,
     hitFlashTimer: 0,
     spawnFlashTimer: 0.35,
@@ -94,6 +100,9 @@ export function spawnEnemy(
 
   enemies.push(entity);
   events?.push({ type: 'enemy_spawn', x: pos.x, z: pos.z, archetype });
+  if (isElite) {
+    events?.push({ type: 'elite_spawn', x: pos.x, z: pos.z });
+  }
   return entity;
 }
 
@@ -104,9 +113,11 @@ export function updateEnemies(
   enemies: EnemyEntity[],
   projectiles: ProjectileEntity[],
   events: SimEvent[],
-  nextId: () => number
+  nextId: () => number,
+  onEmergencyShieldBlast?: () => void
 ): void {
   const limit = ARENA_CONFIG.playableHalfExtent;
+  const kbDecay = Math.exp(-8.5 * dt);
 
   for (let i = 0; i < enemies.length; i++) {
     const enemy = enemies[i];
@@ -128,7 +139,6 @@ export function updateEnemies(
     let moveZ = dirZ;
 
     if (enemy.archetype === 'needle') {
-      // Fast flanker weaves laterally while closing distance
       const perpX = -dirZ;
       const perpZ = dirX;
       const curve = Math.sin(elapsedSeconds * 4.2 + enemy.phaseOffset) * 0.52;
@@ -167,7 +177,6 @@ export function updateEnemies(
           moveX = -dirX;
           moveZ = -dirZ;
         } else if (distToPlayer <= pref + 1.2) {
-          // Strafe gently around preferred range
           moveX = -dirZ * 0.45;
           moveZ = dirX * 0.45;
         }
@@ -180,7 +189,6 @@ export function updateEnemies(
       }
     }
 
-    // Soft separation steering so swarms spread naturally instead of stacking on one point
     let sepX = 0;
     let sepZ = 0;
     for (let j = 0; j < enemies.length; j++) {
@@ -211,14 +219,15 @@ export function updateEnemies(
       enemy.vz = 0;
     }
 
-    enemy.x = Math.max(-limit, Math.min(limit, enemy.x + enemy.vx * dt));
-    enemy.z = Math.max(-limit, Math.min(limit, enemy.z + enemy.vz * dt));
+    enemy.x = Math.max(-limit, Math.min(limit, enemy.x + (enemy.vx + enemy.knockbackX) * dt));
+    enemy.z = Math.max(-limit, Math.min(limit, enemy.z + (enemy.vz + enemy.knockbackZ) * dt));
+    enemy.knockbackX *= kbDecay;
+    enemy.knockbackZ *= kbDecay;
 
-    // Contact damage check
     const postDist = Math.hypot(player.x - enemy.x, player.z - enemy.z);
     if (postDist <= PLAYER_CONFIG.hitRadius + enemy.hitRadius) {
       const dmg = Math.round(enemy.contactDamage * enemy.damageScale);
-      applyDamageToPlayer(player, dmg, events);
+      applyDamageToPlayer(player, dmg, events, onEmergencyShieldBlast);
     }
   }
 }

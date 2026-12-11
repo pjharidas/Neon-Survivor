@@ -8,14 +8,22 @@ export const ARENA_CONFIG = {
 
 export const PLAYER_CONFIG = {
   maxHp: 100,
-  moveSpeed: 5.0,
+  baseMaxShield: 25,
+  baseShieldRechargeRate: 6.0,
+  baseShieldRechargeDelay: 4.0,
+  moveSpeed: 5.4,
   hitRadius: 0.55,
-  pickupRadius: 1.6,
-  dashCooldown: 1.8,
-  dashDuration: 0.18,
-  dashSpeed: 15.5,
+  pickupRadius: 2.0,
+  dashCooldown: 1.5,
+  dashDuration: 0.2,
+  dashSpeed: 16.5,
+  dashBurstRadius: 2.6,
+  dashBurstDamage: 12,
+  dashBurstKnockback: 3.0,
   hitInvulnerabilityDuration: 0.45,
-  baseDamageMultiplier: 1.0
+  baseDamageMultiplier: 1.0,
+  baseCritChance: 0.15,
+  baseCritMultiplier: 1.75
 } as const;
 
 export const SIMULATION_CONFIG = {
@@ -24,7 +32,17 @@ export const SIMULATION_CONFIG = {
   hudSnapshotIntervalSeconds: 1 / 15,
   bossWarningSecondsBeforeSpawn: 10,
   bossSpawnTimeSeconds: 420,
-  targetRunSeconds: 480
+  targetRunSeconds: 480,
+  comboDecaySeconds: 3.5,
+  overdriveKillInterval: 15,
+  overdriveDurationSeconds: 4.5,
+  overdriveAttackRateMultiplier: 1.35,
+  eliteKillInterval: 18,
+  periodicPickupIntervalSeconds: 40,
+  pickupLifetimeSeconds: 28,
+  initialHealthDropCount: 3,
+  maxHealthDropsOnMap: 4,
+  healthDropRespawnSeconds: 20
 } as const;
 
 export const SCORE_CONFIG = {

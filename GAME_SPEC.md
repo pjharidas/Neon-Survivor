@@ -13,12 +13,14 @@
 
 ## Player Baseline (`src/data/config.ts`)
 - **Max Health:** 100
-- **Move Speed:** 5.0 u/s
-- **Base Damage Multiplier:** 1.0
-- **Pickup / Magnet Radius:** 1.6 u
-- **Dash:** 1.8 s cooldown, 0.18 s duration, 15.5 u/s burst speed, invulnerable during dash
+- **Aegis Energy Shield:** 25 base max shield; absorbs hits before HP and recharges automatically over time (`6.0/s` after `4.0s` delay)
+- **Move Speed:** 5.4 u/s
+- **Base Damage Multiplier:** 1.0 | **Crit Chance:** 15% (`1.75×` damage)
+- **Pickup / Magnet Radius:** 2.0 u
+- **Dash:** 1.5 s cooldown, 0.2 s duration, 16.5 u/s burst speed, invulnerable + radial kinetic shockwave
 - **Hit Invulnerability:** 0.45 s after taking damage
 - **Starting Weapon:** Pulse Bolt (Level 1)
+- **Scattered Arena Drops & Elites:** 3 initial scattered **Health Pods** (`+25 HP` & `+5 Max HP`) + periodic spawns; **hostile enemy/boss bullets destroy scattered drops on impact**. Kill streaks trigger **Overdrive** (`+35%` fire rate every 15 kills), and **Elites** spawn every 18 kills dropping XP + Magnet/Overdrive/Health pickups.
 
 ## Enemy Roster (`src/data/enemies.ts`)
 | Archetype | Unlock Time | HP | Speed | Contact / Attack Damage | Behaviour |
@@ -36,22 +38,25 @@
 2. **Arc Orbit (Unlockable via Orbit Shard):** `2.2u` orbit radius, `24` dmg, `1.0s` per-target hit cooldown. Upgradable for blade count (max 5), radius, and damage.
 3. **Nova Burst (Unlockable via Nova Amplifier):** Triggers when >=1 enemy is inside radius (`4.0u`), `35` dmg, `5.0s` cooldown. Upgradable for damage, radius, and cooldown.
 
-## Upgrade Pool (`src/data/upgrades.ts`) — 15 Upgrades
-1. **Overcharge:** Pulse Bolt damage +20%
-2. **Rapid Cycling:** Pulse Bolt fire interval -12% (min 0.2s)
-3. **Piercing Core:** Pulse Bolt pierces +1 enemy
-4. **Twin Discharge:** Pulse Bolt fires +1 bolt with spread
-5. **Orbit Shard:** Unlock Arc Orbit / +1 orbiting blade (max 5)
-6. **Wide Orbit:** Arc Orbit radius +20% (requires Arc Orbit)
-7. **Volatile Orbit:** Arc Orbit damage +20% (requires Arc Orbit)
-8. **Nova Amplifier:** Unlock Nova Burst / Nova Burst damage +25%
-9. **Expanded Wave:** Nova Burst radius +20% (requires Nova Burst)
-10. **Quick Recharge:** Nova Burst cooldown -15% (requires Nova Burst, min 1.5s)
-11. **Reinforced Plating:** Max HP +20 and heal 20 immediately
-12. **Kinetic Servos:** Movement speed +10%
-13. **Energy Magnet:** Pickup attraction radius +50%
-14. **Emergency Shield:** Once per run, prevent a lethal hit and restore 20 HP (max 1)
-15. **Scavenger Protocol:** XP gained +15%
+## Upgrade Pool (`src/data/upgrades.ts`) — 18 Upgrades
+1. **Overcharge:** Pulse Bolt damage +35%
+2. **Rapid Cycling:** Pulse Bolt fire interval -22% (min 0.14s)
+3. **Piercing Core:** Pulse Bolt pierces +2 enemies & +15% bolt speed
+4. **Twin Discharge:** Pulse Bolt fires +1 bolt & +10% damage
+5. **Orbit Shard:** Unlock Arc Orbit (2 blades) / +1 orbiting blade & +15% spin (max 6)
+6. **Wide Orbit:** Arc Orbit radius +25% & +20% spin speed (requires Arc Orbit)
+7. **Volatile Orbit:** Arc Orbit damage +35% (requires Arc Orbit)
+8. **Nova Amplifier:** Unlock Nova Burst / Nova Burst damage +40%
+9. **Expanded Wave:** Nova Burst radius +30% (requires Nova Burst)
+10. **Quick Recharge:** Nova Burst cooldown -25% (requires Nova Burst, min 1.1s)
+11. **Reinforced Plating:** Max HP +30, heal 35 immediately & +8% damage reduction
+12. **Kinetic Servos:** Movement speed +16% & Dash cooldown -18%
+13. **Energy Magnet:** Pickup attraction radius +75%
+14. **Emergency Shield:** Once per run, prevent a lethal hit, restore 40 HP & trigger shockwave blast
+15. **Scavenger Protocol:** XP gained +30% & global damage +10%
+16. **Aegis Capacitor:** Max Shield +25 & Shield recharges 35% faster over time
+17. **Nano Regenerator:** Passively regenerate +2.5 HP/sec continuously over time
+18. **Flux Capacitor:** All weapon, dash & shield recharges run +20% faster
 
 ## Wave Timeline (`src/data/waves.ts`)
 - `0:00–1:00` Warm-up (Scrappers)

@@ -4,9 +4,9 @@ import { SeededRng } from '../../src/core/rng';
 import { UPGRADE_POOL } from '../../src/data/upgrades';
 import { GameSimulation } from '../../src/gameplay/simulation';
 import { applyUpgrade, rollUpgradeChoices } from '../../src/systems/upgradeSystem';
-import { updateXpPickups, xpRequiredForLevel } from '../../src/systems/xpSystem';
+import { magnetizeAllXp, updateXpPickups, xpRequiredForLevel } from '../../src/systems/xpSystem';
 
-describe('XP and All 15 Upgrades', () => {
+describe('XP, Magnet Vacuum, and All 18 Upgrades', () => {
   it('increases XP requirements monotonically and queues multi-level pickups safely', () => {
     expect(xpRequiredForLevel(2)).toBeGreaterThan(xpRequiredForLevel(1));
     expect(xpRequiredForLevel(5)).toBeGreaterThan(xpRequiredForLevel(4));
@@ -30,7 +30,6 @@ describe('XP and All 15 Upgrades', () => {
     expect(sim.pendingLevelUps).toBeGreaterThanOrEqual(2);
     expect(events.filter((e) => e.type === 'level_up').length).toBeGreaterThanOrEqual(2);
 
-    // First upgrade pick stays in LEVEL_UP until queued level-ups are resolved
     sim.chooseUpgrade(0);
     expect(sim.state).toBe('LEVEL_UP');
     while (sim.state === 'LEVEL_UP') {
@@ -39,22 +38,23 @@ describe('XP and All 15 Upgrades', () => {
     expect(sim.state).toBe('PLAYING');
   });
 
-  it('never rolls duplicate upgrade choices and gates dependent weapon upgrades', () => {
+  it('never rolls duplicate upgrade choices, shows stat previews, and gates dependent weapon upgrades', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(505)
     });
     sim.startNewRun(505);
 
     const rng = new SeededRng(505);
-    const initialRoll = rollUpgradeChoices(rng, sim.upgradeStacks, sim.weapons, 3);
+    const initialRoll = rollUpgradeChoices(rng, sim.upgradeStacks, sim.weapons, sim.player, 3);
     expect(initialRoll.length).toBe(3);
     expect(new Set(initialRoll.map((u) => u.id)).size).toBe(3);
     expect(initialRoll.some((u) => u.requiresWeapon === 'arcOrbit')).toBe(false);
     expect(initialRoll.some((u) => u.requiresWeapon === 'novaBurst')).toBe(false);
+    expect(initialRoll.every((u) => u.statPreview.length > 0)).toBe(true);
   });
 
-  it('applies exact effects for all 15 required upgrades', () => {
-    expect(UPGRADE_POOL.length).toBeGreaterThanOrEqual(15);
+  it('applies exact effects for all 18 upgrades including recharge-over-time upgrades', () => {
+    expect(UPGRADE_POOL.length).toBe(18);
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(606)
     });
@@ -67,64 +67,83 @@ describe('XP and All 15 Upgrades', () => {
     const basePickup = sim.player.pickupRadius;
 
     expect(applyUpgrade('overcharge', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.weapons.pulseBolt.damage).toBeCloseTo(basePulseDmg * 1.2, 1);
+    expect(sim.weapons.pulseBolt.damage).toBeCloseTo(basePulseDmg * 1.35, 1);
 
     expect(applyUpgrade('rapid_cycling', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.weapons.pulseBolt.interval).toBeCloseTo(basePulseInt * 0.88, 3);
+    expect(sim.weapons.pulseBolt.interval).toBeCloseTo(basePulseInt * 0.78, 3);
 
     expect(applyUpgrade('piercing_core', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.weapons.pulseBolt.pierce).toBe(1);
+    expect(sim.weapons.pulseBolt.pierce).toBe(2);
 
     expect(applyUpgrade('twin_discharge', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.weapons.pulseBolt.projectileCount).toBe(2);
 
     expect(applyUpgrade('orbit_shard', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.weapons.arcOrbit.unlocked).toBe(true);
-    expect(sim.weapons.arcOrbit.bladeCount).toBe(1);
+    expect(sim.weapons.arcOrbit.bladeCount).toBe(2);
 
     const baseOrbitRadius = sim.weapons.arcOrbit.radius;
     const baseOrbitDmg = sim.weapons.arcOrbit.damage;
     expect(applyUpgrade('wide_orbit', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.weapons.arcOrbit.radius).toBeCloseTo(baseOrbitRadius * 1.2, 2);
+    expect(sim.weapons.arcOrbit.radius).toBeCloseTo(baseOrbitRadius * 1.25, 2);
 
     expect(applyUpgrade('volatile_orbit', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.weapons.arcOrbit.damage).toBeCloseTo(baseOrbitDmg * 1.2, 1);
+    expect(sim.weapons.arcOrbit.damage).toBeCloseTo(baseOrbitDmg * 1.35, 1);
 
     expect(applyUpgrade('nova_amplifier', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.weapons.novaBurst.unlocked).toBe(true);
     const baseNovaDmg = sim.weapons.novaBurst.damage;
     expect(applyUpgrade('nova_amplifier', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.weapons.novaBurst.damage).toBeCloseTo(baseNovaDmg * 1.25, 1);
+    expect(sim.weapons.novaBurst.damage).toBeCloseTo(baseNovaDmg * 1.4, 1);
 
     const baseNovaRadius = sim.weapons.novaBurst.radius;
     const baseNovaCd = sim.weapons.novaBurst.cooldown;
     expect(applyUpgrade('expanded_wave', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.weapons.novaBurst.radius).toBeCloseTo(baseNovaRadius * 1.2, 2);
+    expect(sim.weapons.novaBurst.radius).toBeCloseTo(baseNovaRadius * 1.3, 2);
 
     expect(applyUpgrade('quick_recharge', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.weapons.novaBurst.cooldown).toBeCloseTo(baseNovaCd * 0.85, 2);
+    expect(sim.weapons.novaBurst.cooldown).toBeCloseTo(baseNovaCd * 0.75, 2);
 
     sim.player.hp = 60;
     expect(applyUpgrade('reinforced_plating', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.player.maxHp).toBe(baseHp + 20);
-    expect(sim.player.hp).toBe(80);
+    expect(sim.player.maxHp).toBe(baseHp + 30);
+    expect(sim.player.hp).toBe(95);
+    expect(sim.player.damageReduction).toBeCloseTo(0.08, 2);
 
     expect(applyUpgrade('kinetic_servos', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.player.speed).toBeCloseTo(baseSpeed * 1.1, 2);
+    expect(sim.player.speed).toBeCloseTo(baseSpeed * 1.16, 2);
 
     expect(applyUpgrade('energy_magnet', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.player.pickupRadius).toBeCloseTo(basePickup * 1.5, 2);
+    expect(sim.player.pickupRadius).toBeCloseTo(basePickup * 1.75, 2);
 
     expect(applyUpgrade('emergency_shield', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.emergencyShieldAvailable).toBe(true);
 
     expect(applyUpgrade('scavenger_protocol', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.player.xpMultiplier).toBeCloseTo(1.15, 2);
+    expect(sim.player.xpMultiplier).toBeCloseTo(1.3, 2);
 
-    // Verify scavenger protocol boosts collected XP (+15%)
-    const frags = [{ id: 1, x: sim.player.x, z: sim.player.z, value: 10, bobOffset: 0, magnetized: true }];
+    // 3 Recharge-Over-Time upgrades
+    expect(applyUpgrade('aegis_capacitor', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.maxShield).toBe(50);
+    expect(sim.player.shield).toBe(50);
+
+    expect(applyUpgrade('nano_regenerator', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.hpRegenPerSec).toBeCloseTo(2.5, 2);
+
+    expect(applyUpgrade('flux_capacitor', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.globalRechargeMultiplier).toBeCloseTo(1.2, 2);
+
+    // Verify passive HP regeneration over time ticks upward
+    sim.player.hp = 70;
+    sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.player.hp).toBeGreaterThan(70);
+
+    // Verify Scavenger Protocol boosts collected XP and magnetizeAllXp flags fragments
+    const frags = [{ id: 1, x: sim.player.x, z: sim.player.z, value: 10, bobOffset: 0, magnetized: false }];
+    magnetizeAllXp(frags);
+    expect(frags[0]!.magnetized).toBe(true);
     sim.player.xp = 0;
     updateXpPickups(0.02, sim.player, frags, []);
-    expect(sim.player.xp).toBe(12);
+    expect(sim.player.xp).toBe(1); // 13 xp - 12 xp threshold at level 1 = 1 remainder
   });
 });

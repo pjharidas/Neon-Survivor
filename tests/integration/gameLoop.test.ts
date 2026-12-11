@@ -13,10 +13,13 @@ describe('Full Game Loop Integration', () => {
 
     sim.startNewRun(1111);
     expect(sim.state).toBe('PLAYING');
+    // Immediate opening pack of 4 Scrappers and 3 scattered health drops
+    expect(sim.enemies.length).toBe(4);
+    expect(sim.arenaPickups.filter((p) => p.kind === 'repair').length).toBe(3);
 
-    // Run towards top-right corner well beyond boundary
     for (let i = 0; i < 160; i++) {
       sim.step(0.05, { moveX: 1, moveZ: -1, dashPressed: false });
+      if (sim.state === 'LEVEL_UP') sim.chooseUpgrade(0);
     }
     expect(sim.player.x).toBeLessThanOrEqual(ARENA_CONFIG.playableHalfExtent);
     expect(sim.player.z).toBeGreaterThanOrEqual(-ARENA_CONFIG.playableHalfExtent);
@@ -30,13 +33,62 @@ describe('Full Game Loop Integration', () => {
     expect(sim.resume()).toBe(true);
     expect(sim.state).toBe('PLAYING');
 
-    // Restart clears state completely
     sim.startNewRun(2222);
     expect(sim.elapsedSeconds).toBe(0);
     expect(sim.kills).toBe(0);
-    expect(sim.enemies.length).toBe(0);
+    expect(sim.enemies.length).toBe(4);
     expect(sim.projectiles.length).toBe(0);
     expect(sim.boss).toBeNull();
+  });
+
+  it('triggers Overdrive on 15 kills and spawns an Elite every 18 kills', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(2525)
+    });
+    sim.startNewRun(2525);
+    sim.enemies = [];
+
+    // Spawn 18 weak enemies clustered in Nova Burst range and detonate
+    for (let i = 0; i < 18; i++) {
+      sim.enemies.push({
+        id: 500 + i,
+        archetype: 'scrapper',
+        isElite: false,
+        x: sim.player.x + 1.5,
+        z: sim.player.z,
+        vx: 0,
+        vz: 0,
+        knockbackX: 0,
+        knockbackZ: 0,
+        facingAngle: 0,
+        hp: 5,
+        maxHp: 5,
+        speed: 0,
+        contactDamage: 0,
+        hitRadius: 0.4,
+        xpReward: 1,
+        scoreReward: 15,
+        damageScale: 1,
+        hitFlashTimer: 0,
+        spawnFlashTimer: 0,
+        phaseOffset: 0,
+        attackCooldownTimer: 0,
+        windupTimer: 0,
+        aimDirX: 0,
+        aimDirZ: 1,
+        orbitHitCooldownTimer: 0
+      });
+    }
+
+    sim.weapons.novaBurst.unlocked = true;
+    sim.weapons.novaBurst.cooldownTimer = 0;
+    const events = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+
+    expect(sim.kills).toBe(18);
+    expect(sim.player.overdriveTimer).toBeGreaterThan(0);
+    expect(events.some((e) => e.type === 'combo_overdrive')).toBe(true);
+    expect(events.some((e) => e.type === 'elite_spawn')).toBe(true);
+    expect(sim.enemies.some((e) => e.isElite)).toBe(true);
   });
 
   it('transitions to Victory and Results when Reactor Warden is defeated (accelerated fixture)', () => {
@@ -47,14 +99,13 @@ describe('Full Game Loop Integration', () => {
     });
     sim.startNewRun(3333);
 
-    // Advance past accelerated boss spawn time
     for (let i = 0; i < 60; i++) {
       sim.step(0.05, { moveX: 0, moveZ: 0, dashPressed: false });
+      if (sim.state === 'LEVEL_UP') sim.chooseUpgrade(0);
     }
     expect(sim.boss).not.toBeNull();
     expect(sim.boss!.active).toBe(true);
 
-    // Bring boss to 10 HP and finish via Pulse Bolt
     sim.boss!.hp = 10;
     sim.player.x = sim.boss!.x;
     sim.player.z = sim.boss!.z + 4;

@@ -28,10 +28,10 @@ describe('Enemies, Safe Spawning, and Wave Director', () => {
   it('progresses phases in order across the 8-minute schedule and triggers boss at 420s', () => {
     const director = new WaveDirector();
     expect(director.getPhaseAt(10).id).toBe('warmup');
-    expect(director.getPhaseAt(70).id).toBe('first_pressure');
-    expect(director.getPhaseAt(130).id).toBe('ranged_threat');
-    expect(director.getPhaseAt(200).id).toBe('heavy_pressure');
-    expect(director.getPhaseAt(300).id).toBe('survival_test');
+    expect(director.getPhaseAt(45).id).toBe('first_pressure');
+    expect(director.getPhaseAt(100).id).toBe('ranged_threat');
+    expect(director.getPhaseAt(180).id).toBe('heavy_pressure');
+    expect(director.getPhaseAt(260).id).toBe('survival_test');
     expect(director.getPhaseAt(380).id).toBe('pre_boss');
     expect(director.isWarningActive(412)).toBe(true);
     expect(director.getPhaseAt(425).id).toBe('boss_encounter');
@@ -42,13 +42,13 @@ describe('Enemies, Safe Spawning, and Wave Director', () => {
       rng: new SeededRng(808)
     });
     sim.startNewRun(808);
+    sim.enemies = [];
     const sentry = sim.spawnEnemyForTest('sentry');
     expect(sentry).not.toBeNull();
     sentry!.x = sim.player.x + 8;
     sentry!.z = sim.player.z;
     sentry!.attackCooldownTimer = 0.05;
 
-    // Step forward ~1s so Sentry completes wind-up and fires
     for (let i = 0; i < 25; i++) {
       sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false });
     }

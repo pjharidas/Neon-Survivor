@@ -30,7 +30,10 @@ export type UpgradeId =
   | 'kinetic_servos'
   | 'energy_magnet'
   | 'emergency_shield'
-  | 'scavenger_protocol';
+  | 'scavenger_protocol'
+  | 'aegis_capacitor'
+  | 'nano_regenerator'
+  | 'flux_capacitor';
 
 export interface UpgradeDefinition {
   id: UpgradeId;
@@ -40,6 +43,22 @@ export interface UpgradeDefinition {
   iconKey: string;
   maxStacks: number;
   requiresWeapon?: WeaponId;
+}
+
+export interface UpgradeChoiceView extends UpgradeDefinition {
+  statPreview: string;
+  isNewWeapon?: boolean;
+}
+
+export type ArenaPickupKind = 'magnet' | 'overdrive' | 'repair';
+
+export interface ArenaPickup {
+  id: number;
+  kind: ArenaPickupKind;
+  x: number;
+  z: number;
+  remainingLife: number;
+  bobOffset: number;
 }
 
 export interface Vec2 {
@@ -56,8 +75,18 @@ export interface PlayerState {
   facingZ: number;
   hp: number;
   maxHp: number;
+  shield: number;
+  maxShield: number;
+  shieldRechargeRate: number;
+  shieldRechargeDelay: number;
+  shieldDelayTimer: number;
+  hpRegenPerSec: number;
+  globalRechargeMultiplier: number;
   speed: number;
   damageMultiplier: number;
+  critChance: number;
+  critMultiplier: number;
+  damageReduction: number;
   pickupRadius: number;
   xpMultiplier: number;
   level: number;
@@ -65,10 +94,14 @@ export interface PlayerState {
   xpToNext: number;
   dashTimer: number;
   dashCooldownTimer: number;
+  dashCooldownMultiplier: number;
   dashDirX: number;
   dashDirZ: number;
   invulnerableTimer: number;
   hitFlashTimer: number;
+  overdriveTimer: number;
+  comboCount: number;
+  comboTimer: number;
   emergencyShieldAvailable: boolean;
   emergencyShieldUsed: boolean;
 }
@@ -104,10 +137,13 @@ export interface WeaponLoadoutState {
 export interface EnemyEntity {
   id: number;
   archetype: EnemyArchetype;
+  isElite: boolean;
   x: number;
   z: number;
   vx: number;
   vz: number;
+  knockbackX: number;
+  knockbackZ: number;
   facingAngle: number;
   hp: number;
   maxHp: number;
@@ -181,10 +217,19 @@ export interface BossEntity {
 export type SimEvent =
   | { type: 'pulse_fire'; x: number; z: number }
   | { type: 'enemy_hit'; x: number; z: number; isBoss: boolean }
+  | { type: 'damage_number'; x: number; z: number; amount: number; isCrit: boolean; isPlayer: boolean }
   | { type: 'enemy_spawn'; x: number; z: number; archetype: EnemyArchetype }
-  | { type: 'enemy_death'; x: number; z: number; archetype: EnemyArchetype }
+  | { type: 'elite_spawn'; x: number; z: number }
+  | { type: 'enemy_death'; x: number; z: number; archetype: EnemyArchetype; isElite: boolean }
   | { type: 'nova_burst'; x: number; z: number; radius: number }
+  | { type: 'dash_burst'; x: number; z: number; radius: number }
   | { type: 'xp_pickup'; x: number; z: number }
+  | { type: 'xp_gain_popup'; x: number; z: number; amount: number }
+  | { type: 'pickup_collect'; kind: ArenaPickupKind; x: number; z: number }
+  | { type: 'pickup_destroyed'; kind: ArenaPickupKind; x: number; z: number }
+  | { type: 'shield_break'; x: number; z: number }
+  | { type: 'shield_recharged'; x: number; z: number }
+  | { type: 'combo_overdrive'; streak: number }
   | { type: 'player_hit'; x: number; z: number }
   | { type: 'player_dash'; x: number; z: number }
   | { type: 'emergency_shield'; x: number; z: number }
@@ -235,16 +280,25 @@ export interface HudSnapshot {
   phaseLabel: string;
   hp: number;
   maxHp: number;
+  shield: number;
+  maxShield: number;
+  shieldRecharging: boolean;
+  hpRegenPerSec: number;
   level: number;
   xp: number;
   xpToNext: number;
   kills: number;
   score: number;
+  comboCount: number;
+  overdriveActive: boolean;
+  overdriveRatio: number;
+  alertBanner: string | null;
+  showXpHint: boolean;
   dashCooldownRatio: number;
   dashReady: boolean;
   emergencyShieldReady: boolean;
   activeWeapons: WeaponId[];
-  pendingChoices: UpgradeDefinition[];
+  pendingChoices: UpgradeChoiceView[];
   bossWarningActive: boolean;
   boss: {
     active: boolean;

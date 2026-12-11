@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PALETTE } from '../data/palette';
 import type {
+  ArenaPickup,
   BossEntity,
   EnemyEntity,
   GraphicsQuality,
@@ -23,6 +24,7 @@ export interface SceneRenderState {
   enemies: readonly EnemyEntity[];
   projectiles: readonly ProjectileEntity[];
   xpFragments: readonly XpFragment[];
+  arenaPickups: readonly ArenaPickup[];
   boss: BossEntity | null;
   events: readonly SimEvent[];
 }
@@ -45,6 +47,7 @@ export class SceneManager {
 
   private readonly camTarget = new THREE.Vector3(0, 0.5, 0);
   private readonly camOffset = new THREE.Vector3(0, 24, 15);
+  private readonly projVec = new THREE.Vector3();
   private shakeTimer = 0;
   private shakeStrength = 0;
   private quality: GraphicsQuality = 'high';
@@ -138,6 +141,24 @@ export class SceneManager {
     this.camera.updateProjectionMatrix();
   };
 
+  public projectWorldToScreen(
+    x: number,
+    y: number,
+    z: number
+  ): { x: number; y: number; visible: boolean; inBounds: boolean } {
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+    if (width <= 0 || height <= 0) {
+      return { x: 0, y: 0, visible: false, inBounds: false };
+    }
+    this.projVec.set(x, y, z).project(this.camera);
+    const sx = (this.projVec.x * 0.5 + 0.5) * width;
+    const sy = (-this.projVec.y * 0.5 + 0.5) * height;
+    const visible = this.projVec.z >= -1 && this.projVec.z <= 1;
+    const inBounds = visible && sx >= 24 && sx <= width - 24 && sy >= 72 && sy <= height - 96;
+    return { x: sx, y: sy, visible, inBounds };
+  }
+
   public clearDynamicEntities(): void {
     for (const [, vis] of this.enemyVisuals) {
       this.scene.remove(vis.group);
@@ -167,6 +188,8 @@ export class SceneManager {
 
     this.vfx.syncProjectiles(state.projectiles);
     this.vfx.syncArcOrbit(state.player.x, state.player.z, state.weapons);
+    this.vfx.syncPlayerAuras(state.player, state.elapsedSeconds);
+    this.vfx.syncArenaPickups(state.arenaPickups, state.elapsedSeconds);
     this.vfx.syncBossTelegraphs(state.boss);
     this.vfx.consumeEvents(state.events);
     this.vfx.update(dt);
@@ -257,6 +280,8 @@ export class SceneManager {
 
       vis.group.position.set(enemy.x, bob, enemy.z);
       vis.group.rotation.y = enemy.facingAngle;
+      const scale = enemy.isElite ? 1.35 : 1.0;
+      vis.group.scale.set(scale, scale, scale);
 
       if (enemy.archetype === 'sentry' && vis.coreMesh) {
         vis.coreMesh.material =

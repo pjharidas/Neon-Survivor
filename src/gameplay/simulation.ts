@@ -10,6 +10,8 @@ import type { WavePhase } from '../data/waves';
 import { SeededRng, type RngSource } from '../core/rng';
 import { GameStateMachine } from '../core/stateMachine';
 import type {
+  ArenaPickup,
+  ArenaPickupKind,
   BossEntity,
   EnemyArchetype,
   EnemyEntity,
@@ -21,16 +23,21 @@ import type {
   ProjectileEntity,
   RunSummary,
   SimEvent,
-  UpgradeDefinition,
+  UpgradeChoiceView,
   UpgradeId,
   WeaponId,
   WeaponLoadoutState,
   XpFragment
 } from '../core/types';
-import { updateCombat } from '../systems/combatSystem';
+import { triggerRadialBlast, updateCombat } from '../systems/combatSystem';
 import { spawnEnemy, updateEnemies } from '../systems/enemySystem';
 import { applyUpgrade, rollUpgradeChoices } from '../systems/upgradeSystem';
-import { spawnXpFragment, updateXpPickups, xpRequiredForLevel } from '../systems/xpSystem';
+import {
+  magnetizeAllXp,
+  spawnXpFragment,
+  updateXpPickups,
+  xpRequiredForLevel
+} from '../systems/xpSystem';
 import { WaveDirector } from '../systems/waveDirector';
 import { createReactorWarden, updateBoss } from '../systems/bossSystem';
 
@@ -58,16 +65,24 @@ export class GameSimulation {
   public enemies: EnemyEntity[] = [];
   public projectiles: ProjectileEntity[] = [];
   public xpFragments: XpFragment[] = [];
+  public arenaPickups: ArenaPickup[] = [];
   public boss: BossEntity | null = null;
   public upgradeStacks: Partial<Record<UpgradeId, number>> = {};
   public pendingLevelUps = 0;
-  public pendingChoices: UpgradeDefinition[] = [];
+  public pendingChoices: UpgradeChoiceView[] = [];
   public runSummary: RunSummary | null = null;
 
   private lastPulseTargetId: number | null = null;
   private bossDefeated = false;
   private persistentData: PersistentData;
   private readonly events: SimEvent[] = [];
+
+  private nextEliteAtKills = SIMULATION_CONFIG.eliteKillInterval;
+  private nextOverdriveAtKills = SIMULATION_CONFIG.overdriveKillInterval;
+  private nextPeriodicPickupTime = SIMULATION_CONFIG.periodicPickupIntervalSeconds;
+  private nextHealthDropTime = SIMULATION_CONFIG.healthDropRespawnSeconds;
+  private alertBanner: string | null = null;
+  private alertBannerTimer = 0;
 
   public constructor(persistentData: PersistentData, options: SimulationOptions = {}) {
     this.persistentData = persistentData;
@@ -120,6 +135,7 @@ export class GameSimulation {
     this.enemies = [];
     this.projectiles = [];
     this.xpFragments = [];
+    this.arenaPickups = [];
     this.boss = null;
     this.bossDefeated = false;
     this.upgradeStacks = {};
@@ -129,7 +145,33 @@ export class GameSimulation {
     this.lastPulseTargetId = null;
     this.events.length = 0;
 
+    this.nextEliteAtKills = SIMULATION_CONFIG.eliteKillInterval;
+    this.nextOverdriveAtKills = SIMULATION_CONFIG.overdriveKillInterval;
+    this.nextPeriodicPickupTime = SIMULATION_CONFIG.periodicPickupIntervalSeconds;
+    this.nextHealthDropTime = SIMULATION_CONFIG.healthDropRespawnSeconds;
+    this.alertBanner = null;
+    this.alertBannerTimer = 0;
+
     this.fsm.transition('PLAYING');
+
+    // Scatter initial health-increase drops around the arena
+    for (let i = 0; i < SIMULATION_CONFIG.initialHealthDropCount; i++) {
+      this.spawnScatteredHealthDrop();
+    }
+
+    // Immediate opening squad so combat engages within seconds
+    for (let i = 0; i < 4; i++) {
+      spawnEnemy(
+        this.enemies,
+        this.rng,
+        () => this.nextEntityId++,
+        this.player,
+        'scrapper',
+        1,
+        1,
+        this.events
+      );
+    }
   }
 
   public pause(): boolean {
@@ -149,9 +191,11 @@ export class GameSimulation {
       this.enemies = [];
       this.projectiles = [];
       this.xpFragments = [];
+      this.arenaPickups = [];
       this.boss = null;
       this.pendingChoices = [];
       this.pendingLevelUps = 0;
+      this.alertBanner = null;
       this.fsm.transition('MAIN_MENU');
     }
   }
@@ -165,7 +209,13 @@ export class GameSimulation {
     this.pendingLevelUps = Math.max(0, this.pendingLevelUps - 1);
 
     if (this.pendingLevelUps > 0) {
-      this.pendingChoices = rollUpgradeChoices(this.rng, this.upgradeStacks, this.weapons, 3);
+      this.pendingChoices = rollUpgradeChoices(
+        this.rng,
+        this.upgradeStacks,
+        this.weapons,
+        this.player,
+        3
+      );
       if (this.pendingChoices.length === 0) {
         this.pendingLevelUps = 0;
         this.fsm.transition('PLAYING');
@@ -190,6 +240,7 @@ export class GameSimulation {
     if (dt === 0) return [];
 
     this.elapsedSeconds += dt;
+    this.updateTimers(dt);
     this.updatePlayerMovement(dt, input);
 
     const phase = this.waveDirector.update(
@@ -204,6 +255,22 @@ export class GameSimulation {
     );
     this.phaseLabel = phase.label;
 
+    if (this.elapsedSeconds >= this.nextPeriodicPickupTime) {
+      this.nextPeriodicPickupTime += SIMULATION_CONFIG.periodicPickupIntervalSeconds;
+      this.spawnRandomArenaPickup(
+        this.rng.range(-12, 12),
+        this.rng.range(-12, 12)
+      );
+    }
+
+    if (this.elapsedSeconds >= this.nextHealthDropTime) {
+      this.nextHealthDropTime += SIMULATION_CONFIG.healthDropRespawnSeconds;
+      const healthDropCount = this.arenaPickups.filter((p) => p.kind === 'repair').length;
+      if (healthDropCount < SIMULATION_CONFIG.maxHealthDropsOnMap) {
+        this.spawnScatteredHealthDrop();
+      }
+    }
+
     updateEnemies(
       dt,
       this.elapsedSeconds,
@@ -211,7 +278,8 @@ export class GameSimulation {
       this.enemies,
       this.projectiles,
       this.events,
-      () => this.nextEntityId++
+      () => this.nextEntityId++,
+      () => this.fireEmergencyShieldBlast()
     );
 
     if (this.boss && this.boss.active) {
@@ -231,7 +299,9 @@ export class GameSimulation {
       enemies: this.enemies,
       boss: this.boss,
       projectiles: this.projectiles,
+      arenaPickups: this.arenaPickups,
       events: this.events,
+      rng: this.rng,
       nextId: () => this.nextEntityId++,
       lastPulseTargetId: this.lastPulseTargetId,
       onEnemyKilled: (enemy) => this.handleEnemyKilled(enemy),
@@ -242,10 +312,18 @@ export class GameSimulation {
       return this.flushEvents();
     }
 
+    this.updateArenaPickups(dt);
+
     const xpResult = updateXpPickups(dt, this.player, this.xpFragments, this.events);
     if (xpResult.leveledUpCount > 0) {
       this.pendingLevelUps += xpResult.leveledUpCount;
-      const choices = rollUpgradeChoices(this.rng, this.upgradeStacks, this.weapons, 3);
+      const choices = rollUpgradeChoices(
+        this.rng,
+        this.upgradeStacks,
+        this.weapons,
+        this.player,
+        3
+      );
       if (choices.length > 0) {
         this.pendingChoices = choices;
         this.fsm.transition('LEVEL_UP');
@@ -277,19 +355,33 @@ export class GameSimulation {
     if (this.weapons.arcOrbit.unlocked) activeWeapons.push('arcOrbit');
     if (this.weapons.novaBurst.unlocked) activeWeapons.push('novaBurst');
 
+    const effectiveDashCd = PLAYER_CONFIG.dashCooldown * this.player.dashCooldownMultiplier;
+
     return {
       state: this.fsm.state,
       elapsedSeconds: this.elapsedSeconds,
       phaseLabel: this.phaseLabel,
       hp: Math.ceil(this.player.hp),
       maxHp: this.player.maxHp,
+      shield: Math.floor(this.player.shield),
+      maxShield: this.player.maxShield,
+      shieldRecharging:
+        this.player.shield < this.player.maxShield && this.player.shieldDelayTimer <= 0,
+      hpRegenPerSec: this.player.hpRegenPerSec,
       level: this.player.level,
       xp: this.player.xp,
       xpToNext: this.player.xpToNext,
       kills: this.kills,
       score: this.computeScore(),
-      dashCooldownRatio:
-        1 - Math.min(1, this.player.dashCooldownTimer / PLAYER_CONFIG.dashCooldown),
+      comboCount: this.player.comboCount,
+      overdriveActive: this.player.overdriveTimer > 0,
+      overdriveRatio: Math.min(
+        1,
+        this.player.overdriveTimer / SIMULATION_CONFIG.overdriveDurationSeconds
+      ),
+      alertBanner: this.alertBannerTimer > 0 ? this.alertBanner : null,
+      showXpHint: this.player.level === 1 && this.elapsedSeconds < 24,
+      dashCooldownRatio: 1 - Math.min(1, this.player.dashCooldownTimer / effectiveDashCd),
       dashReady: this.player.dashCooldownTimer <= 0,
       emergencyShieldReady: this.player.emergencyShieldAvailable,
       activeWeapons,
@@ -318,8 +410,7 @@ export class GameSimulation {
     };
   }
 
-  // Test & fixture helpers (never alter rules silently during normal runs)
-  public spawnEnemyForTest(archetype: EnemyArchetype): EnemyEntity | null {
+  public spawnEnemyForTest(archetype: EnemyArchetype, isElite = false): EnemyEntity | null {
     return spawnEnemy(
       this.enemies,
       this.rng,
@@ -328,8 +419,22 @@ export class GameSimulation {
       archetype,
       1,
       1,
-      this.events
+      this.events,
+      isElite
     );
+  }
+
+  public spawnArenaPickupForTest(kind: ArenaPickupKind, x: number, z: number): ArenaPickup {
+    const pickup: ArenaPickup = {
+      id: this.nextEntityId++,
+      kind,
+      x,
+      z,
+      remainingLife: SIMULATION_CONFIG.pickupLifetimeSeconds,
+      bobOffset: 0
+    };
+    this.arenaPickups.push(pickup);
+    return pickup;
   }
 
   public triggerBossSpawn(): void {
@@ -345,12 +450,59 @@ export class GameSimulation {
     return copy;
   }
 
+  private updateTimers(dt: number): void {
+    // Passive Nano-Regenerator HP recovery over time
+    if (this.player.hpRegenPerSec > 0 && this.player.hp > 0 && this.player.hp < this.player.maxHp) {
+      this.player.hp = Math.min(
+        this.player.maxHp,
+        this.player.hp + this.player.hpRegenPerSec * dt
+      );
+    }
+
+    // Rechargeable Aegis Shield over time
+    if (this.player.shieldDelayTimer > 0) {
+      this.player.shieldDelayTimer = Math.max(
+        0,
+        this.player.shieldDelayTimer - dt * this.player.globalRechargeMultiplier
+      );
+    } else if (this.player.shield < this.player.maxShield && this.player.hp > 0) {
+      const prev = this.player.shield;
+      this.player.shield = Math.min(
+        this.player.maxShield,
+        this.player.shield +
+          this.player.shieldRechargeRate * this.player.globalRechargeMultiplier * dt
+      );
+      if (prev < this.player.maxShield && this.player.shield >= this.player.maxShield) {
+        this.events.push({ type: 'shield_recharged', x: this.player.x, z: this.player.z });
+      }
+    }
+
+    if (this.player.overdriveTimer > 0) {
+      this.player.overdriveTimer = Math.max(0, this.player.overdriveTimer - dt);
+    }
+    if (this.player.comboTimer > 0) {
+      this.player.comboTimer = Math.max(0, this.player.comboTimer - dt);
+      if (this.player.comboTimer <= 0) {
+        this.player.comboCount = 0;
+      }
+    }
+    if (this.alertBannerTimer > 0) {
+      this.alertBannerTimer = Math.max(0, this.alertBannerTimer - dt);
+      if (this.alertBannerTimer <= 0) {
+        this.alertBanner = null;
+      }
+    }
+  }
+
   private updatePlayerMovement(
     dt: number,
     input: { moveX: number; moveZ: number; dashPressed: boolean }
   ): void {
     const p = this.player;
-    p.dashCooldownTimer = Math.max(0, p.dashCooldownTimer - dt);
+    p.dashCooldownTimer = Math.max(
+      0,
+      p.dashCooldownTimer - dt * p.globalRechargeMultiplier
+    );
     p.invulnerableTimer = Math.max(0, p.invulnerableTimer - dt);
     p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
 
@@ -365,10 +517,32 @@ export class GameSimulation {
 
     if (input.dashPressed && p.dashCooldownTimer <= 0 && p.dashTimer <= 0) {
       p.dashTimer = PLAYER_CONFIG.dashDuration;
-      p.dashCooldownTimer = PLAYER_CONFIG.dashCooldown;
+      p.dashCooldownTimer = PLAYER_CONFIG.dashCooldown * p.dashCooldownMultiplier;
       p.dashDirX = len > 0.05 ? nx : p.facingX;
       p.dashDirZ = len > 0.05 ? nz : p.facingZ;
       this.events.push({ type: 'player_dash', x: p.x, z: p.z });
+      this.events.push({
+        type: 'dash_burst',
+        x: p.x,
+        z: p.z,
+        radius: PLAYER_CONFIG.dashBurstRadius
+      });
+      triggerRadialBlast(
+        p.x,
+        p.z,
+        PLAYER_CONFIG.dashBurstRadius,
+        PLAYER_CONFIG.dashBurstDamage,
+        PLAYER_CONFIG.dashBurstKnockback,
+        {
+          player: this.player,
+          enemies: this.enemies,
+          boss: this.boss,
+          events: this.events,
+          rng: this.rng,
+          onEnemyKilled: (enemy) => this.handleEnemyKilled(enemy),
+          onBossDefeated: () => this.handleBossDefeated()
+        }
+      );
     }
 
     if (p.dashTimer > 0) {
@@ -385,6 +559,93 @@ export class GameSimulation {
     p.z = Math.max(-limit, Math.min(limit, p.z + p.vz * dt));
   }
 
+  private updateArenaPickups(dt: number): void {
+    for (let i = this.arenaPickups.length - 1; i >= 0; i--) {
+      const pickup = this.arenaPickups[i];
+      if (!pickup) continue;
+      pickup.remainingLife -= dt;
+      if (pickup.remainingLife <= 0) {
+        this.arenaPickups.splice(i, 1);
+        continue;
+      }
+
+      const dist = Math.hypot(this.player.x - pickup.x, this.player.z - pickup.z);
+      if (dist <= 1.45) {
+        this.applyArenaPickup(pickup);
+        this.arenaPickups.splice(i, 1);
+      }
+    }
+  }
+
+  private applyArenaPickup(pickup: ArenaPickup): void {
+    this.events.push({
+      type: 'pickup_collect',
+      kind: pickup.kind,
+      x: pickup.x,
+      z: pickup.z
+    });
+    if (pickup.kind === 'magnet') {
+      magnetizeAllXp(this.xpFragments);
+      this.setAlertBanner('MAGNET VACUUM ACTIVATED');
+    } else if (pickup.kind === 'overdrive') {
+      this.player.overdriveTimer = Math.max(this.player.overdriveTimer, 6.0);
+      this.setAlertBanner('OVERDRIVE CORE // +35% FIRE RATE');
+    } else {
+      this.player.maxHp += 5;
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 25);
+      this.setAlertBanner('HEALTH POD // +25 HP & +5 MAX HP');
+    }
+  }
+
+  private spawnScatteredHealthDrop(): void {
+    let x = 0;
+    let z = 0;
+    for (let i = 0; i < 12; i++) {
+      x = this.rng.range(-15.5, 15.5);
+      z = this.rng.range(-15.5, 15.5);
+      if (Math.hypot(x - this.player.x, z - this.player.z) >= 6.0) break;
+    }
+    this.arenaPickups.push({
+      id: this.nextEntityId++,
+      kind: 'repair',
+      x,
+      z,
+      remainingLife: SIMULATION_CONFIG.pickupLifetimeSeconds * 2,
+      bobOffset: this.rng.range(0, Math.PI * 2)
+    });
+  }
+
+  private spawnRandomArenaPickup(x: number, z: number): void {
+    const kinds: readonly ArenaPickupKind[] = ['magnet', 'overdrive', 'repair'];
+    const kind = kinds[this.rng.int(0, kinds.length)] ?? 'magnet';
+    const limit = ARENA_CONFIG.playableHalfExtent - 1.2;
+    this.arenaPickups.push({
+      id: this.nextEntityId++,
+      kind,
+      x: Math.max(-limit, Math.min(limit, x)),
+      z: Math.max(-limit, Math.min(limit, z)),
+      remainingLife: SIMULATION_CONFIG.pickupLifetimeSeconds,
+      bobOffset: this.rng.range(0, Math.PI * 2)
+    });
+  }
+
+  private setAlertBanner(text: string): void {
+    this.alertBanner = text;
+    this.alertBannerTimer = 2.4;
+  }
+
+  private fireEmergencyShieldBlast(): void {
+    triggerRadialBlast(this.player.x, this.player.z, 6.0, 60, 6.5, {
+      player: this.player,
+      enemies: this.enemies,
+      boss: this.boss,
+      events: this.events,
+      rng: this.rng,
+      onEnemyKilled: (enemy) => this.handleEnemyKilled(enemy),
+      onBossDefeated: () => this.handleBossDefeated()
+    });
+  }
+
   private handleEnemyKilled(enemy: EnemyEntity): void {
     const idx = this.enemies.findIndex((e) => e.id === enemy.id);
     if (idx !== -1) {
@@ -392,19 +653,71 @@ export class GameSimulation {
     }
     this.kills += 1;
     this.enemyScore += enemy.scoreReward;
+    this.player.comboCount += 1;
+    this.player.comboTimer = SIMULATION_CONFIG.comboDecaySeconds;
+
+    if (this.kills >= this.nextOverdriveAtKills) {
+      this.nextOverdriveAtKills += SIMULATION_CONFIG.overdriveKillInterval;
+      this.player.overdriveTimer = Math.max(
+        this.player.overdriveTimer,
+        SIMULATION_CONFIG.overdriveDurationSeconds
+      );
+      this.events.push({ type: 'combo_overdrive', streak: this.player.comboCount });
+      this.setAlertBanner('OVERDRIVE SURGE // +35% FIRE RATE');
+    }
+
+    if (this.kills >= this.nextEliteAtKills && !this.boss) {
+      this.nextEliteAtKills += SIMULATION_CONFIG.eliteKillInterval;
+      const phase = this.waveDirector.getPhaseAt(this.elapsedSeconds);
+      const elitePool: EnemyArchetype[] =
+        this.elapsedSeconds >= 145
+          ? ['scrapper', 'needle', 'bulwark']
+          : this.elapsedSeconds >= 35
+            ? ['scrapper', 'needle']
+            : ['scrapper'];
+      const arch = elitePool[this.rng.int(0, elitePool.length)] ?? 'scrapper';
+      spawnEnemy(
+        this.enemies,
+        this.rng,
+        () => this.nextEntityId++,
+        this.player,
+        arch,
+        phase.hpScale,
+        phase.damageScale,
+        this.events,
+        true
+      );
+      this.setAlertBanner('ELITE HOSTILE INBOUND');
+    }
+
     this.events.push({
       type: 'enemy_death',
       x: enemy.x,
       z: enemy.z,
-      archetype: enemy.archetype
+      archetype: enemy.archetype,
+      isElite: enemy.isElite
     });
-    spawnXpFragment(
-      this.xpFragments,
-      () => this.nextEntityId++,
-      enemy.x,
-      enemy.z,
-      enemy.xpReward
-    );
+
+    if (enemy.isElite) {
+      for (let i = 0; i < 3; i++) {
+        spawnXpFragment(
+          this.xpFragments,
+          () => this.nextEntityId++,
+          enemy.x + this.rng.range(-0.8, 0.8),
+          enemy.z + this.rng.range(-0.8, 0.8),
+          Math.max(4, Math.round(enemy.xpReward / 3))
+        );
+      }
+      this.spawnRandomArenaPickup(enemy.x, enemy.z);
+    } else {
+      spawnXpFragment(
+        this.xpFragments,
+        () => this.nextEntityId++,
+        enemy.x,
+        enemy.z,
+        enemy.xpReward
+      );
+    }
   }
 
   private handleBossDefeated(onRunFinished?: (summary: RunSummary) => void): void {
@@ -464,8 +777,18 @@ export class GameSimulation {
       facingZ: -1,
       hp: PLAYER_CONFIG.maxHp,
       maxHp: PLAYER_CONFIG.maxHp,
+      shield: PLAYER_CONFIG.baseMaxShield,
+      maxShield: PLAYER_CONFIG.baseMaxShield,
+      shieldRechargeRate: PLAYER_CONFIG.baseShieldRechargeRate,
+      shieldRechargeDelay: PLAYER_CONFIG.baseShieldRechargeDelay,
+      shieldDelayTimer: 0,
+      hpRegenPerSec: 0,
+      globalRechargeMultiplier: 1.0,
       speed: PLAYER_CONFIG.moveSpeed,
       damageMultiplier: PLAYER_CONFIG.baseDamageMultiplier,
+      critChance: PLAYER_CONFIG.baseCritChance,
+      critMultiplier: PLAYER_CONFIG.baseCritMultiplier,
+      damageReduction: 0,
       pickupRadius: PLAYER_CONFIG.pickupRadius,
       xpMultiplier: 1.0,
       level: 1,
@@ -473,10 +796,14 @@ export class GameSimulation {
       xpToNext: xpRequiredForLevel(1),
       dashTimer: 0,
       dashCooldownTimer: 0,
+      dashCooldownMultiplier: 1.0,
       dashDirX: 0,
       dashDirZ: -1,
       invulnerableTimer: 0,
       hitFlashTimer: 0,
+      overdriveTimer: 0,
+      comboCount: 0,
+      comboTimer: 0,
       emergencyShieldAvailable: false,
       emergencyShieldUsed: false
     };
@@ -488,7 +815,7 @@ export class GameSimulation {
         unlocked: true,
         damage: WEAPON_DEFAULTS.pulseBolt.damage,
         interval: WEAPON_DEFAULTS.pulseBolt.interval,
-        cooldownTimer: 0.2,
+        cooldownTimer: 0.15,
         range: WEAPON_DEFAULTS.pulseBolt.range,
         projectileSpeed: WEAPON_DEFAULTS.pulseBolt.projectileSpeed,
         projectileCount: WEAPON_DEFAULTS.pulseBolt.projectileCount,

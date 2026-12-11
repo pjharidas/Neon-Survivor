@@ -13,6 +13,7 @@ import { WebGLFallback } from '../ui/components/WebGLFallback';
 export const App: React.FC = () => {
   const controller = useMemo(() => new GameController(), []);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [snapshot, setSnapshot] = useState<HudSnapshot>(() => controller.getSnapshot());
   const [webglReady, setWebglReady] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
@@ -22,7 +23,7 @@ export const App: React.FC = () => {
     const unsub = controller.subscribe(setSnapshot);
     const host = canvasHostRef.current;
     if (host) {
-      const ok = controller.mount(host);
+      const ok = controller.mount(host, overlayCanvasRef.current);
       setWebglReady(ok);
     }
     return () => {
@@ -41,6 +42,7 @@ export const App: React.FC = () => {
       onPointerDown={() => controller.unlockAudioFromGesture()}
     >
       <div ref={canvasHostRef} className="game-canvas-host" />
+      <canvas ref={overlayCanvasRef} className="combat-overlay-canvas" />
 
       {snapshot.state === 'MAIN_MENU' && (
         <MainMenu

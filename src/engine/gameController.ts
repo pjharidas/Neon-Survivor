@@ -6,6 +6,7 @@ import type { GameSettings, HudSnapshot, PersistentData, RunSummary } from '../c
 import { GameSimulation } from '../gameplay/simulation';
 import { InputManager } from '../input/inputManager';
 import { SceneManager } from '../rendering/sceneManager';
+import { CombatOverlay2D } from '../rendering/combatOverlay2d';
 import { AudioManager } from '../audio/audioManager';
 
 export interface NeonSurvivorTestBridge {
@@ -31,6 +32,7 @@ export class GameController {
   private readonly input = new InputManager();
   private readonly audio: AudioManager;
   private scene: SceneManager | null = null;
+  private overlay: CombatOverlay2D | null = null;
 
   private readonly listeners = new Set<(snapshot: HudSnapshot) => void>();
   private rafId: number | null = null;
@@ -45,12 +47,15 @@ export class GameController {
     this.audio = new AudioManager(this.persistentData.settings);
   }
 
-  public mount(container: HTMLElement): boolean {
+  public mount(container: HTMLElement, overlayCanvas?: HTMLCanvasElement | null): boolean {
     if (!SceneManager.isWebGLAvailable()) {
       return false;
     }
 
     this.scene = new SceneManager(container, this.persistentData.settings.quality);
+    if (overlayCanvas) {
+      this.overlay = new CombatOverlay2D(overlayCanvas);
+    }
     this.input.attach();
     this.input.setCallbacks(
       () => this.togglePause(),
@@ -76,6 +81,8 @@ export class GameController {
     this.capListenersCleanup = null;
     this.scene?.dispose();
     this.scene = null;
+    this.overlay?.clear();
+    this.overlay = null;
     this.audio.dispose();
     if (typeof window !== 'undefined') {
       delete window.__NEON_SURVIVOR_TEST__;
@@ -97,6 +104,7 @@ export class GameController {
   public startRun(): void {
     this.audio.unlock();
     this.scene?.clearDynamicEntities();
+    this.overlay?.clear();
     this.simulation.startNewRun();
     this.audio.setMusicMode('gameplay');
     this.publishSnapshot();
@@ -129,6 +137,7 @@ export class GameController {
   public returnToMainMenu(): void {
     this.simulation.returnToMainMenu();
     this.scene?.clearDynamicEntities();
+    this.overlay?.clear();
     this.audio.setMusicMode('menu');
     this.publishSnapshot();
   }
@@ -209,11 +218,24 @@ export class GameController {
         enemies: this.simulation.enemies,
         projectiles: this.simulation.projectiles,
         xpFragments: this.simulation.xpFragments,
+        arenaPickups: this.simulation.arenaPickups,
         boss: this.simulation.boss,
         events
       },
       dt
     );
+
+    if (this.scene && this.overlay) {
+      this.overlay.consumeEvents(events);
+      this.overlay.render(
+        dt,
+        this.scene,
+        this.simulation.player,
+        this.simulation.enemies,
+        this.simulation.boss,
+        nextState === 'PLAYING'
+      );
+    }
 
     this.hudTimer += dt;
     if (prevState !== nextState || this.hudTimer >= SIMULATION_CONFIG.hudSnapshotIntervalSeconds) {

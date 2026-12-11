@@ -18,7 +18,8 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
 
     await page.goto('/');
     await expect(page.getByTestId('play-button')).toBeVisible();
-    await expect(page.locator('canvas')).toBeVisible();
+    await expect(page.locator('.game-canvas-host canvas')).toBeVisible();
+    await expect(page.locator('.combat-overlay-canvas')).toBeVisible();
 
     // Wait briefly for 3D scene frames to render cleanly
     await page.waitForTimeout(450);
@@ -47,6 +48,8 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
     // Start Run
     await page.getByTestId('play-button').click();
     await expect(page.getByTestId('gameplay-hud')).toBeVisible();
+    await expect(page.getByTestId('hud-xp-text')).toBeVisible();
+    await expect(page.getByTestId('hud-shield')).toBeVisible();
 
     // Keyboard movement + Dash
     await page.keyboard.down('KeyD');
@@ -69,11 +72,14 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
       await page.mouse.up();
     }
 
-    // Advance simulation slightly so enemies spawn and Pulse Bolt combat is visible
+    // Advance simulation slightly so enemies, combat, and floating damage numbers appear
     await page.evaluate(() => {
-      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(4.5, 0.04);
+      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(2.2, 0.04);
     });
     await page.waitForTimeout(150);
+    if (await page.getByTestId('level-up-modal').isVisible()) {
+      await page.getByTestId('upgrade-card-0').click();
+    }
     await page.screenshot({ path: 'artifacts/screenshots/02-gameplay-combat.png' });
 
     // Pause & Resume freeze check

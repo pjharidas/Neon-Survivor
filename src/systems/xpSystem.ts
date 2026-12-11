@@ -3,7 +3,7 @@ import type { PlayerState, SimEvent, XpFragment } from '../core/types';
 
 export function xpRequiredForLevel(level: number): number {
   const lvl = Math.max(1, Math.floor(level));
-  return Math.round(18 + (lvl - 1) * 14 + Math.pow(lvl - 1, 1.45) * 6);
+  return Math.round(12 + (lvl - 1) * 12 + Math.pow(lvl - 1, 1.42) * 5);
 }
 
 export interface XpUpdateResult {
@@ -30,15 +30,21 @@ export function spawnXpFragment(
   });
 }
 
+export function magnetizeAllXp(fragments: XpFragment[]): void {
+  for (const frag of fragments) {
+    frag.magnetized = true;
+  }
+}
+
 export function updateXpPickups(
   dt: number,
   player: PlayerState,
   fragments: XpFragment[],
   events: SimEvent[]
 ): XpUpdateResult {
-  const magnetRange = player.pickupRadius * 2.2;
-  const collectRadius = Math.max(0.7, player.pickupRadius * 0.65);
-  const pullSpeed = 12.5;
+  const magnetRange = player.pickupRadius * 2.8;
+  const collectRadius = Math.max(0.85, player.pickupRadius * 0.68);
+  const pullSpeed = 16.5;
   let leveledUpCount = 0;
 
   for (let i = fragments.length - 1; i >= 0; i--) {
@@ -62,6 +68,7 @@ export function updateXpPickups(
       const gained = Math.max(1, Math.round(frag.value * player.xpMultiplier));
       player.xp += gained;
       events.push({ type: 'xp_pickup', x: frag.x, z: frag.z });
+      events.push({ type: 'xp_gain_popup', x: frag.x, z: frag.z, amount: gained });
       fragments.splice(i, 1);
 
       while (player.xp >= player.xpToNext) {
