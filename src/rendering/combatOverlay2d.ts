@@ -18,6 +18,7 @@ export class CombatOverlay2D {
   private readonly ctx: CanvasRenderingContext2D | null;
   private readonly items: FloatingText[] = [];
   private lowHpPulse = 0;
+  private lastNonCritDamageAt = 0;
   private wasDirty = false;
   private cachedGrad: CanvasGradient | null = null;
   private cachedGradW = 0;
@@ -39,12 +40,19 @@ export class CombatOverlay2D {
   }
 
   public consumeEvents(events: readonly SimEvent[]): void {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     for (const ev of events) {
-      if (this.items.length >= 64) {
+      if (this.items.length >= 18) {
         this.items.shift();
       }
       switch (ev.type) {
         case 'damage_number':
+          if (!ev.isCrit && !ev.isPlayer) {
+            if (now - this.lastNonCritDamageAt < 110) {
+              break;
+            }
+            this.lastNonCritDamageAt = now;
+          }
           this.items.push({
             worldX: ev.x + ((this.items.length % 5) - 2) * 0.14,
             worldY: ev.isPlayer ? 2.1 : 1.5,
@@ -58,17 +66,7 @@ export class CombatOverlay2D {
           });
           break;
         case 'xp_gain_popup':
-          this.items.push({
-            worldX: ev.x,
-            worldY: 1.35,
-            worldZ: ev.z,
-            text: `+${ev.amount} XP`,
-            color: '#2CF2D6',
-            scale: 0.95,
-            vy: 1.35,
-            life: 0.65,
-            maxLife: 0.65
-          });
+          // Suppress noisy XP text popups to keep screen clear
           break;
         case 'pickup_collect':
           this.items.push({
@@ -253,8 +251,7 @@ export class CombatOverlay2D {
     player: PlayerState,
     enemies: readonly EnemyEntity[],
     boss: BossEntity | null,
-    isPlaying: boolean,
-    reducedClutter = false
+    isPlaying: boolean
   ): void {
     const ctx = this.ctx;
     if (!ctx) return;
@@ -410,7 +407,6 @@ export class CombatOverlay2D {
           continue;
         }
         item.worldY += item.vy * dt;
-        if (reducedClutter && item.scale <= 1.0 && !item.text.includes('XP')) continue;
         const screen = scene.projectWorldToScreen(item.worldX, item.worldY, item.worldZ);
         if (!screen.visible) continue;
 

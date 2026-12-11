@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { SIMULATION_CONFIG } from '../data/config';
 import { PersistenceService } from '../core/persistence';
 import type {
+  ArenaId,
   BossKind,
   ChallengeModeId,
   CosmeticId,
@@ -28,6 +29,7 @@ export interface NeonSurvivorTestBridge {
   damageBoss: (amount: number) => void;
   damagePlayer: (amount: number) => void;
   grantXp: (amount: number) => void;
+  selectArena: (id: ArenaId) => void;
 }
 
 declare global {
@@ -51,6 +53,7 @@ export class GameController {
   private hudTimer = 0;
   private menuClock = 0;
   private capListenersCleanup: (() => void) | null = null;
+  private quickPickCleanup: (() => void) | null = null;
   private upgradeHoldSlot: number | null = null;
   private upgradeHoldRatio = 0;
   private readonly pendingVisualEvents: SimEvent[] = [];
@@ -71,11 +74,31 @@ export class GameController {
       this.persistentData.settings.quality,
       this.persistentData.settings.batterySaver
     );
+    this.scene.setArenaTheme(this.persistentData.selectedArena);
     if (overlayCanvas) {
       this.overlay = new CombatOverlay2D(overlayCanvas);
     }
     this.input.attach();
     this.input.setCallbacks(() => this.togglePause());
+
+    if (typeof window !== 'undefined') {
+      const onQuickPickKey = (e: KeyboardEvent): void => {
+        if (this.simulation.state !== 'LEVEL_UP') return;
+        const idx =
+          e.code === 'Digit1' || e.code === 'Numpad1'
+            ? 0
+            : e.code === 'Digit2' || e.code === 'Numpad2'
+              ? 1
+              : e.code === 'Digit3' || e.code === 'Numpad3'
+                ? 2
+                : -1;
+        if (idx >= 0 && idx < this.simulation.pendingChoices.length) {
+          this.chooseUpgrade(idx);
+        }
+      };
+      window.addEventListener('keydown', onQuickPickKey);
+      this.quickPickCleanup = () => window.removeEventListener('keydown', onQuickPickKey);
+    }
 
     this.setupLifecycleListeners();
     this.installTestBridge();
@@ -92,6 +115,8 @@ export class GameController {
       this.rafId = null;
     }
     this.input.detach();
+    this.quickPickCleanup?.();
+    this.quickPickCleanup = null;
     this.capListenersCleanup?.();
     this.capListenersCleanup = null;
     this.scene?.dispose();
@@ -123,6 +148,7 @@ export class GameController {
   public startRun(): void {
     this.audio.unlock();
     this.scene?.clearDynamicEntities();
+    this.scene?.setArenaTheme(this.persistentData.selectedArena);
     this.overlay?.clear();
     this.upgradeHoldSlot = null;
     this.upgradeHoldRatio = 0;
@@ -130,6 +156,27 @@ export class GameController {
     this.simulation.startNewRun();
     this.audio.setMusicMode('gameplay');
     this.publishSnapshot();
+  }
+
+  public selectArena(id: ArenaId): void {
+    if (!this.persistentData.unlockedArenas.includes(id)) return;
+    this.persistentData = {
+      ...this.persistentData,
+      selectedArena: id
+    };
+    this.persistence.save(this.persistentData);
+    this.simulation.updatePersistentData(this.persistentData);
+    this.scene?.setArenaTheme(id);
+    this.publishSnapshot();
+  }
+
+  public startNextArena(): void {
+    const nextId = this.simulation.runSummary?.nextArenaId;
+    if (!nextId) return;
+    if (this.persistentData.unlockedArenas.includes(nextId)) {
+      this.selectArena(nextId);
+    }
+    this.startRun();
   }
 
   public pause(): void {
@@ -193,8 +240,25 @@ export class GameController {
     this.input.triggerJump();
   }
 
+  public advanceCutscene(): void {
+    this.audio.unlock();
+    this.audio.playUiAdvance();
+    this.simulation.advanceCutscene();
+    const events = this.simulation.flushEvents();
+    this.audio.handleEvents(events);
+    this.overlay?.consumeEvents(events);
+    this.pendingVisualEvents.push(...events);
+    this.publishSnapshot();
+  }
+
   public dismissCutscene(): void {
+    this.audio.unlock();
+    this.audio.playUiAdvance();
     this.simulation.dismissCutscene();
+    const events = this.simulation.flushEvents();
+    this.audio.handleEvents(events);
+    this.overlay?.consumeEvents(events);
+    this.pendingVisualEvents.push(...events);
     this.publishSnapshot();
   }
 
@@ -316,6 +380,9 @@ export class GameController {
         this.handleRunFinished(summary)
       );
       this.audio.handleEvents(events);
+      if (this.simulation.state === 'PLAYING') {
+        this.audio.setMusicMode(this.simulation.boss?.active ? 'boss' : 'gameplay');
+      }
     } else if (prevState === 'MAIN_MENU') {
       this.upgradeHoldSlot = null;
       this.upgradeHoldRatio = 0;
@@ -338,7 +405,6 @@ export class GameController {
         isMenuPreview: isMenu,
         cosmetic: this.persistentData.selectedCosmetic,
         cityRestoration,
-        reducedClutter: this.persistentData.settings.reducedVisualClutter,
         batterySaver: this.persistentData.settings.batterySaver,
         arena: this.simulation.arenaDirector.state,
         player: this.simulation.player,
@@ -365,8 +431,7 @@ export class GameController {
         this.simulation.player,
         this.simulation.enemies,
         this.simulation.boss,
-        nextState === 'PLAYING',
-        this.persistentData.settings.reducedVisualClutter
+        nextState === 'PLAYING'
       );
     }
 
@@ -396,6 +461,10 @@ export class GameController {
       ...this.persistentData.discoveredStories,
       ...this.simulation.newlyDiscoveredStories
     ]);
+    const unlockedArenas = [...this.persistentData.unlockedArenas];
+    if (summary.victory && summary.nextArenaId && !unlockedArenas.includes(summary.nextArenaId)) {
+      unlockedArenas.push(summary.nextArenaId);
+    }
     this.persistentData = {
       ...this.persistentData,
       bestScore: Math.max(this.persistentData.bestScore, summary.score),
@@ -404,7 +473,8 @@ export class GameController {
       totalKills: this.persistentData.totalKills + summary.kills,
       victories: this.persistentData.victories + (summary.victory ? 1 : 0),
       gridFragments: this.persistentData.gridFragments + summary.fragmentsEarned,
-      discoveredStories: Array.from(mergedStories)
+      discoveredStories: Array.from(mergedStories),
+      unlockedArenas
     };
     this.persistence.save(this.persistentData);
     this.simulation.updatePersistentData(this.persistentData);
@@ -523,6 +593,9 @@ export class GameController {
             { moveX: 0, moveZ: 0, dashPressed: false },
             (summary) => this.handleRunFinished(summary)
           );
+          if (this.simulation.activeCutscene?.id.startsWith('victory')) {
+            this.simulation.dismissCutscene();
+          }
         }
         this.publishSnapshot();
       },
@@ -552,6 +625,9 @@ export class GameController {
           (summary) => this.handleRunFinished(summary)
         );
         this.publishSnapshot();
+      },
+      selectArena: (id: ArenaId) => {
+        this.selectArena(id);
       }
     };
   }

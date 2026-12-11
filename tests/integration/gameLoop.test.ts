@@ -12,6 +12,7 @@ describe('Full Game Loop Integration', () => {
     expect(sim.state).toBe('MAIN_MENU');
 
     sim.startNewRun(1111);
+    sim.dismissCutscene();
     expect(sim.state).toBe('PLAYING');
     // Immediate opening pack of 4 Scrappers, and 0 health drops at full HP
     expect(sim.enemies.length).toBe(4);
@@ -34,6 +35,7 @@ describe('Full Game Loop Integration', () => {
     expect(sim.state).toBe('PLAYING');
 
     sim.startNewRun(2222);
+    sim.dismissCutscene();
     expect(sim.elapsedSeconds).toBe(0);
     expect(sim.kills).toBe(0);
     expect(sim.enemies.length).toBe(4);
@@ -41,11 +43,13 @@ describe('Full Game Loop Integration', () => {
     expect(sim.boss).toBeNull();
   });
 
-  it('spawns an Elite every 18 kills and unlocks Jump at Level 3 / 60s', () => {
+  it('spawns an Elite every 18 kills and enables Jump & anti-air combat in Arena 2', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
-      rng: new SeededRng(2525)
+      rng: new SeededRng(2525),
+      arenaId: 'foundry_conduits'
     });
     sim.startNewRun(2525);
+    sim.dismissCutscene();
     sim.enemies = [];
 
     // Spawn 18 weak enemies clustered in Nova Burst range and detonate
@@ -91,33 +95,35 @@ describe('Full Game Loop Integration', () => {
     expect(events.some((e) => e.type === 'elite_spawn')).toBe(true);
     expect(sim.enemies.some((e) => e.isElite)).toBe(true);
 
-    expect(sim.player.jumpUnlocked).toBe(false);
-    sim.player.level = 3;
-    const jumpEvs = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false, jumpPressed: true });
     expect(sim.player.jumpUnlocked).toBe(true);
-    expect(jumpEvs.some((e) => e.type === 'jump_unlocked')).toBe(true);
+    const jumpEvs = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false, jumpPressed: true });
     expect(jumpEvs.some((e) => e.type === 'player_jump')).toBe(true);
     expect(sim.player.y).toBeGreaterThan(0);
   });
 
-  it('transitions to Victory and Results when Reactor Warden is defeated (accelerated fixture)', () => {
+  it('transitions to Victory and Results when Boss is defeated (accelerated fixture)', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(3333),
       bossSpawnSeconds: 2.0,
       bossWarningLeadSeconds: 0.5
     });
     sim.startNewRun(3333);
+    sim.dismissCutscene();
 
     for (let i = 0; i < 60; i++) {
       sim.step(0.05, { moveX: 0, moveZ: 0, dashPressed: false });
+      if (sim.activeCutscene) sim.dismissCutscene();
       if (sim.pendingChoices.length > 0) sim.chooseUpgrade(0);
     }
     expect(sim.boss).not.toBeNull();
     expect(sim.boss!.active).toBe(true);
 
+    sim.enemies = [];
     sim.boss!.hp = 10;
-    sim.player.x = sim.boss!.x;
-    sim.player.z = sim.boss!.z + 4;
+    sim.boss!.x = 0;
+    sim.boss!.z = 0;
+    sim.player.x = 0;
+    sim.player.z = 3;
     sim.weapons.pulseBolt.cooldownTimer = 0;
 
     let finishedVictory = false;
@@ -139,6 +145,7 @@ describe('Full Game Loop Integration', () => {
       rng: new SeededRng(4444)
     });
     sim.startNewRun(4444);
+    sim.dismissCutscene();
     sim.player.hp = 0;
 
     let summaryVictory: boolean | null = null;
@@ -156,6 +163,7 @@ describe('Full Game Loop Integration', () => {
       rng: new SeededRng(5555)
     });
     sim.startNewRun(5555);
+    sim.dismissCutscene();
     sim.enemies = [];
 
     // 1. Continuous movement ramps Momentum Sprint up to 1.0

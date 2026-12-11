@@ -51,6 +51,7 @@ export const App: React.FC = () => {
         <MainMenu
           snapshot={snapshot}
           onPlay={() => controller.startRun()}
+          onSelectArena={(id) => controller.selectArena(id)}
           onOpenArmory={() => setShowArmory(true)}
           onOpenHowToPlay={() => setShowHowToPlay(true)}
           onOpenSettings={() => setShowSettings(true)}
@@ -59,7 +60,8 @@ export const App: React.FC = () => {
 
       {(snapshot.state === 'PLAYING' ||
         snapshot.state === 'PAUSED' ||
-        snapshot.state === 'LEVEL_UP') && (
+        snapshot.state === 'LEVEL_UP') &&
+        snapshot.activeCutscene?.mode !== 'cinematic' && (
         <Hud
           snapshot={snapshot}
           onPause={() => controller.pause()}
@@ -73,6 +75,7 @@ export const App: React.FC = () => {
         <CutsceneOverlay
           cutscene={snapshot.activeCutscene}
           hasBossBar={Boolean(snapshot.boss && snapshot.boss.active)}
+          onAdvance={() => controller.advanceCutscene()}
           onDismiss={() => controller.dismissCutscene()}
         />
       )}
@@ -105,6 +108,11 @@ export const App: React.FC = () => {
         <ResultsModal
           summary={snapshot.runSummary}
           onPlayAgain={() => controller.startRun()}
+          onNextArena={
+            snapshot.runSummary.victory && snapshot.runSummary.nextArenaId
+              ? () => controller.startNextArena()
+              : undefined
+          }
           onMainMenu={() => controller.returnToMainMenu()}
         />
       )}

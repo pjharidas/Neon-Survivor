@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { ArenaThemeConfig } from '../../data/arenas';
 import { ARENA_CONFIG, SIMULATION_CONFIG } from '../../data/config';
 import { PALETTE } from '../../data/palette';
 import { SeededRng } from '../../core/rng';
@@ -7,12 +8,12 @@ import type { MaterialBank } from '../materials';
 
 export interface ArenaVisualHandle {
   group: THREE.Group;
+  setTheme: (theme: ArenaThemeConfig) => void;
   update: (
     elapsedSeconds: number,
     quality: GraphicsQuality,
     evolutionStage?: number,
-    cityRestoration?: number,
-    reducedClutter?: boolean
+    cityRestoration?: number
   ) => void;
   syncBoostPads: (pads: readonly BoostPad[], elapsedSeconds: number) => void;
   syncArenaHazards: (arena: ArenaHazardState, elapsedSeconds: number) => void;
@@ -638,12 +639,12 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   const moteMatCyan = new THREE.MeshBasicMaterial({
     color: PALETTE.primaryCyan,
     transparent: true,
-    opacity: 0.42
+    opacity: 0.24
   });
   const moteMatMagenta = new THREE.MeshBasicMaterial({
     color: PALETTE.secondaryMagenta,
     transparent: true,
-    opacity: 0.36
+    opacity: 0.2
   });
   extraMaterials.push(moteMatCyan, moteMatMagenta);
   const cyanMotes: DustMote[] = [];
@@ -705,12 +706,17 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
 
   return {
     group,
+    setTheme: (theme: ArenaThemeConfig) => {
+      searchlightMat.color.setHex(theme.accentHex);
+      moteMatMagenta.color.setHex(theme.accentHex);
+      magentaMotesInst.visible = theme.dustCount > 24;
+      cyanMotesInst.visible = theme.dustCount > 12;
+    },
     update: (
       elapsedSeconds: number,
       quality: GraphicsQuality,
       evolutionStage = 0,
-      cityRestoration = 0,
-      reducedClutter = false
+      cityRestoration = 0
     ) => {
       const pulse = 1 + Math.sin(elapsedSeconds * 2.6) * 0.08;
       coreDisc.scale.set(pulse, 1, pulse);
@@ -744,7 +750,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
         }
       }
 
-      dustGroup.visible = quality === 'high' && !reducedClutter;
+      dustGroup.visible = quality === 'high';
       if (dustGroup.visible) {
         updateMoteBatch(cyanMotesInst, cyanMotes, elapsedSeconds);
         updateMoteBatch(magentaMotesInst, magentaMotes, elapsedSeconds);
@@ -760,6 +766,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
           continue;
         }
         vis.group.visible = true;
+        vis.group.position.set(pad.x, 0, pad.z);
         const ready = pad.cooldownTimer <= 0;
         vis.coreMesh.material = ready ? boostReadyMat : boostCooldownMat;
         vis.haloRing.visible = ready;

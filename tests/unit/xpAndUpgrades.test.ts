@@ -9,14 +9,17 @@ import { applyUpgrade, rollUpgradeChoices } from '../../src/systems/upgradeSyste
 import { magnetizeAllXp, updateXpPickups, xpRequiredForLevel } from '../../src/systems/xpSystem';
 
 describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
-  it('increases XP requirements monotonically and queues multi-level pickups live without pausing', () => {
+  it('increases XP requirements monotonically, pauses by default, and supports optional live mode', () => {
     expect(xpRequiredForLevel(2)).toBeGreaterThan(xpRequiredForLevel(1));
     expect(xpRequiredForLevel(5)).toBeGreaterThan(xpRequiredForLevel(4));
 
-    const sim = new GameSimulation(createDefaultPersistentData(), {
+    const liveData = createDefaultPersistentData();
+    liveData.settings.upgradePauseMode = 'live';
+    const sim = new GameSimulation(liveData, {
       rng: new SeededRng(404)
     });
     sim.startNewRun(404);
+    sim.dismissCutscene();
     sim.xpFragments.push({
       id: 1,
       x: sim.player.x,
@@ -63,16 +66,23 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
         expect(roll.some((u) => u.id === 'aegis_capacitor')).toBe(false);
         expect(roll.some((u) => u.id === 'emergency_shield')).toBe(false);
       }
-      expect(applyUpgrade('nano_regenerator', sim.player, sim.weapons, sim.upgradeStacks)).toBe(false);
     }
+    const arena1Roll = rollUpgradeChoices(rng, sim.upgradeStacks, sim.weapons, sim.player, 3, {
+      enableJump: false,
+      enableSkyLance: false
+    });
+    expect(arena1Roll.some((u) => u.id === 'jump_thrusters')).toBe(false);
+    expect(arena1Roll.some((u) => u.id === 'sky_lance_overclock')).toBe(false);
   });
 
-  it('applies exact effects for all 20 upgrades including jump thrusters and sky lance', () => {
+  it('applies exact buff and trade-off effects for all 20 upgrades including anti-air and thrusters', () => {
     expect(UPGRADE_POOL.length).toBe(20);
     const sim = new GameSimulation(createDefaultPersistentData(), {
-      rng: new SeededRng(606)
+      rng: new SeededRng(606),
+      arenaId: 'foundry_conduits'
     });
     sim.startNewRun(606);
+    sim.dismissCutscene();
 
     const basePulseDmg = sim.weapons.pulseBolt.damage;
     const basePulseInt = sim.weapons.pulseBolt.interval;
@@ -80,11 +90,16 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     const baseSpeed = sim.player.speed;
     const basePickup = sim.player.pickupRadius;
 
+    // Overcharge: +40% Bolt DMG / +12% interval (slower fire rate trade-off)
     expect(applyUpgrade('overcharge', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.weapons.pulseBolt.damage).toBeCloseTo(basePulseDmg * 1.35, 1);
+    expect(sim.weapons.pulseBolt.damage).toBeCloseTo(basePulseDmg * 1.4, 1);
+    const afterOverchargeInt = sim.weapons.pulseBolt.interval;
+    expect(afterOverchargeInt).toBeCloseTo(basePulseInt * 1.12, 3);
 
+    // Rapid Cycling: 0.68x interval / 0.9x Bolt DMG trade-off
     expect(applyUpgrade('rapid_cycling', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.weapons.pulseBolt.interval).toBeCloseTo(basePulseInt * 0.78, 3);
+    expect(sim.weapons.pulseBolt.interval).toBeCloseTo(afterOverchargeInt * 0.68, 3);
+    expect(sim.weapons.pulseBolt.damage).toBeCloseTo(basePulseDmg * 1.4 * 0.9, 1);
 
     expect(applyUpgrade('piercing_core', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.weapons.pulseBolt.pierce).toBe(2);
@@ -102,7 +117,7 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(sim.weapons.arcOrbit.radius).toBeCloseTo(baseOrbitRadius * 1.25, 2);
 
     expect(applyUpgrade('volatile_orbit', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.weapons.arcOrbit.damage).toBeCloseTo(baseOrbitDmg * 1.35, 1);
+    expect(sim.weapons.arcOrbit.damage).toBeCloseTo(baseOrbitDmg * 1.4, 1);
 
     expect(applyUpgrade('nova_amplifier', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.weapons.novaBurst.unlocked).toBe(true);
@@ -118,19 +133,21 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(applyUpgrade('quick_recharge', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.weapons.novaBurst.cooldown).toBeCloseTo(baseNovaCd * 0.75, 2);
 
+    // Titan Plating: +35 Max HP, +10% Armor / -6% Move Speed trade-off
     sim.player.hp = 60;
     expect(applyUpgrade('reinforced_plating', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.player.maxHp).toBe(baseHp + 30);
+    expect(sim.player.maxHp).toBe(baseHp + 35);
     expect(sim.player.hp).toBe(95);
-    expect(sim.player.damageReduction).toBeCloseTo(0.08, 2);
+    expect(sim.player.damageReduction).toBeCloseTo(0.1, 2);
+    expect(sim.player.speed).toBeCloseTo(baseSpeed * 0.94, 2);
 
+    const platedSpeed = sim.player.speed;
     expect(applyUpgrade('kinetic_servos', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.player.speed).toBeCloseTo(baseSpeed * 1.16, 2);
+    expect(sim.player.speed).toBeCloseTo(platedSpeed * 1.16, 2);
 
     expect(applyUpgrade('energy_magnet', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.pickupRadius).toBeCloseTo(basePickup * 1.75, 2);
 
-    // Level 5 unlocks mid-game sustain & regen upgrades
     sim.player.level = 5;
     expect(applyUpgrade('emergency_shield', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.emergencyShieldAvailable).toBe(true);
@@ -138,7 +155,6 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(applyUpgrade('scavenger_protocol', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.xpMultiplier).toBeCloseTo(1.3, 2);
 
-    // 3 Recharge-Over-Time upgrades
     expect(applyUpgrade('aegis_capacitor', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.maxShield).toBe(40);
     expect(sim.player.shield).toBe(40);
@@ -146,8 +162,11 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(applyUpgrade('nano_regenerator', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.hpRegenPerSec).toBeCloseTo(1.8, 2);
 
+    // Overclock Core: +25% haste / -10 Max HP trade-off
+    const beforeFluxMaxHp = sim.player.maxHp;
     expect(applyUpgrade('flux_capacitor', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.player.globalRechargeMultiplier).toBeCloseTo(1.2, 2);
+    expect(sim.player.globalRechargeMultiplier).toBeCloseTo(1.25, 2);
+    expect(sim.player.maxHp).toBe(beforeFluxMaxHp - 10);
 
     expect(applyUpgrade('jump_thrusters', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.jumpMaxHeight).toBeCloseTo(2.6, 2);
@@ -159,25 +178,26 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(applyUpgrade('sky_lance_overclock', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.weapons.skyLance.damage).toBeCloseTo(baseSkyDmg * 1.35, 1);
 
-    // Verify passive HP regeneration over time ticks upward
     sim.player.hp = 70;
     sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false });
     expect(sim.player.hp).toBeGreaterThan(70);
 
-    // Verify Scavenger Protocol boosts collected XP and magnetizeAllXp flags fragments
     const frags = [{ id: 1, x: sim.player.x, z: sim.player.z, value: 10, bobOffset: 0, magnetized: false }];
     magnetizeAllXp(frags);
     expect(frags[0]!.magnetized).toBe(true);
     sim.player.xp = 0;
     updateXpPickups(0.02, sim.player, frags, []);
-    expect(sim.player.xp).toBe(13); // 13 xp (< 28 threshold at level 1)
+    expect(sim.player.xp).toBe(13);
   });
 
-  it('expires unpicked live upgrades after 5 seconds with no reward', () => {
-    const sim = new GameSimulation(createDefaultPersistentData(), {
+  it('expires unpicked live upgrades after 5 seconds when configured in live mode', () => {
+    const liveData = createDefaultPersistentData();
+    liveData.settings.upgradePauseMode = 'live';
+    const sim = new GameSimulation(liveData, {
       rng: new SeededRng(912)
     });
     sim.startNewRun(912);
+    sim.dismissCutscene();
     sim.enemies = [];
 
     sim.xpFragments.push({
@@ -238,10 +258,10 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
       rng: new SeededRng(990)
     });
     sim.startNewRun(990);
+    sim.dismissCutscene();
     sim.enemies = [];
     expect(sim.player.evolutionStage).toBe(0);
 
-    // Trigger enough XP for multiple levels & pick upgrades to evolve hero across stages 1, 2, 3
     sim.xpFragments.push({
       id: 99,
       x: sim.player.x,
@@ -266,17 +286,28 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(stagesSeen.size).toBeGreaterThanOrEqual(1);
   });
 
-  it('triggers run_start, level, and boss_spawn story cutscenes cleanly', () => {
+  it('runs multi-beat cinema cutscenes, advanceCutscene, and boss intro sequences', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(1001)
     });
     sim.startNewRun(1001);
-    expect(sim.activeCutscene?.id).toBe('run_start');
-    sim.dismissCutscene();
+    expect(sim.activeCutscene?.mode).toBe('cinematic');
+    expect(sim.activeCutscene?.id).toBe('run_start_1');
+    expect(sim.activeCutscene?.beatIndex).toBe(0);
+    expect(sim.activeCutscene?.beatCount).toBe(2);
+
+    sim.advanceCutscene();
+    expect(sim.activeCutscene?.id).toBe('run_start_2');
+    expect(sim.activeCutscene?.beatIndex).toBe(1);
+
+    sim.advanceCutscene();
     expect(sim.activeCutscene).toBeNull();
 
     sim.triggerBossSpawn();
-    expect(sim.activeCutscene?.id).toBe('boss_spawn');
-    expect(sim.activeCutscene?.speaker).toBe('vex');
+    expect(sim.activeCutscene?.mode).toBe('cinematic');
+    expect(sim.activeCutscene?.id).toBe('boss_spawn_1');
+    expect(sim.activeCutscene?.speaker).toBe('warden');
+    sim.dismissCutscene();
+    expect(sim.activeCutscene).toBeNull();
   });
 });

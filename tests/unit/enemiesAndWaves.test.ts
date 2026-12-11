@@ -52,6 +52,7 @@ describe('Enemies, Safe Spawning, and Wave Director', () => {
       rng: new SeededRng(808)
     });
     sim.startNewRun(808);
+    sim.dismissCutscene();
     sim.enemies = [];
     const sentry = sim.spawnEnemyForTest('sentry');
     expect(sentry).not.toBeNull();
@@ -59,6 +60,8 @@ describe('Enemies, Safe Spawning, and Wave Director', () => {
     expect(sentry!.altitude).toBeGreaterThanOrEqual(4.0);
     sentry!.x = sim.player.x + 8;
     sentry!.z = sim.player.z;
+    sentry!.hp = 500;
+    sentry!.maxHp = 500;
     sentry!.attackCooldownTimer = 0.05;
 
     for (let i = 0; i < 25; i++) {

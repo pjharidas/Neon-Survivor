@@ -29,10 +29,10 @@ export const WEAPON_DEFAULTS = {
     knockbackForce: 4.5
   },
   skyLance: {
-    damage: 34,
-    interval: 0.9,
-    minInterval: 0.35,
-    range: 16.0,
-    aimConeRadians: 0.56
+    damage: 52,
+    interval: 0.52,
+    minInterval: 0.22,
+    range: 18.5,
+    aimConeRadians: 0.78
   }
 } as const;

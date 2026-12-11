@@ -28,32 +28,81 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
   if (isPausedMode) {
     return (
       <div className="modal-backdrop" data-testid="level-up-modal">
-        <div className="modal-card neon-panel chamfer" style={{ maxWidth: 480 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: '0.1em', color: 'var(--cyan)' }}>
-              LEVEL {level} UPGRADE
+        <div className="modal-card neon-panel chamfer" style={{ maxWidth: 590 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 10
+            }}
+          >
+            <div
+              style={{
+                fontSize: 17,
+                fontWeight: 800,
+                letterSpacing: '0.1em',
+                color: 'var(--cyan)'
+              }}
+            >
+              LEVEL {level} · CORE UPGRADE
             </div>
-            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--xp-teal)' }}>
-              {pendingCount > 1 ? `+${pendingCount - 1} QUEUED` : 'CHOOSE 1'}
+            <div style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--xp-teal)' }}>
+              {pendingCount > 1 ? `+${pendingCount - 1} QUEUED · PICK 1` : 'TAP OR PRESS 1–3'}
             </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+
+          <div className="upgrade-pause-grid">
             {choices.map((card, idx) => (
               <button
                 key={card.id}
                 type="button"
                 data-testid={`upgrade-card-${idx}`}
                 className={`upgrade-card chamfer-sm ${card.rarity}`}
-                style={{ gridTemplateColumns: '1fr', gap: 6, padding: 10, textAlign: 'center' }}
+                style={{
+                  gridTemplateColumns: '1fr',
+                  gap: 6,
+                  padding: '10px 9px',
+                  textAlign: 'center',
+                  alignContent: 'start'
+                }}
                 onClick={() => onChoose(idx)}
               >
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    width: '100%'
+                  }}
+                >
+                  <span className={`upgrade-cat-tag ${card.category}`}>
+                    {card.category.toUpperCase()}
+                  </span>
+                  <span className="upgrade-key-hint tabular">{idx + 1}</span>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 2 }}>
                   <UpgradeIcon iconKey={card.iconKey} />
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800 }}>{card.name}</div>
-                <div style={{ fontSize: 12, fontWeight: 800, color: card.isNewWeapon ? 'var(--xp-teal)' : 'var(--cyan)' }}>
-                  {card.statPreview || card.description}
+
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: '#F1F5FF' }}>
+                  {card.name}
                 </div>
+
+                <div
+                  className={`upgrade-buff-pill${card.isNewWeapon ? ' new-weapon' : ''}`}
+                >
+                  {card.statPreview || card.buffText}
+                </div>
+
+                {card.tradeoffText && (
+                  <div className="upgrade-tradeoff-pill">
+                    {card.tradeoffText}
+                  </div>
+                )}
+
+                <div className="upgrade-tip-text">{card.tip}</div>
               </button>
             ))}
           </div>
@@ -89,7 +138,8 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
 
       <div className="live-upgrade-row">
         {choices.map((card, idx) => {
-          const fillPct = holdSlot === idx ? Math.round(Math.max(0, Math.min(1, holdRatio)) * 100) : 0;
+          const fillPct =
+            holdSlot === idx ? Math.round(Math.max(0, Math.min(1, holdRatio)) * 100) : 0;
           return (
             <button
               key={card.id}
@@ -116,7 +166,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
               <div className="live-upgrade-text">
                 <span className="live-upgrade-name">{card.name}</span>
                 <span className="live-upgrade-stat tabular">
-                  {card.statPreview || card.description}
+                  {card.statPreview || card.buffText}
                 </span>
               </div>
             </button>

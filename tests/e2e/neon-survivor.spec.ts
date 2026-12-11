@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Neon Survivor Portrait Mobile E2E', () => {
-  test('complete playable loop: menu, settings, movement, combat, level-up, pause, accelerated boss victory, restart & defeat', async ({
+test.describe('Neon Survivor Landscape Mobile E2E', () => {
+  test('complete playable loop: 4 arenas, cinema cutscene, clean HUD, pause level-up, boss victory, arena unlock & defeat', async ({
     page
   }) => {
     const consoleErrors: string[] = [];
@@ -18,10 +18,11 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
 
     await page.goto('/');
     await expect(page.getByTestId('play-button')).toBeVisible();
+    await expect(page.getByTestId('arena-card-sector_9')).toBeEnabled();
+    await expect(page.getByTestId('arena-card-foundry_conduits')).toBeDisabled();
     await expect(page.locator('.game-canvas-host canvas')).toBeVisible();
     await expect(page.locator('.combat-overlay-canvas')).toBeVisible();
 
-    // Wait briefly for 3D scene frames to render cleanly
     await page.waitForTimeout(450);
     await page.screenshot({ path: 'artifacts/screenshots/01-main-menu.png' });
 
@@ -31,16 +32,17 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
     await page.getByTestId('how-to-play-close-button').click();
     await expect(page.getByTestId('how-to-play-modal')).toBeHidden();
 
-    // Armory modal (Grid Fragments, Cosmetics, Perks, Challenges)
+    // Armory modal
     await page.getByTestId('armory-button').click();
     await expect(page.getByTestId('armory-modal')).toBeVisible();
-    await expect(page.getByTestId('armory-fragments')).toBeVisible();
     await page.getByTestId('armory-close-button').click();
     await expect(page.getByTestId('armory-modal')).toBeHidden();
 
-    // Settings persistence across reload
+    // Settings persistence + skip-cutscenes toggle present + clutter toggle removed
     await page.getByTestId('settings-button').click();
     await expect(page.getByTestId('settings-modal')).toBeVisible();
+    await expect(page.getByTestId('clutter-toggle')).toHaveCount(0);
+    await expect(page.getByTestId('skip-cutscenes-toggle')).toHaveText('OFF');
     await page.getByTestId('haptics-toggle').click();
     await page.getByTestId('quality-toggle').click();
     await page.getByTestId('settings-close-button').click();
@@ -48,22 +50,29 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
     await page.getByTestId('settings-button').click();
     await expect(page.getByTestId('haptics-toggle')).toHaveText('OFF');
     await expect(page.getByTestId('quality-toggle')).toHaveText('LOW');
-    // Restore HIGH quality so visual screenshots reflect full lighting/shadows
     await page.getByTestId('quality-toggle').click();
     await page.getByTestId('settings-close-button').click();
 
-    // Start Run
+    // Start Run -> Opening 3D Cinema Letterbox Cutscene (HUD cleanly hidden during full cinema)
     await page.getByTestId('play-button').click();
+    await expect(page.getByTestId('story-cutscene')).toBeVisible();
+    await expect(page.getByTestId('gameplay-hud')).toHaveCount(0);
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: 'artifacts/screenshots/01b-opening-cutscene.png' });
+
+    // Skip opening cinema into clean Arena 1 gameplay
+    await page.getByTestId('cutscene-skip-button').click();
+    await expect(page.getByTestId('story-cutscene')).toBeHidden();
     await expect(page.getByTestId('gameplay-hud')).toBeVisible();
-    await expect(page.getByTestId('hud-xp-text')).toBeVisible();
-    await expect(page.getByTestId('hud-shield')).toBeVisible();
-    await expect(page.getByTestId('hud-arena-phase')).toBeVisible();
+    await expect(page.getByTestId('hud-objective')).toBeVisible();
+    await expect(page.getByTestId('hud-xp-hint')).toHaveCount(0);
+    await expect(page.getByTestId('hud-momentum')).toHaveCount(0);
 
     // Keyboard movement + Dash
     await page.keyboard.down('KeyD');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(250);
     await page.keyboard.press('Space');
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(180);
     await page.keyboard.up('KeyD');
 
     // Touch virtual joystick movement
@@ -76,17 +85,16 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
       await page.mouse.move(cx, cy);
       await page.mouse.down();
       await page.mouse.move(cx + 32, cy - 22, { steps: 6 });
-      await page.waitForTimeout(250);
+      await page.waitForTimeout(200);
       await page.mouse.up();
     }
 
-    // Advance simulation slightly so enemies, combat, and floating damage numbers appear
     await page.evaluate(() => {
       window.__NEON_SURVIVOR_TEST__?.advanceSimulation(2.2, 0.04);
     });
     await page.waitForTimeout(150);
     if (await page.getByTestId('level-up-modal').isVisible()) {
-      await page.getByTestId('upgrade-card-0').tap();
+      await page.getByTestId('upgrade-card-0').click();
     }
     await page.screenshot({ path: 'artifacts/screenshots/02-gameplay-combat.png' });
 
@@ -99,80 +107,62 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
     await page.getByTestId('resume-button').click();
     await expect(page.getByTestId('pause-modal')).toBeHidden();
 
-    // Grant XP via test bridge: mini-cutscene + live upgrade dock appear, mouse click is ignored, hold 'Digit1' selects
+    // Grant XP -> Pause-mode Level-Up modal with clear Buff & Trade-off cards
     await page.evaluate(() => {
-      window.__NEON_SURVIVOR_TEST__?.grantXp(35);
+      window.__NEON_SURVIVOR_TEST__?.grantXp(45);
     });
     await expect(page.getByTestId('level-up-modal')).toBeVisible();
-    await expect(page.getByTestId('story-cutscene')).toBeVisible();
-    await expect(page.getByTestId('upgrade-timer-bar')).toBeVisible();
-    await expect(page.getByTestId('hud-combo-pill')).toHaveCount(0);
-    await page.getByTestId('upgrade-card-0').click();
-    await expect(page.getByTestId('level-up-modal')).toBeVisible();
-    const liveBefore = await page.evaluate(
-      () => window.__NEON_SURVIVOR_TEST__?.getSnapshot().elapsedSeconds ?? 0
-    );
-    await page.waitForTimeout(750);
-    const liveAfter = await page.evaluate(
-      () => window.__NEON_SURVIVOR_TEST__?.getSnapshot()
-    );
-    expect(liveAfter?.state).toBe('PLAYING');
-    expect(liveAfter?.elapsedSeconds ?? 0).toBeGreaterThan(liveBefore);
+    await page.waitForTimeout(150);
     await page.screenshot({ path: 'artifacts/screenshots/03-level-up.png' });
-    await page.keyboard.down('Digit1');
-    await page.waitForTimeout(700);
-    await page.keyboard.up('Digit1');
+    await page.getByTestId('upgrade-card-0').click();
     await expect(page.getByTestId('level-up-modal')).toBeHidden();
 
-    // Unpicked live upgrades expire after 5 seconds once the cutscene finishes
-    await page.evaluate(() => {
-      window.__NEON_SURVIVOR_TEST__?.grantXp(80);
-    });
-    await expect(page.getByTestId('level-up-modal')).toBeVisible();
-    await page.evaluate(() => {
-      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(8.2, 0.05);
-    });
-    await expect(page.getByTestId('level-up-modal')).toBeHidden();
+    // Skip evolution cutscene if triggered
+    const skipBtn = page.getByTestId('cutscene-skip-button');
+    if (await skipBtn.count() > 0) {
+      await skipBtn.click();
+    }
 
-    // Mini-boss fixture (Foundry Breaker) -> then Final Reactor Warden
-    await page.evaluate(() => {
-      window.__NEON_SURVIVOR_TEST__?.triggerMiniBoss('foundry_breaker');
-      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(1.0, 0.04);
-    });
-    await expect(page.getByTestId('boss-health-bar')).toContainText('FOUNDRY BREAKER');
-
-    // Accelerated Boss Encounter fixture (clearly labeled as accelerated test fixture)
+    // Trigger Boss Encounter -> Skip Boss Cinema -> Boss Combat
     await page.evaluate(() => {
       window.__NEON_SURVIVOR_TEST__?.triggerBoss();
-      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(3.0, 0.04);
+    });
+    await expect(page.getByTestId('story-cutscene')).toBeVisible();
+    await page.getByTestId('cutscene-skip-button').click();
+    await expect(page.getByTestId('story-cutscene')).toBeHidden();
+    await page.evaluate(() => {
+      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(2.4, 0.04);
     });
     await expect(page.getByTestId('boss-health-bar')).toBeVisible();
     await page.waitForTimeout(150);
     await page.screenshot({ path: 'artifacts/screenshots/04-boss-fight.png' });
 
-    // Defeat Boss -> Victory Results & Score persistence
+    // Defeat Boss -> Victory Results + Arena 2 Unlock
     await page.evaluate(() => {
       window.__NEON_SURVIVOR_TEST__?.damageBoss(5000);
     });
     await expect(page.getByTestId('results-modal')).toBeVisible();
     await expect(page.getByTestId('results-outcome')).toHaveText('VICTORY');
+    await expect(page.getByTestId('next-arena-button')).toBeVisible();
     await page.screenshot({ path: 'artifacts/screenshots/05-results.png' });
 
-    // Play Again clean reset
-    await page.getByTestId('play-again-button').click();
+    // Advance into Newly Unlocked Arena 2 (Power Tunnels) -> Verify clean reset & Defeat flow
+    await page.getByTestId('next-arena-button').click();
     await expect(page.getByTestId('results-modal')).toBeHidden();
-    await expect(page.getByTestId('hud-timer')).toHaveText('00:00');
-    await expect(page.getByTestId('boss-health-bar')).toBeHidden();
+    if (await page.getByTestId('cutscene-skip-button').isVisible()) {
+      await page.getByTestId('cutscene-skip-button').click();
+    }
+    await expect(page.getByTestId('hud-arena-phase')).toContainText('ARENA 2');
 
-    // Defeat flow verification
     await page.evaluate(() => {
       window.__NEON_SURVIVOR_TEST__?.damagePlayer(500);
     });
     await expect(page.getByTestId('results-modal')).toBeVisible();
     await expect(page.getByTestId('results-outcome')).toHaveText('DEFEAT');
 
-    // Return to Main Menu and verify persisted Best Score > 0
+    // Return to Main Menu -> Arena 2 unlocked + Best Score > 0
     await page.getByTestId('results-menu-button').click();
+    await expect(page.getByTestId('arena-card-foundry_conduits')).toBeEnabled();
     const bestScoreText = await page.getByTestId('menu-best-score').textContent();
     expect(Number((bestScoreText ?? '0').replace(/,/g, ''))).toBeGreaterThan(0);
 

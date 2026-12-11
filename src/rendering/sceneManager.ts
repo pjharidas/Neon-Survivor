@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { getArenaDefinition } from '../data/arenas';
 import { PALETTE } from '../data/palette';
 import type {
   ActiveCutsceneView,
   ArenaHazardState,
+  ArenaId,
   ArenaPickup,
   BoostPad,
   BossEntity,
@@ -29,7 +31,6 @@ export interface SceneRenderState {
   isMenuPreview: boolean;
   cosmetic: CosmeticId;
   cityRestoration: number;
-  reducedClutter: boolean;
   batterySaver: boolean;
   arena: ArenaHazardState;
   player: PlayerState;
@@ -79,6 +80,12 @@ export class SceneManager {
   private readonly camTarget = new THREE.Vector3(0, 0.5, 0);
   private readonly camOffset = new THREE.Vector3(0, 24, 15);
   private cutsceneZoomFactor = 1.0;
+  private cinematicBlend = 0;
+  private readonly lastCinemaOffset = new THREE.Vector3(4.2, 5.4, 7.2);
+  private readonly lastCinemaLook = new THREE.Vector3(0, 1.2, 0);
+  private readonly normalCamPos = new THREE.Vector3();
+  private readonly cinemaCamPos = new THREE.Vector3();
+  private readonly finalLookTarget = new THREE.Vector3();
   private readonly projVec = new THREE.Vector3();
   private shakeTimer = 0;
   private shakeStrength = 0;
@@ -156,8 +163,18 @@ export class SceneManager {
     this.vfx.setQuality(quality);
     this.scene.add(this.vfx.group);
 
+    this.arena.setTheme(getArenaDefinition('sector_9').theme);
     this.resize();
     window.addEventListener('resize', this.resize);
+  }
+
+  public setArenaTheme(arenaId: ArenaId): void {
+    const { theme } = getArenaDefinition(arenaId);
+    this.renderer.setClearColor(theme.voidHex, 1);
+    this.scene.background = new THREE.Color(theme.voidHex);
+    this.scene.fog = new THREE.FogExp2(theme.voidHex, theme.fogDensity);
+    this.dirLight.color.setHex(theme.keyLightHex);
+    this.arena.setTheme(theme);
   }
 
   private buildProceduralEnvironment(): THREE.WebGLRenderTarget | null {
@@ -334,8 +351,7 @@ export class SceneManager {
       state.elapsedSeconds,
       this.quality,
       state.player.evolutionStage,
-      state.cityRestoration,
-      state.reducedClutter
+      state.cityRestoration
     );
     this.arena.syncBoostPads(state.boostPads, state.elapsedSeconds);
     this.arena.syncArenaHazards(state.arena, state.elapsedSeconds);
@@ -362,10 +378,9 @@ export class SceneManager {
         ev.type === 'boss_ground_pulse_hit' ||
         ev.type === 'volatile_explode'
       ) {
-        this.shakeTimer = 0.16;
-        const baseShake =
-          ev.type === 'boss_ground_pulse_hit' || ev.type === 'volatile_explode' ? 0.17 : 0.1;
-        this.shakeStrength = state.reducedClutter ? baseShake * 0.35 : baseShake;
+        this.shakeTimer = 0.14;
+        this.shakeStrength =
+          ev.type === 'boss_ground_pulse_hit' || ev.type === 'volatile_explode' ? 0.085 : 0.05;
       }
     }
 
@@ -394,35 +409,67 @@ export class SceneManager {
     }
 
     const alpha = 1 - Math.exp(-8.5 * Math.max(0.001, dt));
-    const focusX =
-      state.activeCutscene?.id === 'boss_spawn' && state.boss
-        ? state.player.x * 0.45 + state.boss.x * 0.55
-        : state.player.x;
-    const focusZ =
-      state.activeCutscene?.id === 'boss_spawn' && state.boss
-        ? state.player.z * 0.45 + state.boss.z * 0.55
-        : state.player.z;
+    const focusX = state.player.x;
+    const focusZ = state.player.z;
     this.camTarget.x += (focusX - this.camTarget.x) * alpha;
     this.camTarget.z += (focusZ - this.camTarget.z) * alpha;
 
-    const targetZoom = state.activeCutscene ? state.activeCutscene.cameraZoom : 1.0;
+    const inCinema = state.activeCutscene?.mode === 'cinematic';
+    const targetZoom = state.activeCutscene && !inCinema ? state.activeCutscene.cameraZoom : 1.0;
     const zoomAlpha = 1 - Math.exp(-5.5 * Math.max(0.001, dt));
     this.cutsceneZoomFactor += (targetZoom - this.cutsceneZoomFactor) * zoomAlpha;
     const totalZoom = aspectZoom * this.cutsceneZoomFactor;
 
     let sx = 0;
     let sz = 0;
-    if (this.shakeTimer > 0) {
+    if (this.shakeTimer > 0 && !inCinema) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
       sx = Math.sin(state.elapsedSeconds * 65) * this.shakeStrength * (this.shakeTimer / 0.14);
       sz = Math.cos(state.elapsedSeconds * 55) * this.shakeStrength * (this.shakeTimer / 0.14);
     }
 
-    this.camera.position.set(
+    this.normalCamPos.set(
       this.camTarget.x + this.camOffset.x * totalZoom + sx,
       this.camTarget.y + this.camOffset.y * totalZoom,
       this.camTarget.z + this.camOffset.z * totalZoom + sz
     );
+
+    const blendAlpha = 1 - Math.exp(-5.0 * Math.max(0.001, dt));
+    this.cinematicBlend += ((inCinema ? 1 : 0) - this.cinematicBlend) * blendAlpha;
+    const smoothBlend =
+      this.cinematicBlend * this.cinematicBlend * (3 - 2 * this.cinematicBlend);
+
+    if (inCinema && state.activeCutscene) {
+      const t = state.elapsedSeconds;
+      const focus = state.activeCutscene.cameraFocus;
+      if (focus === 'boss' && state.boss && state.boss.active) {
+        this.lastCinemaLook.set(state.boss.x, 1.9, state.boss.z);
+        this.lastCinemaOffset.set(Math.sin(t * 0.45) * 2.5, 6.4, 11.2);
+      } else if (focus === 'arena') {
+        this.lastCinemaLook.set(0, 2.0, -4.0);
+        this.lastCinemaOffset.set(Math.sin(t * 0.25) * 9.5, 11.5, 17.5);
+      } else {
+        this.lastCinemaLook.set(state.player.x, 1.2, state.player.z);
+        this.lastCinemaOffset.set(4.2 + Math.sin(t * 0.55) * 1.4, 5.4, 7.4);
+      }
+    }
+
+    if (smoothBlend > 0.004) {
+      this.cinemaCamPos.set(
+        this.lastCinemaLook.x + this.lastCinemaOffset.x * (aspectZoom * 0.92),
+        this.lastCinemaOffset.y * (aspectZoom * 0.92),
+        this.lastCinemaLook.z + this.lastCinemaOffset.z * (aspectZoom * 0.92)
+      );
+      this.camera.position.lerpVectors(this.normalCamPos, this.cinemaCamPos, smoothBlend);
+      this.finalLookTarget.set(this.camTarget.x, 0.5, this.camTarget.z).lerp(
+        this.lastCinemaLook,
+        smoothBlend
+      );
+      this.camera.lookAt(this.finalLookTarget);
+      return;
+    }
+
+    this.camera.position.copy(this.normalCamPos);
     this.camera.lookAt(this.camTarget.x, 0.5, this.camTarget.z);
   }
 

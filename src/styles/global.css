@@ -968,20 +968,29 @@ input[type='range'].cyber-range {
 @media (orientation: landscape) and (max-height: 540px) {
   .results-actions {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
   }
 
   .results-actions .btn-cyber {
-    min-height: 44px;
-    padding: 8px 12px;
-    font-size: 14px;
+    min-height: 38px;
+    padding: 6px 10px;
+    font-size: 12.5px;
   }
 
   .results-epilogue {
-    margin-bottom: 8px;
-    padding: 5px 8px;
+    margin-bottom: 6px;
+    padding: 4px 8px;
+  }
+
+  .results-epilogue-avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .modal-card {
+    max-width: 560px;
   }
 }
 
@@ -998,4 +1007,384 @@ input[type='range'].cyber-range {
 .controls-large .jump-btn {
   width: 68px;
   height: 68px;
+}
+
+/* Arena Progression Selector (Main Menu) */
+.arena-selector-box {
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.arena-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.arena-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 5px 4px;
+  min-height: 44px;
+  background: rgba(14, 21, 40, 0.85);
+  border: 1px solid rgba(147, 163, 196, 0.35);
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.arena-tile.selected {
+  background: linear-gradient(160deg, rgba(0, 240, 255, 0.2), rgba(14, 21, 40, 0.94));
+  border: 1.5px solid var(--cyan);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+}
+
+.arena-tile.locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.arena-tile-num {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.arena-tile.selected .arena-tile-num {
+  color: var(--cyan);
+}
+
+.arena-tile-name {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+}
+
+.arena-tile-stars {
+  font-size: 8.5px;
+  color: #ffd166;
+  letter-spacing: 0.04em;
+}
+
+.arena-tile.locked .arena-tile-stars {
+  font-size: 7.5px;
+  color: var(--text-muted);
+}
+
+.arena-summary-line {
+  font-size: 10px;
+  color: #dbeafe;
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* Full 3D Cinema Letterbox Stage */
+.cinema-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: radial-gradient(circle at center, rgba(4, 6, 13, 0) 40%, rgba(4, 6, 13, 0.55) 100%);
+  cursor: pointer;
+}
+
+.cinema-letterbox-top,
+.cinema-letterbox-bottom {
+  width: 100%;
+  background: #04060d;
+  flex-shrink: 0;
+}
+
+.cinema-letterbox-top {
+  height: calc(34px + var(--safe-top));
+  padding: var(--safe-top) calc(16px + var(--safe-right)) 0 calc(16px + var(--safe-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(0, 240, 255, 0.24);
+}
+
+.cinema-letterbox-bottom {
+  height: calc(28px + var(--safe-bottom));
+  border-top: 1px solid rgba(0, 240, 255, 0.2);
+}
+
+.cinema-chapter-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--cyan);
+}
+
+.cinema-skip-btn {
+  background: rgba(0, 240, 255, 0.14);
+  border: 1px solid rgba(0, 240, 255, 0.5);
+  color: #e6fbff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.cinema-bottom-dock {
+  margin-top: auto;
+  padding: 0 calc(18px + var(--safe-right)) 10px calc(18px + var(--safe-left));
+  display: flex;
+  justify-content: center;
+}
+
+.cinema-dialogue-card {
+  width: min(560px, 100%);
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(6, 10, 20, 0.92);
+  border: 1.5px solid rgba(0, 240, 255, 0.65);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+}
+
+.cinema-dialogue-card.magenta {
+  border-color: rgba(255, 43, 214, 0.72);
+}
+
+.cinema-dialogue-card.orange {
+  border-color: rgba(255, 107, 26, 0.8);
+}
+
+.cinema-portrait-frame {
+  width: 74px;
+  height: 74px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1.5px solid rgba(0, 240, 255, 0.55);
+  background: #0a1020;
+}
+
+.cinema-dialogue-card.magenta .cinema-portrait-frame {
+  border-color: rgba(255, 43, 214, 0.68);
+}
+
+.cinema-dialogue-card.orange .cinema-portrait-frame {
+  border-color: rgba(255, 107, 26, 0.72);
+}
+
+.cinema-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cinema-text-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cinema-speaker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cinema-speaker-name {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: var(--cyan);
+}
+
+.cinema-dialogue-card.magenta .cinema-speaker-name {
+  color: var(--magenta);
+}
+
+.cinema-dialogue-card.orange .cinema-speaker-name {
+  color: #ffa94d;
+}
+
+.cinema-speaker-role {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.cinema-beat-counter {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--xp-teal);
+}
+
+.cinema-line {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.32;
+  color: #f1f5ff;
+  min-height: 34px;
+}
+
+.cinema-cursor {
+  color: var(--cyan);
+  margin-left: 2px;
+}
+
+.cinema-footer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cinema-progress-track {
+  flex: 1;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.cinema-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), var(--magenta));
+}
+
+.cinema-continue-hint {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--xp-teal);
+  white-space: nowrap;
+}
+
+/* Thoughtful Buff & Trade-off Upgrade Cards */
+.upgrade-pause-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+
+.upgrade-cat-tag {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 5px;
+  border-radius: 2px;
+  background: rgba(0, 240, 255, 0.16);
+  color: var(--cyan);
+}
+
+.upgrade-cat-tag.overclock {
+  background: rgba(255, 107, 26, 0.22);
+  color: #ffb37e;
+}
+
+.upgrade-cat-tag.defense {
+  background: rgba(52, 245, 154, 0.18);
+  color: #5efcb3;
+}
+
+.upgrade-cat-tag.tactical {
+  background: rgba(139, 92, 246, 0.22);
+  color: #c4b5fd;
+}
+
+.upgrade-key-hint {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.upgrade-buff-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: #34f59a;
+  background: rgba(52, 245, 154, 0.12);
+  border: 1px solid rgba(52, 245, 154, 0.35);
+  padding: 3px 6px;
+  border-radius: 3px;
+}
+
+.upgrade-buff-pill.new-weapon {
+  color: var(--xp-teal);
+  border-color: var(--cyan);
+}
+
+.upgrade-tradeoff-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ff9c66;
+  background: rgba(255, 107, 26, 0.14);
+  border: 1px solid rgba(255, 107, 26, 0.42);
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.upgrade-tip-text {
+  font-size: 10px;
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+
+@media (max-width: 560px) {
+  .upgrade-pause-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cinema-dialogue-card {
+    grid-template-columns: 60px 1fr;
+    gap: 9px;
+    padding: 8px 10px;
+  }
+
+  .cinema-portrait-frame {
+    width: 60px;
+    height: 60px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .cinema-letterbox-top {
+    height: calc(28px + var(--safe-top));
+  }
+
+  .cinema-letterbox-bottom {
+    height: calc(22px + var(--safe-bottom));
+  }
+
+  .cinema-dialogue-card {
+    grid-template-columns: 64px 1fr;
+    padding: 8px 12px;
+  }
+
+  .cinema-portrait-frame {
+    width: 64px;
+    height: 64px;
+  }
+
+  .cinema-line {
+    font-size: 12px;
+    min-height: 28px;
+  }
+
+  .main-menu-actions {
+    gap: 6px;
+  }
+
+  .arena-tile {
+    min-height: 38px;
+    padding: 3px;
+  }
 }

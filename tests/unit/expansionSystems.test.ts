@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ARENA_ORDER, getArenaDefinition, getNextArenaId } from '../../src/data/arenas';
 import { createDefaultPersistentData, PersistenceService } from '../../src/core/persistence';
 import { ArenaDirector } from '../../src/systems/arenaDirector';
 import {
@@ -154,13 +155,19 @@ describe('Neon Survivor v2.0 Expansion Systems', () => {
     expect(sim.player.maxShield).toBe(25);
   });
 
-  it('supports optional pause-mode level-ups, accessibility settings, and Phase-3 Warden auto Sky Lance', () => {
+  it('supports pause-mode level-ups, accessibility/cutscene settings, and 4-arena progression', () => {
+    expect(ARENA_ORDER).toEqual(['sector_9', 'foundry_conduits', 'reactor_core', 'apex_blackout']);
+    expect(getArenaDefinition('sector_9').hazards.conduits).toBe(false);
+    expect(getArenaDefinition('sector_9').hazards.sweeper).toBe(false);
+    expect(getNextArenaId('sector_9')).toBe('foundry_conduits');
+    expect(getNextArenaId('apex_blackout')).toBeNull();
+
     const prefs = createDefaultPersistentData();
     prefs.settings.upgradePauseMode = 'pause';
     prefs.settings.controlLayout = 'left_handed';
     prefs.settings.controlScale = 'large';
-    prefs.settings.reducedVisualClutter = true;
     prefs.settings.batterySaver = true;
+    prefs.settings.skipCutscenes = true;
 
     const mem = new Map<string, string>();
     const svc = new PersistenceService({
@@ -177,11 +184,12 @@ describe('Neon Survivor v2.0 Expansion Systems', () => {
     expect(reloaded.settings.upgradePauseMode).toBe('pause');
     expect(reloaded.settings.controlLayout).toBe('left_handed');
     expect(reloaded.settings.controlScale).toBe('large');
-    expect(reloaded.settings.reducedVisualClutter).toBe(true);
     expect(reloaded.settings.batterySaver).toBe(true);
+    expect(reloaded.settings.skipCutscenes).toBe(true);
 
     const sim = new GameSimulation(reloaded);
     sim.startNewRun(505);
+    expect(sim.activeCutscene).toBeNull(); // skipCutscenes skips opening cinema cleanly
     sim.xpFragments.push({
       id: 9991,
       x: sim.player.x,
@@ -202,5 +210,17 @@ describe('Neon Survivor v2.0 Expansion Systems', () => {
     sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false });
     expect(sim.boss!.phase).toBe(3);
     expect(sim.weapons.skyLance.unlocked).toBe(true);
+
+    // Defeating Arena 1 boss yields nextArenaId === 'foundry_conduits'
+    sim.triggerArenaBossSpawn();
+    sim.boss!.hp = 5;
+    sim.player.x = sim.boss!.x;
+    sim.player.z = sim.boss!.z + 2;
+    sim.weapons.pulseBolt.cooldownTimer = 0;
+    for (let i = 0; i < 20 && sim.state !== 'RESULTS'; i++) {
+      sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false });
+    }
+    expect(sim.state).toBe('RESULTS');
+    expect(sim.runSummary?.victory).toBe(true);
   });
 });

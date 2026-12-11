@@ -1,4 +1,5 @@
 import { PLAYER_CONFIG } from '../data/config';
+import type { ArenaHazardsConfig } from '../data/arenas';
 import type {
   ArenaCoverPanel,
   ArenaHazardState,
@@ -39,6 +40,7 @@ function pointToOriginSegmentDist(
 
 export class ArenaDirector {
   public readonly state: ArenaHazardState;
+  private hazardsConfig: ArenaHazardsConfig | null = null;
 
   public constructor() {
     this.state = this.createInitialState();
@@ -47,6 +49,11 @@ export class ArenaDirector {
   public reset(): void {
     const fresh = this.createInitialState();
     Object.assign(this.state, fresh);
+    this.hazardsConfig = null;
+  }
+
+  public configure(config?: ArenaHazardsConfig): void {
+    this.hazardsConfig = config ? { ...config } : null;
   }
 
   private createInitialState(): ArenaHazardState {
@@ -126,14 +133,17 @@ export class ArenaDirector {
             ? 0.55
             : 0.25;
 
-    // Cover panels and vertical launch pad unlock in Phase 2+ and stay active during Boss
+    const hc = this.hazardsConfig;
+
+    // Cover panels and vertical launch pad
     const phase2OrLater = phase !== 'security_lockdown';
+    const coverEnabled = hc ? hc.cover : phase2OrLater;
     for (const cover of this.state.coverPanels) {
-      cover.raised = phase2OrLater;
+      cover.raised = coverEnabled;
     }
 
     const lp = this.state.launchPad;
-    lp.active = phase2OrLater;
+    lp.active = hc ? hc.launchPad : phase2OrLater;
     if (lp.cooldownTimer > 0) {
       lp.cooldownTimer = Math.max(0, lp.cooldownTimer - dt);
     }
@@ -147,8 +157,8 @@ export class ArenaDirector {
       }
     }
 
-    // Overchargeable Pylons (Phase 2 & Phase 3)
-    const pylonsEnabled = phase === 'reactor_overload' || phase === 'wardens_domain';
+    // Overchargeable Pylons
+    const pylonsEnabled = hc ? hc.pylons : phase === 'reactor_overload' || phase === 'wardens_domain';
     for (const pylon of this.state.pylons) {
       pylon.active = pylonsEnabled;
       if (!pylonsEnabled) {
@@ -180,7 +190,7 @@ export class ArenaDirector {
       }
     }
 
-    // Keep autonomous floor hazards clear during Final Boss so Warden's telegraphs stay unmistakable
+    // Keep autonomous floor hazards clear during Final Boss so telegraphs stay unmistakable
     if (isBoss) {
       for (const lane of this.state.conduitLanes) {
         lane.state = 'inactive';
@@ -191,47 +201,55 @@ export class ArenaDirector {
       return;
     }
 
-    // 1. Telegraphed Conduit Lanes (inactive/cooldown -> warning 1.3s -> active 2.2s -> cooldown 3.6s)
-    const laneSpeedMult = phase === 'reactor_overload' ? 1.15 : phase === 'wardens_domain' ? 1.25 : 1.0;
-    for (let i = 0; i < this.state.conduitLanes.length; i++) {
-      const lane = this.state.conduitLanes[i];
-      if (!lane) continue;
-      if (lane.state === 'inactive') {
-        lane.state = 'cooldown';
-        lane.timer = 2.0 + i * 1.8;
-        lane.maxTimer = lane.timer;
+    // 1. Telegraphed Conduit Lanes
+    const conduitsEnabled = hc ? hc.conduits : true;
+    if (!conduitsEnabled) {
+      for (const lane of this.state.conduitLanes) {
+        lane.state = 'inactive';
       }
-      lane.timer -= dt * laneSpeedMult;
-      if (lane.timer <= 0) {
-        if (lane.state === 'cooldown') {
-          lane.state = 'warning';
-          lane.maxTimer = 1.3;
-          lane.timer = 1.3;
-          if (phase !== 'security_lockdown') {
-            lane.offset = i === 0 ? (lane.offset < 0 ? 6.0 : -6.0) : lane.offset > 0 ? -6.0 : 6.0;
-          }
-        } else if (lane.state === 'warning') {
-          lane.state = 'active';
-          lane.maxTimer = 2.1;
-          lane.timer = 2.1;
-        } else {
+    } else {
+      const laneSpeedMult = phase === 'reactor_overload' ? 1.15 : phase === 'wardens_domain' ? 1.25 : 1.0;
+      for (let i = 0; i < this.state.conduitLanes.length; i++) {
+        const lane = this.state.conduitLanes[i];
+        if (!lane) continue;
+        if (lane.state === 'inactive') {
           lane.state = 'cooldown';
-          lane.maxTimer = 3.8;
-          lane.timer = 3.8;
+          lane.timer = 2.0 + i * 1.8;
+          lane.maxTimer = lane.timer;
         }
-      }
+        lane.timer -= dt * laneSpeedMult;
+        if (lane.timer <= 0) {
+          if (lane.state === 'cooldown') {
+            lane.state = 'warning';
+            lane.maxTimer = 1.3;
+            lane.timer = 1.3;
+            if (phase !== 'security_lockdown') {
+              lane.offset = i === 0 ? (lane.offset < 0 ? 6.0 : -6.0) : lane.offset > 0 ? -6.0 : 6.0;
+            }
+          } else if (lane.state === 'warning') {
+            lane.state = 'active';
+            lane.maxTimer = 2.1;
+            lane.timer = 2.1;
+          } else {
+            lane.state = 'cooldown';
+            lane.maxTimer = 3.8;
+            lane.timer = 3.8;
+          }
+        }
 
-      if (lane.state === 'active' && player.y <= 0.75) {
-        const perp = lane.axis === 'z' ? Math.abs(player.z - lane.offset) : Math.abs(player.x - lane.offset);
-        if (perp <= 0.92 && Math.abs(player.x) <= 15.5 && Math.abs(player.z) <= 15.5) {
-          applyDamageToPlayer(player, 14, events, onEmergencyShieldBlast);
+        if (lane.state === 'active' && player.y <= 0.75) {
+          const perp = lane.axis === 'z' ? Math.abs(player.z - lane.offset) : Math.abs(player.x - lane.offset);
+          if (perp <= 0.92 && Math.abs(player.x) <= 15.5 && Math.abs(player.z) <= 15.5) {
+            applyDamageToPlayer(player, 14, events, onEmergencyShieldBlast);
+          }
         }
       }
     }
 
-    // 2. Low Sweeper Laser (unlocks cleanly after 35s warmup; dual in Phase 3; jumpable!)
+    // 2. Low Sweeper Laser
     const sw = this.state.sweeperLaser;
-    if (elapsedSeconds < 35) {
+    const sweeperAllowed = hc ? hc.sweeper : elapsedSeconds >= 35;
+    if (!sweeperAllowed) {
       sw.active = false;
       sw.state = 'inactive';
     } else {
@@ -239,7 +257,7 @@ export class ArenaDirector {
         sw.state = 'cooldown';
         sw.timer = 2.5;
       }
-      sw.dual = phase === 'wardens_domain';
+      sw.dual = hc ? hc.dualSweeper : phase === 'wardens_domain';
       sw.angularSpeed = sw.dual ? 0.58 : phase === 'reactor_overload' ? 0.5 : 0.42;
       sw.length = sw.dual ? 13.5 : 11.5;
       sw.timer -= dt;
@@ -270,9 +288,10 @@ export class ArenaDirector {
       }
     }
 
-    // 3. Phase 3 Temporary Danger Zone (never spawns directly beneath Kai; always leaves safe escape)
+    // 3. Temporary Danger Zone
     const dz = this.state.dangerZone;
-    if (phase !== 'wardens_domain') {
+    const dangerAllowed = hc ? hc.dangerZone : phase === 'wardens_domain';
+    if (!dangerAllowed) {
       dz.state = 'inactive';
     } else {
       if (dz.state === 'inactive') {

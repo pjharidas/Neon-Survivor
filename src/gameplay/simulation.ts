@@ -4,26 +4,34 @@ import {
   SCORE_CONFIG,
   SIMULATION_CONFIG
 } from '../data/config';
-import { MINI_BOSS_CONFIG } from '../data/enemies';
+import {
+  getArenaDefinition,
+  getNextArenaId,
+  type ArenaDefinition
+} from '../data/arenas';
 import { UPGRADE_MAP } from '../data/upgrades';
 import { WEAPON_DEFAULTS } from '../data/weapons';
 import type { WavePhase } from '../data/waves';
 import {
   AERIAL_HARVESTER_DEFEAT_BEAT,
-  AERIAL_HARVESTER_SPAWN_BEAT,
-  BOSS_PHASE2_BEAT,
-  BOSS_PHASE3_BEAT,
-  BOSS_SPAWN_BEAT,
+  AERIAL_HARVESTER_SPAWN_SEQUENCE,
+  BOSS_PHASE2_SEQUENCE,
+  BOSS_PHASE3_SEQUENCE,
+  BOSS_SPAWN_SEQUENCE,
   FOUNDRY_BREAKER_DEFEAT_BEAT,
-  FOUNDRY_BREAKER_SPAWN_BEAT,
-  RUN_START_BEAT,
+  FOUNDRY_BREAKER_SPAWN_SEQUENCE,
+  getArenaIntroSequence,
+  getEvolutionCutscene,
   getLevelStoryBeat,
-  type StoryCutsceneBeat
+  VICTORY_FINALE_SEQUENCE,
+  type StoryCutsceneBeat,
+  type StoryCutsceneSequence
 } from '../data/story';
 import { SeededRng, type RngSource } from '../core/rng';
 import { GameStateMachine } from '../core/stateMachine';
 import type {
   ActiveCutsceneView,
+  ArenaId,
   ArenaPickup,
   ArenaPickupKind,
   BoostPad,
@@ -67,6 +75,7 @@ import {
 
 export interface SimulationOptions {
   rng?: RngSource;
+  arenaId?: ArenaId;
   waveSchedule?: readonly WavePhase[];
   bossSpawnSeconds?: number;
   bossWarningLeadSeconds?: number;
@@ -77,6 +86,8 @@ export class GameSimulation {
   private rng: RngSource;
   private waveDirector: WaveDirector;
   private readonly options: SimulationOptions;
+  public currentArena: ArenaDefinition = getArenaDefinition('sector_9');
+  private activeBossSpawnSeconds: number = SIMULATION_CONFIG.bossSpawnTimeSeconds;
 
   private nextEntityId = 1;
   public elapsedSeconds = 0;
@@ -100,14 +111,19 @@ export class GameSimulation {
   public pendingChoices: UpgradeChoiceView[] = [];
   public upgradeChoiceTimer = 0;
   public runSummary: RunSummary | null = null;
-  private activeCutsceneState: { beat: StoryCutsceneBeat; remainingSeconds: number } | null = null;
+  private activeCutsceneState: {
+    sequence: StoryCutsceneSequence;
+    beatIndex: number;
+    remainingSeconds: number;
+    onComplete?: () => void;
+  } | null = null;
+  private pendingRunFinishedCallback: ((summary: RunSummary) => void) | undefined;
 
   private lastPulseTargetId: number | null = null;
   private bossDefeated = false;
   private foundryBreakerDefeated = false;
   private aerialHarvesterDefeated = false;
   private foundryBreakerSpawned = false;
-  private aerialHarvesterSpawned = false;
   private survived2mRewarded = false;
   public newlyDiscoveredStories: string[] = [];
   private persistentData: PersistentData;
@@ -145,7 +161,7 @@ export class GameSimulation {
     return this.persistentData.settings;
   }
 
-  public startNewRun(seed?: number): void {
+  public startNewRun(seed?: number, arenaIdOverride?: ArenaId): void {
     if (this.fsm.state === 'MAIN_MENU' || this.fsm.state === 'PAUSED' || this.fsm.state === 'RESULTS') {
       this.fsm.transition('STARTING_RUN');
     } else if (this.fsm.state === 'PLAYING') {
@@ -153,10 +169,16 @@ export class GameSimulation {
       this.fsm.transition('STARTING_RUN');
     }
 
+    const arena = getArenaDefinition(
+      arenaIdOverride ?? this.options.arenaId ?? this.persistentData.selectedArena
+    );
+    this.currentArena = arena;
+    this.activeBossSpawnSeconds = this.options.bossSpawnSeconds ?? arena.bossSpawnSeconds;
+
     this.rng = this.options.rng ?? new SeededRng(seed ?? Date.now() & 0xffffffff);
     this.waveDirector = new WaveDirector(
-      this.options.waveSchedule,
-      this.options.bossSpawnSeconds,
+      this.options.waveSchedule ?? arena.waveSchedule,
+      this.activeBossSpawnSeconds,
       this.options.bossWarningLeadSeconds
     );
 
@@ -164,17 +186,20 @@ export class GameSimulation {
     this.elapsedSeconds = 0;
     this.kills = 0;
     this.enemyScore = 0;
-    this.phaseLabel = 'WARM-UP';
+    this.phaseLabel = arena.waveSchedule[0]?.label ?? 'WAVE 1';
     this.player = this.createInitialPlayer();
+    this.player.jumpUnlocked = arena.enableJump;
     this.weapons = this.createInitialWeapons();
+    this.weapons.skyLance.unlocked = arena.enableSkyLance;
     this.arenaDirector.reset();
+    this.arenaDirector.configure(arena.hazards);
     this.enemies = [];
     this.projectiles = [];
     this.xpFragments = [];
     this.arenaPickups = [];
     this.volatileExplosions = [];
     this.mines = [];
-    this.boostPads = SIMULATION_CONFIG.boostPadPositions.map(([x, z]) => ({
+    this.boostPads = arena.boostPadPositions.map(([x, z]) => ({
       id: this.nextEntityId++,
       x,
       z,
@@ -187,7 +212,6 @@ export class GameSimulation {
     this.foundryBreakerDefeated = false;
     this.aerialHarvesterDefeated = false;
     this.foundryBreakerSpawned = false;
-    this.aerialHarvesterSpawned = false;
     this.survived2mRewarded = false;
     this.newlyDiscoveredStories = [];
     this.upgradeStacks = {};
@@ -213,11 +237,13 @@ export class GameSimulation {
     this.nextEliteAtKills = SIMULATION_CONFIG.eliteKillInterval;
     this.nextPeriodicPickupTime = SIMULATION_CONFIG.periodicPickupIntervalSeconds;
     this.healthDropCooldownTimer = 0;
+    this.activeCutsceneState = null;
+    this.pendingRunFinishedCallback = undefined;
     this.alertBanner = null;
     this.alertBannerTimer = 0;
 
     this.fsm.transition('PLAYING');
-    this.triggerCutscene(RUN_START_BEAT);
+    this.triggerCutsceneSequence(getArenaIntroSequence(arena.id));
 
     // Immediate opening squad so combat engages within seconds
     for (let i = 0; i < 4; i++) {
@@ -269,7 +295,10 @@ export class GameSimulation {
     const chosen = this.pendingChoices[index];
     if (!chosen) return false;
 
-    applyUpgrade(chosen.id, this.player, this.weapons, this.upgradeStacks);
+    applyUpgrade(chosen.id, this.player, this.weapons, this.upgradeStacks, {
+      enableJump: this.currentArena.enableJump,
+      enableSkyLance: this.currentArena.enableSkyLance
+    });
     this.player.upgradesTaken += 1;
     this.events.push({ type: 'upgrade_selected', upgradeId: chosen.id });
     for (const evo of syncWeaponEvolutions(this.weapons, this.upgradeStacks)) {
@@ -291,7 +320,11 @@ export class GameSimulation {
         this.upgradeStacks,
         this.weapons,
         this.player,
-        3
+        3,
+        {
+          enableJump: this.currentArena.enableJump,
+          enableSkyLance: this.currentArena.enableSkyLance
+        }
       );
       if (this.pendingChoices.length === 0) {
         this.pendingLevelUps = 0;
@@ -320,9 +353,16 @@ export class GameSimulation {
 
   public get activeCutscene(): ActiveCutsceneView | null {
     if (!this.activeCutsceneState) return null;
-    const { beat, remainingSeconds } = this.activeCutsceneState;
+    const { sequence, beatIndex, remainingSeconds } = this.activeCutsceneState;
+    const beat = sequence.beats[beatIndex];
+    if (!beat) return null;
     return {
       id: beat.id,
+      mode: sequence.mode,
+      cameraFocus: beat.cameraFocus ?? sequence.cameraFocus,
+      beatIndex,
+      beatCount: sequence.beats.length,
+      title: sequence.title || undefined,
       speaker: beat.speaker,
       speakerName: beat.speakerName,
       speakerRole: beat.speakerRole,
@@ -331,12 +371,34 @@ export class GameSimulation {
       accent: beat.accent,
       progress: 1 - Math.max(0, Math.min(1, remainingSeconds / Math.max(0.1, beat.durationSeconds))),
       cameraZoom: beat.cameraZoom,
-      slowMoScale: beat.slowMoScale
+      slowMoScale: beat.slowMoScale ?? sequence.slowMoScale
     };
   }
 
+  public advanceCutscene(): void {
+    if (!this.activeCutsceneState) return;
+    const state = this.activeCutsceneState;
+    const nextIndex = state.beatIndex + 1;
+    if (nextIndex < state.sequence.beats.length) {
+      const nextBeat = state.sequence.beats[nextIndex]!;
+      state.beatIndex = nextIndex;
+      state.remainingSeconds = nextBeat.durationSeconds;
+      this.recordDiscoveredStory(nextBeat.id);
+      this.events.push({ type: 'story_cutscene', speaker: nextBeat.speaker });
+      return;
+    }
+    this.completeActiveCutscene();
+  }
+
   public dismissCutscene(): void {
+    if (!this.activeCutsceneState) return;
+    this.completeActiveCutscene();
+  }
+
+  private completeActiveCutscene(): void {
+    const state = this.activeCutsceneState;
     this.activeCutsceneState = null;
+    state?.onComplete?.();
   }
 
   public step(
@@ -347,6 +409,9 @@ export class GameSimulation {
     if (this.fsm.state !== 'PLAYING') {
       return [];
     }
+    if (onRunFinished) {
+      this.pendingRunFinishedCallback = onRunFinished;
+    }
 
     const realDt = Math.min(SIMULATION_CONFIG.maxDeltaSeconds, Math.max(0, rawDt));
     if (realDt === 0) return [];
@@ -354,11 +419,17 @@ export class GameSimulation {
     let dt = realDt;
     let freezeUpgradeTimer = false;
     if (this.activeCutsceneState) {
-      dt = realDt * this.activeCutsceneState.beat.slowMoScale;
-      freezeUpgradeTimer = this.activeCutsceneState.beat.slowMoScale < 0.8;
+      const currentBeat =
+        this.activeCutsceneState.sequence.beats[this.activeCutsceneState.beatIndex];
+      const slowMo = currentBeat?.slowMoScale ?? this.activeCutsceneState.sequence.slowMoScale;
+      dt = realDt * slowMo;
+      freezeUpgradeTimer = slowMo < 0.8;
       this.activeCutsceneState.remainingSeconds -= realDt;
       if (this.activeCutsceneState.remainingSeconds <= 0) {
-        this.activeCutsceneState = null;
+        this.advanceCutscene();
+        if (this.fsm.state !== 'PLAYING') {
+          return this.flushEvents();
+        }
       }
     }
 
@@ -366,6 +437,7 @@ export class GameSimulation {
     this.updateTimers(dt, freezeUpgradeTimer);
 
     if (
+      this.currentArena.enableJump &&
       !this.player.jumpUnlocked &&
       (this.player.level >= PLAYER_CONFIG.jumpUnlockLevel ||
         this.elapsedSeconds >= PLAYER_CONFIG.jumpUnlockTimeSeconds)
@@ -375,9 +447,12 @@ export class GameSimulation {
       this.setAlertBanner('JUMP ONLINE // VAULT SMALL BOTS');
     }
 
-    if (!this.weapons.skyLance.unlocked && this.enemies.some((e) => e.isFlying)) {
+    if (
+      !this.weapons.skyLance.unlocked &&
+      (this.enemies.some((e) => e.isFlying) || Boolean(this.boss?.active && this.boss.isFlying))
+    ) {
       this.weapons.skyLance.unlocked = true;
-      this.setAlertBanner('HIGH FLIER // SKY LANCE ARMED');
+      this.setAlertBanner('AIR THREAT // SKY LANCE ARMED');
     }
 
     this.updatePlayerMovement(dt, input);
@@ -386,22 +461,19 @@ export class GameSimulation {
       this.survived2mRewarded = true;
     }
 
-    // Mini-boss triggers at 2:30 (Foundry Breaker) and 5:00 (Aerial Harvester)
+    // Optional mini-boss ambush only in Nightmare Arena 4 (other arenas feature their own dedicated Boss)
     if (
+      this.currentArena.id === 'apex_blackout' &&
       !this.foundryBreakerSpawned &&
-      this.elapsedSeconds >= MINI_BOSS_CONFIG.foundryBreaker.spawnSeconds &&
+      this.elapsedSeconds >= 90 &&
       !this.boss
     ) {
       this.triggerMiniBossSpawn('foundry_breaker');
-    } else if (
-      !this.aerialHarvesterSpawned &&
-      this.elapsedSeconds >= MINI_BOSS_CONFIG.aerialHarvester.spawnSeconds &&
-      !this.boss
-    ) {
-      this.triggerMiniBossSpawn('aerial_harvester');
     }
 
-    const overloadSpeedScale = this.persistentData.activeChallenge === 'overload' ? 1.25 : 1.0;
+    const overloadSpeedScale =
+      this.currentArena.enemySpeedScale *
+      (this.persistentData.activeChallenge === 'overload' ? 1.25 : 1.0);
     const phase = this.waveDirector.update(
       dt,
       this.elapsedSeconds,
@@ -410,7 +482,7 @@ export class GameSimulation {
       this.player,
       this.enemies,
       this.events,
-      () => this.triggerBossSpawn(),
+      () => this.triggerArenaBossSpawn(),
       overloadSpeedScale
     );
     this.phaseLabel = phase.label;
@@ -481,11 +553,11 @@ export class GameSimulation {
       if (this.boss.kind === 'reactor_warden' && this.boss.phase > prevPhase) {
         if (this.boss.phase === 2) {
           this.setAlertBanner('WARDEN-09 // PHASE II LIMITERS OFF');
-          this.triggerCutscene(BOSS_PHASE2_BEAT);
+          this.triggerCutsceneSequence(BOSS_PHASE2_SEQUENCE);
         } else if (this.boss.phase === 3) {
           this.weapons.skyLance.unlocked = true;
           this.setAlertBanner('WARDEN-09 // OVERLOAD ANCHORS');
-          this.triggerCutscene(BOSS_PHASE3_BEAT);
+          this.triggerCutsceneSequence(BOSS_PHASE3_SEQUENCE);
         }
       }
     }
@@ -526,7 +598,11 @@ export class GameSimulation {
           this.upgradeStacks,
           this.weapons,
           this.player,
-          3
+          3,
+          {
+            enableJump: this.currentArena.enableJump,
+            enableSkyLance: this.currentArena.enableSkyLance
+          }
         );
         if (choices.length > 0) {
           this.pendingChoices = choices;
@@ -570,36 +646,33 @@ export class GameSimulation {
     const effectiveDashCd = PLAYER_CONFIG.dashCooldown * this.player.dashCooldownMultiplier;
     const effectiveJumpCd = PLAYER_CONFIG.jumpCooldown * this.player.jumpCooldownMultiplier;
 
-    let skyLanceLocked = false;
-    if (this.weapons.skyLance.unlocked) {
-      const fLen = Math.hypot(this.player.facingX, this.player.facingZ) || 1;
-      const fx = this.player.facingX / fLen;
-      const fz = this.player.facingZ / fLen;
-      const cosThreshold = Math.cos(this.weapons.skyLance.aimConeRadians);
-      for (const e of this.enemies) {
-        if (!e.isFlying) continue;
-        const dx = e.x - this.player.x;
-        const dz = e.z - this.player.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.05 && dist <= this.weapons.skyLance.range) {
-          const dot = (dx * fx + dz * fz) / dist;
-          if (dot >= cosThreshold) {
-            skyLanceLocked = true;
-            break;
-          }
-        }
-      }
-    }
+    const skyLanceLocked = this.weapons.skyLance.unlocked && this.weapons.skyLance.lockedTargetId !== null;
 
     const activeEvolutions: WeaponId[] = [];
     if (this.weapons.pulseBolt.evolved) activeEvolutions.push('pulseBolt');
     if (this.weapons.arcOrbit.evolved) activeEvolutions.push('arcOrbit');
     if (this.weapons.novaBurst.evolved) activeEvolutions.push('novaBurst');
 
+    const bossWarningActive = this.waveDirector.isWarningActive(this.elapsedSeconds);
+    const remainingToBoss = Math.max(0, Math.ceil(this.activeBossSpawnSeconds - this.elapsedSeconds));
+    const countdownLabel = `${Math.floor(remainingToBoss / 60)}:${String(remainingToBoss % 60).padStart(2, '0')}`;
+    const arenaObjectiveText =
+      this.boss && this.boss.active
+        ? `DEFEAT ${this.boss.name}`
+        : bossWarningActive
+          ? `WARNING · ${this.currentArena.bossName} INBOUND`
+          : `SURVIVE ${countdownLabel} → ${this.currentArena.bossName}`;
+
     return {
       state: this.fsm.state,
       elapsedSeconds: this.elapsedSeconds,
       phaseLabel: this.phaseLabel,
+      arenaId: this.currentArena.id,
+      arenaName: this.currentArena.name,
+      arenaDifficultyLabel: this.currentArena.difficultyLabel,
+      arenaObjectiveText,
+      selectedArena: this.persistentData.selectedArena,
+      unlockedArenas: [...this.persistentData.unlockedArenas],
       arenaPhase: this.arenaDirector.state.phase,
       arenaPhaseLabel: this.arenaDirector.state.phaseLabel,
       hp: Math.ceil(this.player.hp),
@@ -707,16 +780,49 @@ export class GameSimulation {
       this.boss = createFoundryBreaker();
       this.events.push({ type: 'boss_spawn', x: this.boss.x, z: this.boss.z });
       this.setAlertBanner('MINI-BOSS // FOUNDRY BREAKER');
-      this.triggerCutscene(FOUNDRY_BREAKER_SPAWN_BEAT);
+      this.triggerCutsceneSequence(FOUNDRY_BREAKER_SPAWN_SEQUENCE);
     } else {
-      this.aerialHarvesterSpawned = true;
       this.boss = createAerialHarvester();
       if (!this.weapons.skyLance.unlocked) {
         this.weapons.skyLance.unlocked = true;
       }
       this.events.push({ type: 'boss_spawn', x: this.boss.x, z: this.boss.z });
       this.setAlertBanner('MINI-BOSS // AERIAL HARVESTER');
-      this.triggerCutscene(AERIAL_HARVESTER_SPAWN_BEAT);
+      this.triggerCutsceneSequence(AERIAL_HARVESTER_SPAWN_SEQUENCE);
+    }
+  }
+
+  public triggerArenaBossSpawn(): void {
+    if (this.boss && !this.boss.isMiniBoss) return;
+    if (this.currentArena.bossKind === 'foundry_breaker') {
+      const boss = createFoundryBreaker();
+      boss.isMiniBoss = false;
+      boss.maxHp = Math.round(boss.maxHp * this.currentArena.bossHpScale);
+      boss.hp = boss.maxHp;
+      this.boss = boss;
+      this.events.push({ type: 'boss_spawn', x: boss.x, z: boss.z });
+      this.setAlertBanner('ARENA BOSS // FOUNDRY BREAKER');
+      this.triggerCutsceneSequence(FOUNDRY_BREAKER_SPAWN_SEQUENCE);
+    } else if (this.currentArena.bossKind === 'aerial_harvester') {
+      const boss = createAerialHarvester();
+      boss.isMiniBoss = false;
+      boss.maxHp = Math.round(boss.maxHp * this.currentArena.bossHpScale);
+      boss.hp = boss.maxHp;
+      if (!this.weapons.skyLance.unlocked) {
+        this.weapons.skyLance.unlocked = true;
+      }
+      this.boss = boss;
+      this.events.push({ type: 'boss_spawn', x: boss.x, z: boss.z });
+      this.setAlertBanner('ARENA BOSS // AERIAL HARVESTER');
+      this.triggerCutsceneSequence(AERIAL_HARVESTER_SPAWN_SEQUENCE);
+    } else {
+      const boss = createReactorWarden();
+      boss.name = this.currentArena.bossName;
+      boss.maxHp = Math.round(boss.maxHp * this.currentArena.bossHpScale);
+      boss.hp = boss.maxHp;
+      this.boss = boss;
+      this.events.push({ type: 'boss_spawn', x: boss.x, z: boss.z });
+      this.triggerCutsceneSequence(BOSS_SPAWN_SEQUENCE);
     }
   }
 
@@ -724,21 +830,59 @@ export class GameSimulation {
     if (this.boss && !this.boss.isMiniBoss) return;
     this.boss = createReactorWarden();
     this.events.push({ type: 'boss_spawn', x: this.boss.x, z: this.boss.z });
-    this.triggerCutscene(BOSS_SPAWN_BEAT);
+    this.triggerCutsceneSequence(BOSS_SPAWN_SEQUENCE);
+  }
+
+  private triggerCutsceneSequence(
+    sequence: StoryCutsceneSequence,
+    onComplete?: () => void
+  ): void {
+    const firstBeat = sequence.beats[0];
+    if (!firstBeat) {
+      onComplete?.();
+      return;
+    }
+    if (
+      this.activeCutsceneState &&
+      this.activeCutsceneState.sequence.mode === 'cinematic' &&
+      sequence.mode === 'comms'
+    ) {
+      return;
+    }
+    for (const beat of sequence.beats) {
+      this.recordDiscoveredStory(beat.id);
+    }
+    if (this.persistentData.settings.skipCutscenes && sequence.mode === 'cinematic') {
+      onComplete?.();
+      return;
+    }
+    this.activeCutsceneState = {
+      sequence,
+      beatIndex: 0,
+      remainingSeconds: firstBeat.durationSeconds,
+      onComplete
+    };
+    this.events.push({ type: 'story_cutscene', speaker: firstBeat.speaker });
   }
 
   private triggerCutscene(beat: StoryCutsceneBeat): void {
-    this.activeCutsceneState = {
-      beat,
-      remainingSeconds: beat.durationSeconds
-    };
+    this.triggerCutsceneSequence({
+      id: beat.id,
+      title: '',
+      mode: 'comms',
+      slowMoScale: beat.slowMoScale,
+      cameraFocus: beat.cameraFocus ?? 'player',
+      beats: [beat]
+    });
+  }
+
+  private recordDiscoveredStory(id: string): void {
     if (
-      !this.persistentData.discoveredStories.includes(beat.id) &&
-      !this.newlyDiscoveredStories.includes(beat.id)
+      !this.persistentData.discoveredStories.includes(id) &&
+      !this.newlyDiscoveredStories.includes(id)
     ) {
-      this.newlyDiscoveredStories.push(beat.id);
+      this.newlyDiscoveredStories.push(id);
     }
-    this.events.push({ type: 'story_cutscene', speaker: beat.speaker });
   }
 
   public flushEvents(): SimEvent[] {
@@ -1220,6 +1364,10 @@ export class GameSimulation {
             ? 'HERO EVOLVED // CYBER KNIGHT'
             : 'HERO EVOLVED // STRIKER';
       this.setAlertBanner(label);
+      const evoSeq = getEvolutionCutscene(nextStage);
+      if (evoSeq) {
+        this.triggerCutsceneSequence(evoSeq);
+      }
     }
   }
 
@@ -1355,13 +1503,23 @@ export class GameSimulation {
       return;
     }
 
+    if (this.bossDefeated) return;
     this.bossDefeated = true;
     const bx = this.boss?.x ?? 0;
     const bz = this.boss?.z ?? 0;
+    this.boss = null;
     this.projectiles = [];
     this.enemies = [];
     this.events.push({ type: 'boss_defeat', x: bx, z: bz });
-    this.finishRun(true, onRunFinished);
+
+    const finishCb = onRunFinished ?? this.pendingRunFinishedCallback;
+    if (this.elapsedSeconds >= 10 && !this.persistentData.settings.skipCutscenes) {
+      this.triggerCutsceneSequence(VICTORY_FINALE_SEQUENCE, () => {
+        this.finishRun(true, finishCb);
+      });
+      return;
+    }
+    this.finishRun(true, finishCb);
   }
 
   private finishRun(
@@ -1380,7 +1538,7 @@ export class GameSimulation {
     if (this.survived2mRewarded) fragmentBreakdown.push({ label: 'Survive 2m', amount: 5 });
     if (this.foundryBreakerDefeated) fragmentBreakdown.push({ label: 'Foundry Breaker', amount: 10 });
     if (this.aerialHarvesterDefeated) fragmentBreakdown.push({ label: 'Aerial Harvester', amount: 15 });
-    if (this.bossDefeated) fragmentBreakdown.push({ label: 'Warden-09', amount: 30 });
+    if (this.bossDefeated) fragmentBreakdown.push({ label: this.currentArena.bossName, amount: 30 });
     if (victory) fragmentBreakdown.push({ label: 'Run Clear', amount: 10 });
     if (this.newlyDiscoveredStories.length > 0) {
       fragmentBreakdown.push({
@@ -1391,7 +1549,13 @@ export class GameSimulation {
     const baseFragments = fragmentBreakdown.reduce((sum, item) => sum + item.amount, 0);
     const challengeMult = this.persistentData.activeChallenge !== 'none' ? 1.25 : 1.0;
     const perkMult = 1 + Math.min(3, Math.max(0, this.persistentData.perks.fragmentBonus)) * 0.1;
-    const fragmentsEarned = Math.round(baseFragments * challengeMult * perkMult);
+    const fragmentsEarned = Math.round(
+      baseFragments * this.currentArena.fragmentMultiplier * challengeMult * perkMult
+    );
+
+    const nextArenaId = victory ? getNextArenaId(this.currentArena.id) : null;
+    const newlyUnlockedArenaId =
+      nextArenaId && !this.persistentData.unlockedArenas.includes(nextArenaId) ? nextArenaId : null;
 
     const selectedUpgrades = (Object.entries(this.upgradeStacks) as Array<[UpgradeId, number]>)
       .filter(([, count]) => count > 0)
@@ -1403,6 +1567,11 @@ export class GameSimulation {
 
     const summary: RunSummary = {
       victory,
+      arenaId: this.currentArena.id,
+      arenaName: this.currentArena.name,
+      bossName: this.currentArena.bossName,
+      nextArenaId,
+      newlyUnlockedArenaId,
       durationSeconds: this.elapsedSeconds,
       kills: this.kills,
       bossDefeated: this.bossDefeated,

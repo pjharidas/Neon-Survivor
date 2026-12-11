@@ -109,6 +109,11 @@ export interface MineEntity {
 
 export interface ActiveCutsceneView {
   id: string;
+  mode: 'cinematic' | 'comms';
+  cameraFocus: 'player' | 'boss' | 'arena';
+  beatIndex: number;
+  beatCount: number;
+  title?: string;
   speaker: StorySpeaker;
   speakerName: string;
   speakerRole: string;
@@ -123,6 +128,10 @@ export interface ActiveCutsceneView {
 export type WeaponId = 'pulseBolt' | 'arcOrbit' | 'novaBurst' | 'skyLance';
 
 export type UpgradeRarity = 'common' | 'rare' | 'epic';
+
+export type ArenaId = 'sector_9' | 'foundry_conduits' | 'reactor_core' | 'apex_blackout';
+
+export type UpgradeCategory = 'weapon' | 'overclock' | 'defense' | 'tactical';
 
 export type UpgradeId =
   | 'overcharge'
@@ -150,6 +159,10 @@ export interface UpgradeDefinition {
   id: UpgradeId;
   name: string;
   description: string;
+  category: UpgradeCategory;
+  buffText: string;
+  tradeoffText?: string;
+  tip: string;
   rarity: UpgradeRarity;
   iconKey: string;
   maxStacks: number;
@@ -344,6 +357,7 @@ export interface ProjectileEntity {
   remainingLife: number;
   remainingPierce: number;
   hitEnemyIds: number[];
+  hitsFlying?: boolean;
 }
 
 export interface XpFragment {
@@ -500,8 +514,8 @@ export interface GameSettings {
   upgradePauseMode: UpgradePauseMode;
   controlLayout: ControlLayout;
   controlScale: ControlScale;
-  reducedVisualClutter: boolean;
   batterySaver: boolean;
+  skipCutscenes: boolean;
 }
 
 export interface PersistentData {
@@ -517,11 +531,18 @@ export interface PersistentData {
   unlockedCosmetics: CosmeticId[];
   perks: PermanentPerks;
   activeChallenge: ChallengeModeId;
+  selectedArena: ArenaId;
+  unlockedArenas: ArenaId[];
   settings: GameSettings;
 }
 
 export interface RunSummary {
   victory: boolean;
+  arenaId: ArenaId;
+  arenaName: string;
+  bossName: string;
+  nextArenaId: ArenaId | null;
+  newlyUnlockedArenaId: ArenaId | null;
   durationSeconds: number;
   kills: number;
   bossDefeated: boolean;
@@ -540,6 +561,12 @@ export interface HudSnapshot {
   state: GameState;
   elapsedSeconds: number;
   phaseLabel: string;
+  arenaId: ArenaId;
+  arenaName: string;
+  arenaDifficultyLabel: string;
+  arenaObjectiveText: string;
+  selectedArena: ArenaId;
+  unlockedArenas: ArenaId[];
   arenaPhase: ArenaPhaseId;
   arenaPhaseLabel: string;
   hp: number;

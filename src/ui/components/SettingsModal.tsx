@@ -180,17 +180,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 13 }}>REDUCE CLUTTER</span>
+            <span style={{ fontSize: 13 }}>SKIP CUTSCENES</span>
             <button
               type="button"
-              data-testid="clutter-toggle"
-              className={`btn-cyber chamfer-sm ${settings.reducedVisualClutter ? 'btn-cyber-primary' : 'btn-cyber-ghost'}`}
+              data-testid="skip-cutscenes-toggle"
+              className={`btn-cyber chamfer-sm ${settings.skipCutscenes ? 'btn-cyber-primary' : 'btn-cyber-ghost'}`}
               style={{ minHeight: 38, padding: '6px 12px', fontSize: 12 }}
-              onClick={() =>
-                onUpdate({ reducedVisualClutter: !settings.reducedVisualClutter })
-              }
+              onClick={() => onUpdate({ skipCutscenes: !settings.skipCutscenes })}
             >
-              {settings.reducedVisualClutter ? 'ON' : 'OFF'}
+              {settings.skipCutscenes ? 'ON' : 'OFF'}
             </button>
           </div>
 

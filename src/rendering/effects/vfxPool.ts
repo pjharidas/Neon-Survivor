@@ -355,7 +355,7 @@ export class VfxPool {
     this.skyLanceSightLine.visible = false;
     this.group.add(this.skyLanceSightLine);
 
-    this.skyLanceBeamGeo = new THREE.CylinderGeometry(0.08, 0.14, 1, 6);
+    this.skyLanceBeamGeo = new THREE.CylinderGeometry(0.18, 0.28, 1, 6);
     this.skyLanceBeamGeo.rotateX(Math.PI / 2);
     for (let i = 0; i < 6; i++) {
       const beamMat = new THREE.MeshBasicMaterial({

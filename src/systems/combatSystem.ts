@@ -161,12 +161,15 @@ function selectNearestTarget(
   boss: BossEntity | null,
   range: number,
   previousTargetId: number | null
-): { id: number; x: number; z: number } | null {
+): { id: number; x: number; y: number; z: number; isFlying: boolean } | null {
   let bestId: number | null = null;
   let bestX = 0;
+  let bestY = 0.85;
   let bestZ = 0;
   let bestDist = range;
+  let bestIsFlying = false;
 
+  // Priority 1: nearest ground target
   for (const enemy of enemies) {
     if (enemy.hp <= 0 || enemy.isFlying) continue;
     const dist = Math.hypot(enemy.x - player.x, enemy.z - player.z);
@@ -175,22 +178,54 @@ function selectNearestTarget(
       bestDist = effective;
       bestId = enemy.id;
       bestX = enemy.x;
+      bestY = 0.85;
       bestZ = enemy.z;
     }
   }
 
-  if (boss && boss.active && boss.hp > 0) {
+  if (boss && boss.active && boss.hp > 0 && !boss.isFlying) {
     const dist = Math.hypot(boss.x - player.x, boss.z - player.z) - boss.hitRadius * 0.5;
     const effective = previousTargetId === -999 ? dist * 0.9 : dist;
     if (dist <= range && effective < bestDist) {
       bestId = -999;
       bestX = boss.x;
+      bestY = 0.9;
       bestZ = boss.z;
     }
   }
 
+  // Priority 2: elevate anti-air Pulse Bolts when no ground targets are in range
+  if (bestId === null) {
+    const airRange = range + 4.5;
+    bestDist = airRange;
+    for (const enemy of enemies) {
+      if (enemy.hp <= 0 || !enemy.isFlying) continue;
+      const dist = Math.hypot(enemy.x - player.x, enemy.z - player.z);
+      const effective = enemy.id === previousTargetId ? dist * 0.9 : dist;
+      if (dist <= airRange && effective < bestDist) {
+        bestDist = effective;
+        bestId = enemy.id;
+        bestX = enemy.x;
+        bestY = enemy.altitude + 0.9;
+        bestZ = enemy.z;
+        bestIsFlying = true;
+      }
+    }
+    if (boss && boss.active && boss.hp > 0 && boss.isFlying) {
+      const dist = Math.hypot(boss.x - player.x, boss.z - player.z) - boss.hitRadius * 0.5;
+      const effective = previousTargetId === -999 ? dist * 0.9 : dist;
+      if (dist <= airRange && effective < bestDist) {
+        bestId = -999;
+        bestX = boss.x;
+        bestY = boss.altitude + 0.8;
+        bestZ = boss.z;
+        bestIsFlying = true;
+      }
+    }
+  }
+
   if (bestId === null) return null;
-  return { id: bestId, x: bestX, z: bestZ };
+  return { id: bestId, x: bestX, y: bestY, z: bestZ, isFlying: bestIsFlying };
 }
 
 function damageEnemy(
@@ -277,6 +312,10 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
           events.push({ type: 'synergy_trigger', name: 'PHASE BATTERY', x: player.x, z: player.z });
         }
 
+        const hDist = Math.max(0.5, Math.hypot(target.x - player.x, target.z - player.z));
+        const travelTime = Math.max(0.08, hDist / weapons.pulseBolt.projectileSpeed);
+        const climbVy = target.isFlying ? (target.y - 0.85) / travelTime : 0;
+
         for (let i = 0; i < count; i++) {
           const offset = count > 1 ? (i - (count - 1) / 2) * spread : 0;
           const angle = baseAngle + offset;
@@ -289,13 +328,14 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
             y: 0.85,
             z: player.z + dirZ * 0.55,
             vx: dirX * weapons.pulseBolt.projectileSpeed,
-            vy: 0,
+            vy: climbVy,
             vz: dirZ * weapons.pulseBolt.projectileSpeed,
             radius: WEAPON_DEFAULTS.pulseBolt.projectileRadius,
             damage: Math.round(weapons.pulseBolt.damage * batteryBoost),
-            remainingLife: 1.4,
+            remainingLife: target.isFlying ? 1.7 : 1.4,
             remainingPierce: weapons.pulseBolt.pierce,
-            hitEnemyIds: []
+            hitEnemyIds: [],
+            hitsFlying: target.isFlying
           });
         }
 
@@ -393,14 +433,13 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
       for (const enemy of enemies) {
         if (
           enemy.hp > 0 &&
-          !enemy.isFlying &&
           Math.hypot(enemy.x - player.x, enemy.z - player.z) <= nova.radius
         ) {
           hasThreat = true;
           break;
         }
       }
-      if (!hasThreat && bossGroundFull && boss) {
+      if (!hasThreat && bossActive && boss) {
         if (Math.hypot(boss.x - player.x, boss.z - player.z) - boss.hitRadius <= nova.radius) {
           hasThreat = true;
         }
@@ -413,12 +452,16 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
 
         for (let i = enemies.length - 1; i >= 0; i--) {
           const enemy = enemies[i];
-          if (!enemy || enemy.hp <= 0 || enemy.isFlying) continue;
+          if (!enemy || enemy.hp <= 0) continue;
           const dist = Math.hypot(enemy.x - player.x, enemy.z - player.z);
           if (dist <= nova.radius + enemy.hitRadius * 0.5) {
             if (enemy.isElite || enemy.archetype === 'bulwark') hitHighValue = true;
             applyKnockback(enemy, player.x, player.z, WEAPON_DEFAULTS.novaBurst.knockbackForce);
-            const hit = rollHitDamage(nova.damage, player, rng);
+            const hit = rollHitDamage(
+              enemy.isFlying ? Math.round(nova.damage * 0.65) : nova.damage,
+              player,
+              rng
+            );
             damageEnemy(ctx, enemy, hit.amount, hit.isCrit);
           }
         }
@@ -449,15 +492,19 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
     }
   }
 
-  // 4. Aimed Sky Lance anti-air laser (+ Aerial Lock jump synergy + airborne Boss targeting)
+  // 4. Heavy Auto-Tracking Sky Lance (360° anti-air turret + +40% Aim-Lock & Air Chain)
   if (weapons.skyLance.unlocked) {
     const lance = weapons.skyLance;
     lance.cooldownTimer = Math.max(0, lance.cooldownTimer - dt * rateScale);
 
     const minDot = Math.cos(lance.aimConeRadians);
-    let lockedEnemy: EnemyEntity | null = null;
-    let lockedBoss = false;
-    let bestDist = lance.range;
+    let aimedEnemy: EnemyEntity | null = null;
+    let aimedBoss = false;
+    let bestAimedDist = lance.range;
+
+    let anyEnemy: EnemyEntity | null = null;
+    let anyBoss = false;
+    let bestAnyDist = lance.range;
 
     for (const enemy of enemies) {
       if (enemy.hp <= 0 || !enemy.isFlying) continue;
@@ -466,9 +513,13 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
       const dist = Math.hypot(dx, dz) || 0.001;
       if (dist > lance.range) continue;
       const dot = (dx / dist) * player.facingX + (dz / dist) * player.facingZ;
-      if (dot >= minDot && dist < bestDist) {
-        bestDist = dist;
-        lockedEnemy = enemy;
+      if (dot >= minDot && dist < bestAimedDist) {
+        bestAimedDist = dist;
+        aimedEnemy = enemy;
+      }
+      if (dist < bestAnyDist) {
+        bestAnyDist = dist;
+        anyEnemy = enemy;
       }
     }
 
@@ -478,22 +529,30 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
       const dist = Math.hypot(dx, dz) || 0.001;
       if (dist <= lance.range + boss.hitRadius) {
         const dot = (dx / dist) * player.facingX + (dz / dist) * player.facingZ;
-        if (dot >= minDot && dist <= bestDist) {
-          lockedEnemy = null;
-          lockedBoss = true;
+        if (dot >= minDot && dist <= bestAimedDist) {
+          aimedEnemy = null;
+          aimedBoss = true;
+        }
+        if (dist <= bestAnyDist) {
+          anyEnemy = null;
+          anyBoss = true;
         }
       }
     }
 
+    const lockedBoss = aimedBoss || (!aimedEnemy && anyBoss);
+    const lockedEnemy = lockedBoss ? null : aimedEnemy ?? anyEnemy;
+    const isAimedLock = Boolean(aimedEnemy || aimedBoss);
+
     lance.lockedTargetId = lockedBoss ? -999 : lockedEnemy ? lockedEnemy.id : null;
     if ((lockedEnemy || lockedBoss) && lance.cooldownTimer <= 0) {
       lance.cooldownTimer = lance.interval;
-      // Synergy 3: Aerial Lock boosts Sky Lance damage +50% while jumping
-      const aerialMult = player.y > 0.2 ? 1.5 : 1.0;
-      const hit = rollHitDamage(Math.round(lance.damage * aerialMult), player, rng);
-      if (aerialMult > 1) {
+      const aerialBonus = player.y > 0.2 ? 1.5 : isAimedLock ? 1.4 : 1.0;
+      const hit = rollHitDamage(Math.round(lance.damage * aerialBonus), player, rng);
+      if (player.y > 0.2) {
         events.push({ type: 'synergy_trigger', name: 'AERIAL LOCK', x: player.x, z: player.z });
       }
+
       if (lockedBoss && boss) {
         events.push({
           type: 'sky_lance_fire',
@@ -503,21 +562,48 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
           toY: boss.altitude,
           toZ: boss.z
         });
-        // Sky Lance deals full 100% precision anti-air damage even to flying bosses
         const prevFlying = boss.isFlying;
         boss.isFlying = false;
         damageBoss(ctx, boss, hit.amount, hit.isCrit);
         if (!boss.defeated) boss.isFlying = prevFlying;
       } else if (lockedEnemy) {
+        const primaryX = lockedEnemy.x;
+        const primaryY = lockedEnemy.altitude;
+        const primaryZ = lockedEnemy.z;
         events.push({
           type: 'sky_lance_fire',
           fromX: player.x,
           fromZ: player.z,
-          toX: lockedEnemy.x,
-          toY: lockedEnemy.altitude,
-          toZ: lockedEnemy.z
+          toX: primaryX,
+          toY: primaryY,
+          toZ: primaryZ
         });
         damageEnemy(ctx, lockedEnemy, hit.amount, hit.isCrit);
+
+        // Aim-Lock bonus: chain a secondary anti-air blast to 1 nearby flying enemy within 6.5u
+        if (isAimedLock) {
+          let arcTarget: EnemyEntity | null = null;
+          let arcDist = 6.5;
+          for (const cand of enemies) {
+            if (!cand || cand.hp <= 0 || !cand.isFlying || cand.id === lockedEnemy.id) continue;
+            const d = Math.hypot(cand.x - primaryX, cand.z - primaryZ);
+            if (d < arcDist) {
+              arcDist = d;
+              arcTarget = cand;
+            }
+          }
+          if (arcTarget) {
+            events.push({
+              type: 'sky_lance_fire',
+              fromX: primaryX,
+              fromZ: primaryZ,
+              toX: arcTarget.x,
+              toY: arcTarget.altitude,
+              toZ: arcTarget.z
+            });
+            damageEnemy(ctx, arcTarget, Math.max(8, Math.round(hit.amount * 0.6)), false);
+          }
+        }
       }
     }
   }
@@ -545,7 +631,7 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
       let consumed = false;
       for (let eIdx = enemies.length - 1; eIdx >= 0; eIdx--) {
         const enemy = enemies[eIdx];
-        if (!enemy || enemy.hp <= 0 || enemy.isFlying) continue;
+        if (!enemy || enemy.hp <= 0 || (enemy.isFlying && !proj.hitsFlying)) continue;
         if (proj.hitEnemyIds.includes(enemy.id)) continue;
 
         const dist = Math.hypot(enemy.x - proj.x, enemy.z - proj.z);
@@ -558,19 +644,27 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
             WEAPON_DEFAULTS.pulseBolt.knockbackForce
           );
           const hit = rollHitDamage(proj.damage, player, rng);
-          damageEnemy(ctx, enemy, hit.amount, hit.isCrit);
+          const effectiveHit = enemy.isFlying ? Math.max(1, Math.round(hit.amount * 0.8)) : hit.amount;
+          damageEnemy(ctx, enemy, effectiveHit, hit.isCrit);
 
-          // Chain Reactor evolution: chain lightning arcs up to 3 ground targets
+          // Chain Reactor evolution: chain lightning arcs up to 3 matching-tier targets
           if (weapons.pulseBolt.evolved) {
             const arcPoints: Array<{ x: number; z: number }> = [{ x: enemy.x, z: enemy.z }];
             let lastX = enemy.x;
             let lastZ = enemy.z;
-            const chainDmg = Math.max(4, Math.round(hit.amount * 0.6));
+            const chainDmg = Math.max(4, Math.round(effectiveHit * 0.6));
             for (let hop = 0; hop < 3; hop++) {
               let nextHop: EnemyEntity | null = null;
-              let nextDist = 4.6;
+              let nextDist = 5.2;
               for (const cand of enemies) {
-                if (!cand || cand.hp <= 0 || cand.isFlying || cand.id === enemy.id) continue;
+                if (
+                  !cand ||
+                  cand.hp <= 0 ||
+                  cand.isFlying !== enemy.isFlying ||
+                  cand.id === enemy.id
+                ) {
+                  continue;
+                }
                 if (proj.hitEnemyIds.includes(cand.id)) continue;
                 const cd = Math.hypot(cand.x - lastX, cand.z - lastZ);
                 if (cd < nextDist) {
@@ -604,7 +698,14 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         if (dist <= boss.hitRadius + proj.radius) {
           proj.hitEnemyIds.push(-999);
           const hit = rollHitDamage(proj.damage, player, rng);
-          damageBoss(ctx, boss, hit.amount, hit.isCrit);
+          if (boss.isFlying && proj.hitsFlying) {
+            const prevFlying = boss.isFlying;
+            boss.isFlying = false;
+            damageBoss(ctx, boss, Math.max(1, Math.round(hit.amount * 0.75)), hit.isCrit);
+            if (!boss.defeated) boss.isFlying = prevFlying;
+          } else {
+            damageBoss(ctx, boss, hit.amount, hit.isCrit);
+          }
           if (proj.remainingPierce > 0) {
             proj.remainingPierce -= 1;
           } else {

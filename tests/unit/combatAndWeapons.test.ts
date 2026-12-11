@@ -16,6 +16,7 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
       rng: new SeededRng(101)
     });
     sim.startNewRun(101);
+    sim.dismissCutscene();
     sim.enemies = []; // Clear opening squad for isolated target test
     applyUpgrade('piercing_core', sim.player, sim.weapons, sim.upgradeStacks);
     applyUpgrade('twin_discharge', sim.player, sim.weapons, sim.upgradeStacks);
@@ -69,6 +70,7 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
       rng: new SeededRng(202)
     });
     sim.startNewRun(202);
+    sim.dismissCutscene();
     sim.enemies = [];
 
     applyUpgrade('orbit_shard', sim.player, sim.weapons, sim.upgradeStacks);
@@ -124,6 +126,7 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
       rng: new SeededRng(303)
     });
     sim.startNewRun(303);
+    sim.dismissCutscene();
     sim.enemies = [];
 
     // Initial shield (15) absorbs 10 dmg cleanly without touching HP
@@ -230,6 +233,7 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
       rng: new SeededRng(380)
     });
     sim.startNewRun(380);
+    sim.dismissCutscene();
     sim.enemies = [];
 
     sim.enemies.push({
@@ -284,13 +288,15 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
 
   it('vaults small bots at base jump and Bulwarks after Aero Thrusters, while Sky Lance aims high fliers', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
-      rng: new SeededRng(410)
+      rng: new SeededRng(410),
+      arenaId: 'foundry_conduits'
     });
     sim.startNewRun(410);
+    sim.dismissCutscene();
     sim.enemies = [];
     sim.player.level = 3;
 
-    // 1. Unlock jump on step at Lvl 3 & jump over a Scrapper without contact damage
+    // 1. Jump unlocked in Arena 2 -> jump over a Scrapper without contact damage
     sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
     expect(sim.player.jumpUnlocked).toBe(true);
 
@@ -324,7 +330,7 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
     sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
     expect(sim.player.shield).toBe(15);
 
-    // 3. High-flying Sentry ignores ground weapons and only takes aimed Sky Lance hits
+    // 3. Anti-air combat: Pulse Bolt elevates for air ships when ground is clear, and 360° Sky Lance locks + fires
     sim.enemies = [];
     const sentry = sim.spawnEnemyForTest('sentry')!;
     expect(sentry.isFlying).toBe(true);
@@ -332,21 +338,28 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
     sentry.x = sim.player.x + 6;
     sentry.z = sim.player.z;
     sentry.speed = 0;
+    sentry.hp = 300;
+    sentry.maxHp = 300;
     const startHp = sentry.hp;
 
-    // Facing opposite direction (-X): neither ground Pulse Bolt nor Sky Lance hits Sentry
+    // Facing opposite direction (-X): auto-tracking Sky Lance & elevated Pulse Bolt still engage Sentry
     sim.player.facingX = -1;
     sim.player.facingZ = 0;
-    sim.weapons.novaBurst.unlocked = true;
-    sim.weapons.novaBurst.cooldownTimer = 0;
-    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
-    expect(sim.weapons.skyLance.unlocked).toBe(true);
-    expect(sentry.hp).toBe(startHp);
-
-    // Aim toward +X: Sky Lance locks and blasts flying Sentry
+    sim.weapons.skyLance.unlocked = true;
     sim.weapons.skyLance.cooldownTimer = 0;
+    const autoEvents = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.weapons.skyLance.unlocked).toBe(true);
+    expect(autoEvents.some((e) => e.type === 'sky_lance_fire')).toBe(true);
+    expect(sentry.hp).toBeLessThan(startHp);
+
+    // Facing toward Sentry (+X): Aim-Lock fires +40% bonus Sky Lance + elevated Pulse Bolts
+    const midHp = sentry.hp;
+    sim.weapons.skyLance.cooldownTimer = 0;
+    sim.weapons.pulseBolt.cooldownTimer = 0;
     const events = sim.step(0.02, { moveX: 1, moveZ: 0, dashPressed: false });
     expect(events.some((e) => e.type === 'sky_lance_fire')).toBe(true);
-    expect(sentry.hp).toBeLessThan(startHp);
+    expect(events.some((e) => e.type === 'pulse_fire')).toBe(true);
+    expect(sim.projectiles.some((p) => p.fromPlayer && p.hitsFlying)).toBe(true);
+    expect(sentry.hp).toBeLessThan(midHp);
   });
 });

@@ -19,29 +19,34 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
           HOW TO PLAY
         </h2>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 9, fontSize: 13.5, color: '#D6E4FA', lineHeight: 1.42 }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 9,
+            fontSize: 13,
+            color: '#D6E4FA',
+            lineHeight: 1.4
+          }}
+        >
           <div>
-            <strong style={{ color: 'var(--cyan)' }}>LIVE UPGRADES (5s):</strong> Upgrades appear
-            live for 5 seconds without pausing. Press &amp; hold 1, 2, or 3 on keyboard (or tap on
-            touch) before time runs out!
+            <strong style={{ color: 'var(--cyan)' }}>4 PROGRESSIVE ARENAS:</strong> Clear each
+            Arena’s Boss to unlock harder levels, new floor hazards, flying ships, and higher
+            shard rewards.
           </div>
           <div>
-            <strong style={{ color: '#8B5CF6' }}>JUMP & THRUSTERS:</strong> Unlocks at Level 3 (or
-            60s). Vault over small bots with Tab / JUMP; upgrade height to clear Bulwarks (never
-            high-flying Sentries).
+            <strong style={{ color: '#34F59A' }}>THOUGHTFUL UPGRADES:</strong> Level-ups pause
+            the fight so you can weigh clear Buffs &amp; Trade-offs without clutter. Tap a card
+            or press 1–3!
           </div>
           <div>
-            <strong style={{ color: 'var(--xp-teal)' }}>SKY LANCE (ANTI-AIR):</strong> High
-            Sentries ignore ground shots. Aim your movement facing cone toward them so Sky Lance
-            locks and fires!
+            <strong style={{ color: 'var(--xp-teal)' }}>ANTI-AIR COMBAT:</strong> When ground
+            bots clear, your Pulse Bolts angle upward and your auto-tracking Sky Lance blasts flying
+            drones (aim directly at them for +40% bonus &amp; chain hits).
           </div>
           <div>
-            <strong style={{ color: '#FF6B1A' }}>PHASE DODGE & VOLATILES:</strong> Dash (Space)
-            through bullets for Shield + Overdrive. Clear red rings when big bots detonate.
-          </div>
-          <div>
-            <strong style={{ color: '#34F59A' }}>HEALTH PODS & WARDEN:</strong> Health Pods spawn
-            below 75% HP before enemy fire can break them. Beat Reactor Warden at 07:00.
+            <strong style={{ color: '#8B5CF6' }}>DASH &amp; JUMP:</strong> Space / DASH dodges
+            bullets and restores Shield. Tab / JUMP (Arena 2+) leaps over floor beams and bots.
           </div>
         </div>
 
@@ -49,7 +54,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
           type="button"
           data-testid="how-to-play-close-button"
           className="btn-cyber btn-cyber-primary chamfer-sm"
-          style={{ width: '100%', marginTop: 16 }}
+          style={{ width: '100%', marginTop: 14 }}
           onClick={onClose}
         >
           UNDERSTOOD

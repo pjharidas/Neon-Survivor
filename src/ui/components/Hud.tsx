@@ -1,10 +1,12 @@
 import React, { useRef, useState } from 'react';
 import type { HudSnapshot } from '../../core/types';
+import { getArenaDefinition } from '../../data/arenas';
 import { PauseIcon, WeaponIcon } from '../icons/GameIcons';
 import { formatDuration } from './MainMenu';
 
 interface HudProps {
   snapshot: HudSnapshot;
+  hideControls?: boolean;
   onPause: () => void;
   onJoystickMove: (x: number, z: number) => void;
   onDash: () => void;
@@ -13,6 +15,7 @@ interface HudProps {
 
 export const Hud: React.FC<HudProps> = ({
   snapshot,
+  hideControls = false,
   onPause,
   onJoystickMove,
   onDash,
@@ -22,13 +25,13 @@ export const Hud: React.FC<HudProps> = ({
   const activePointerId = useRef<number | null>(null);
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
+  const arenaDef = getArenaDefinition(snapshot.arenaId);
   const xpRatio = Math.max(0, Math.min(1, snapshot.xp / Math.max(1, snapshot.xpToNext)));
   const hpRatio = Math.max(0, Math.min(1, snapshot.hp / Math.max(1, snapshot.maxHp)));
   const shieldRatio = Math.max(
     0,
     Math.min(1, snapshot.shield / Math.max(1, snapshot.maxShield))
   );
-  const momentumPct = Math.round(Math.max(0, Math.min(1, snapshot.momentumRatio)) * 100);
 
   const updateStickFromPointer = (clientX: number, clientY: number): void => {
     const el = joyRef.current;
@@ -57,18 +60,17 @@ export const Hud: React.FC<HudProps> = ({
   return (
     <div className="hud-layer" data-testid="gameplay-hud">
       {/* Top Bar */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div className="hud-top-row">
-          {/* Top-Left: 3 Explicit, High-Contrast Labeled Meters (HP, SHIELD, XP) */}
+          {/* Top-Left: HP, SHIELD, XP */}
           <div
             className="hud-left-col neon-panel chamfer-sm"
             style={{
-              padding: '7px 8px',
-              minWidth: 158,
-              background: 'rgba(8, 12, 24, 0.92)'
+              padding: '6px 8px',
+              minWidth: 152,
+              background: 'rgba(8, 12, 24, 0.9)'
             }}
           >
-            {/* Row 1: HEALTH */}
             <div
               className="stat-meter"
               style={{
@@ -94,12 +96,9 @@ export const Hud: React.FC<HudProps> = ({
               </span>
             </div>
 
-            {/* Row 2: SHIELD */}
             <div
               className="stat-meter"
-              style={{
-                border: '1.5px solid rgba(0, 240, 255, 0.72)'
-              }}
+              style={{ border: '1.5px solid rgba(0, 240, 255, 0.72)' }}
             >
               <div
                 className="stat-meter-fill"
@@ -118,12 +117,9 @@ export const Hud: React.FC<HudProps> = ({
               </span>
             </div>
 
-            {/* Row 3: LEVEL & XP */}
             <div
               className="stat-meter"
-              style={{
-                border: '1.5px solid rgba(255, 43, 214, 0.78)'
-              }}
+              style={{ border: '1.5px solid rgba(255, 43, 214, 0.78)' }}
             >
               <div
                 className="stat-meter-fill"
@@ -154,43 +150,52 @@ export const Hud: React.FC<HudProps> = ({
             )}
           </div>
 
-          {/* Top-Center: Timer, Kills/Score & Combo/Overdrive */}
+          {/* Top-Center: Clean Timer + Arena + Clear 1-Line Objective */}
           <div
             className="hud-center-col neon-panel chamfer-sm"
-            style={{ padding: '7px 10px', minWidth: 92 }}
+            style={{ padding: '6px 12px', minWidth: 132 }}
           >
             <div
               data-testid="hud-timer"
               className="tabular"
-              style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.05, letterSpacing: '0.06em' }}
+              style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.05, letterSpacing: '0.06em' }}
             >
               {formatDuration(snapshot.elapsedSeconds)}
             </div>
             <div
-              data-testid="hud-score"
-              className="tabular"
-              style={{ fontSize: 10, color: 'var(--xp-teal)', fontWeight: 700 }}
-            >
-              {snapshot.kills} KILLS · {snapshot.score}
-            </div>
-            <div
               data-testid="hud-arena-phase"
               style={{
-                fontSize: 8.5,
+                fontSize: 9,
                 fontWeight: 800,
                 letterSpacing: '0.1em',
                 color: 'var(--text-muted)'
               }}
             >
-              {snapshot.arenaPhaseLabel}
+              ARENA {arenaDef.number} · {arenaDef.shortName}
+            </div>
+            <div
+              data-testid="hud-objective"
+              style={{
+                marginTop: 2,
+                fontSize: 10,
+                fontWeight: 800,
+                letterSpacing: '0.05em',
+                color: snapshot.bossWarningActive
+                  ? '#FF6B1A'
+                  : snapshot.boss?.active
+                    ? '#FFD166'
+                    : 'var(--cyan)'
+              }}
+            >
+              {snapshot.arenaObjectiveText}
             </div>
             {snapshot.overdriveActive && (
               <div
                 data-testid="hud-overdrive-pill"
                 style={{
                   marginTop: 2,
-                  padding: '2px 7px',
-                  fontSize: 10,
+                  padding: '1px 6px',
+                  fontSize: 9,
                   fontWeight: 800,
                   letterSpacing: '0.08em',
                   color: '#FFD166',
@@ -201,43 +206,41 @@ export const Hud: React.FC<HudProps> = ({
                 OVERDRIVE +35%
               </div>
             )}
-            {snapshot.skyLanceUnlocked && snapshot.skyLanceLocked && (
-              <div
-                data-testid="hud-skylance-lock"
-                style={{
-                  marginTop: 2,
-                  padding: '2px 7px',
-                  fontSize: 9,
-                  fontWeight: 800,
-                  letterSpacing: '0.08em',
-                  color: '#070A12',
-                  background: 'var(--cyan)'
-                }}
-              >
-                AA LOCKED
-              </div>
-            )}
           </div>
 
-          {/* Top-Right: Pause & Active Weapons */}
+          {/* Top-Right: Kills + Pause + Active Weapons */}
           <div className="hud-right-col">
-            <button
-              type="button"
-              data-testid="pause-button"
-              aria-label="Pause game"
-              className="hud-interactive neon-panel chamfer-sm"
-              style={{
-                width: 46,
-                height: 46,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer'
-              }}
-              onClick={onPause}
-            >
-              <PauseIcon />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div
+                data-testid="hud-score"
+                className="neon-panel chamfer-sm tabular"
+                style={{
+                  padding: '5px 8px',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  color: 'var(--xp-teal)'
+                }}
+              >
+                {snapshot.kills} KILLS
+              </div>
+              <button
+                type="button"
+                data-testid="pause-button"
+                aria-label="Pause game"
+                className="hud-interactive neon-panel chamfer-sm"
+                style={{
+                  width: 44,
+                  height: 44,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer'
+                }}
+                onClick={onPause}
+              >
+                <PauseIcon />
+              </button>
+            </div>
             <div
               className="neon-panel chamfer-sm"
               style={{ display: 'flex', gap: 6, padding: '4px 7px' }}
@@ -263,18 +266,17 @@ export const Hud: React.FC<HudProps> = ({
           </div>
         </div>
 
-        {/* Transient Alert Banner */}
         {snapshot.alertBanner && !snapshot.bossWarningActive && (
           <div
             data-testid="hud-alert-banner"
             className="chamfer-sm"
             style={{
               alignSelf: 'center',
-              padding: '4px 12px',
+              padding: '3px 12px',
               background: 'rgba(0, 240, 255, 0.18)',
               border: '1px solid var(--cyan)',
               color: '#E6FBFF',
-              fontSize: 11,
+              fontSize: 10.5,
               fontWeight: 800,
               letterSpacing: '0.1em'
             }}
@@ -283,27 +285,25 @@ export const Hud: React.FC<HudProps> = ({
           </div>
         )}
 
-        {/* Boss Warning Banner */}
         {snapshot.bossWarningActive && (
           <div
             data-testid="boss-warning-banner"
             className="chamfer-sm"
             style={{
               alignSelf: 'center',
-              padding: '6px 14px',
+              padding: '5px 14px',
               background: 'rgba(255, 46, 76, 0.28)',
               border: '1px solid var(--red)',
               color: '#FFE6EA',
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: 800,
-              letterSpacing: '0.14em'
+              letterSpacing: '0.12em'
             }}
           >
-            WARNING // REACTOR WARDEN INBOUND
+            WARNING // {arenaDef.bossName} INBOUND
           </div>
         )}
 
-        {/* Boss Health Bar */}
         {snapshot.boss && snapshot.boss.active && (
           <div
             data-testid="boss-health-bar"
@@ -312,7 +312,7 @@ export const Hud: React.FC<HudProps> = ({
               width: '100%',
               maxWidth: 360,
               alignSelf: 'center',
-              padding: '7px 12px',
+              padding: '6px 12px',
               borderColor: 'var(--orange)'
             }}
           >
@@ -320,7 +320,7 @@ export const Hud: React.FC<HudProps> = ({
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
-                fontSize: 12,
+                fontSize: 11.5,
                 fontWeight: 800,
                 letterSpacing: '0.12em',
                 color: '#FFD5BD',
@@ -337,7 +337,7 @@ export const Hud: React.FC<HudProps> = ({
                 {snapshot.boss.hp} / {snapshot.boss.maxHp}
               </span>
             </div>
-            <div className="hp-bar-track" style={{ borderColor: 'rgba(255,107,26,0.65)', height: 10 }}>
+            <div className="hp-bar-track" style={{ borderColor: 'rgba(255,107,26,0.65)', height: 9 }}>
               <div
                 style={{
                   height: '100%',
@@ -350,29 +350,8 @@ export const Hud: React.FC<HudProps> = ({
         )}
       </div>
 
-      {/* Bottom Area: Level-1 Tip + Touch Controls */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {snapshot.showXpHint && snapshot.pendingChoices.length === 0 && (
-          <div
-            data-testid="hud-xp-hint"
-            className="chamfer-sm"
-            style={{
-              alignSelf: 'center',
-              padding: '5px 10px',
-              background: 'rgba(10, 15, 28, 0.88)',
-              border: '1px solid rgba(44, 242, 214, 0.5)',
-              color: '#D5FFF8',
-              fontSize: 10,
-              fontWeight: 700,
-              letterSpacing: '0.05em',
-              textAlign: 'center',
-              maxWidth: 336
-            }}
-          >
-            GRAB CYAN XP TO LEVEL UP · HIT TURBO PADS TO BOOST · DODGE BIG BOT EXPLOSIONS
-          </div>
-        )}
-
+      {/* Bottom Controls (hidden during full-screen cinema cutscenes) */}
+      {!hideControls && (
         <div
           className={`hud-bottom-controls${snapshot.settings.controlScale === 'large' ? ' controls-large' : ''}`}
           style={{
@@ -429,55 +408,25 @@ export const Hud: React.FC<HudProps> = ({
               </button>
             )}
 
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
-              <button
-                type="button"
-                data-testid="dash-button"
-                className={`dash-btn hud-interactive ${snapshot.dashReady ? '' : 'cooling'}`}
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  onDash();
-                }}
-              >
-                <span>DASH</span>
-                {!snapshot.dashReady && (
-                  <span className="tabular" style={{ fontSize: 10 }}>
-                    {Math.round(snapshot.dashCooldownRatio * 100)}%
-                  </span>
-                )}
-              </button>
-
-              <div className="momentum-pill" data-testid="hud-momentum">
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: 8,
-                    fontWeight: 800,
-                    letterSpacing: '0.07em',
-                    color: snapshot.boostActive ? '#34F59A' : 'var(--cyan)'
-                  }}
-                >
-                  <span>{snapshot.boostActive ? 'TURBO' : 'SPRINT'}</span>
-                  <span className="tabular">{momentumPct}%</span>
-                </div>
-                <div className="momentum-track">
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${momentumPct}%`,
-                      background: snapshot.boostActive
-                        ? 'linear-gradient(90deg, #2CF2D6, #FF2BD6)'
-                        : 'var(--cyan)',
-                      transition: 'width 80ms linear'
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
+            <button
+              type="button"
+              data-testid="dash-button"
+              className={`dash-btn hud-interactive ${snapshot.dashReady ? '' : 'cooling'}`}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onDash();
+              }}
+            >
+              <span>DASH</span>
+              {!snapshot.dashReady && (
+                <span className="tabular" style={{ fontSize: 10 }}>
+                  {Math.round(snapshot.dashCooldownRatio * 100)}%
+                </span>
+              )}
+            </button>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

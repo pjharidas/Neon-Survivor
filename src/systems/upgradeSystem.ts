@@ -4,20 +4,33 @@ import { WEAPON_DEFAULTS } from '../data/weapons';
 import type { RngSource } from '../core/rng';
 import type {
   PlayerState,
+  UpgradeCategory,
   UpgradeChoiceView,
   UpgradeDefinition,
   UpgradeId,
   WeaponLoadoutState
 } from '../core/types';
 
+export interface UpgradeFilterOptions {
+  enableJump?: boolean;
+  enableSkyLance?: boolean;
+}
+
 export function isUpgradeEligible(
   upgrade: UpgradeDefinition,
   stacks: Partial<Record<UpgradeId, number>>,
   weapons: WeaponLoadoutState,
-  playerLevel = 99
+  playerLevel = 99,
+  options?: UpgradeFilterOptions
 ): boolean {
   const current = stacks[upgrade.id] ?? 0;
   if (current >= upgrade.maxStacks) return false;
+  if (upgrade.id === 'jump_thrusters' && options?.enableJump === false) {
+    return false;
+  }
+  if (upgrade.id === 'sky_lance_overclock' && options?.enableSkyLance === false) {
+    return false;
+  }
   if (upgrade.requiresWeapon && !weapons[upgrade.requiresWeapon].unlocked) {
     return false;
   }
@@ -32,80 +45,17 @@ export function buildUpgradeChoiceView(
   player: PlayerState,
   weapons: WeaponLoadoutState
 ): UpgradeChoiceView {
-  let statPreview = '';
+  let statPreview = upgrade.buffText;
   let isNewWeapon = false;
 
-  switch (upgrade.id) {
-    case 'overcharge':
-      statPreview = '+35%';
-      break;
-    case 'rapid_cycling':
-      statPreview = '+22%';
-      break;
-    case 'piercing_core':
-      statPreview = '+2 HIT';
-      break;
-    case 'twin_discharge':
-      statPreview = '+1 BOLT';
-      break;
-    case 'orbit_shard':
-      if (!weapons.arcOrbit.unlocked) {
-        isNewWeapon = true;
-        statPreview = 'NEW';
-      } else {
-        statPreview = '+1 BLADE';
-      }
-      break;
-    case 'wide_orbit':
-      statPreview = '+25%';
-      break;
-    case 'volatile_orbit':
-      statPreview = '+35%';
-      break;
-    case 'nova_amplifier':
-      if (!weapons.novaBurst.unlocked) {
-        isNewWeapon = true;
-        statPreview = 'NEW';
-      } else {
-        statPreview = '+40%';
-      }
-      break;
-    case 'expanded_wave':
-      statPreview = '+30%';
-      break;
-    case 'quick_recharge':
-      statPreview = '-25%';
-      break;
-    case 'reinforced_plating':
-      statPreview = '+30 HP';
-      break;
-    case 'kinetic_servos':
-      statPreview = '+16%';
-      break;
-    case 'energy_magnet':
-      statPreview = '+75%';
-      break;
-    case 'emergency_shield':
-      statPreview = '1× SAVE';
-      break;
-    case 'scavenger_protocol':
-      statPreview = '+30% XP';
-      break;
-    case 'aegis_capacitor':
-      statPreview = '+25 SHD';
-      break;
-    case 'nano_regenerator':
-      statPreview = '+1.8/s';
-      break;
-    case 'flux_capacitor':
-      statPreview = '+20% CD';
-      break;
-    case 'jump_thrusters':
-      statPreview = player.jumpMaxHeight < 2.4 ? '2.6u' : '3.3u';
-      break;
-    case 'sky_lance_overclock':
-      statPreview = '+35% AA';
-      break;
+  if (upgrade.id === 'orbit_shard' && !weapons.arcOrbit.unlocked) {
+    isNewWeapon = true;
+    statPreview = 'NEW WEAPON';
+  } else if (upgrade.id === 'nova_amplifier' && !weapons.novaBurst.unlocked) {
+    isNewWeapon = true;
+    statPreview = 'NEW WEAPON';
+  } else if (upgrade.id === 'jump_thrusters') {
+    statPreview = player.jumpMaxHeight < 2.4 ? '2.6u Jump' : '3.3u Jump';
   }
 
   return {
@@ -115,20 +65,33 @@ export function buildUpgradeChoiceView(
   };
 }
 
+function pickFromCategory(
+  rng: RngSource,
+  pool: UpgradeDefinition[],
+  categories: readonly UpgradeCategory[]
+): UpgradeDefinition | null {
+  const candidates = pool.filter((u) => categories.includes(u.category));
+  if (candidates.length === 0) return null;
+  const chosen = candidates[rng.int(0, candidates.length)]!;
+  const rmIdx = pool.findIndex((u) => u.id === chosen.id);
+  if (rmIdx !== -1) pool.splice(rmIdx, 1);
+  return chosen;
+}
+
 export function rollUpgradeChoices(
   rng: RngSource,
   stacks: Partial<Record<UpgradeId, number>>,
   weapons: WeaponLoadoutState,
   player: PlayerState,
-  count = 3
+  count = 3,
+  options?: UpgradeFilterOptions
 ): UpgradeChoiceView[] {
-  const pool = UPGRADE_POOL.filter((u) =>
-    isUpgradeEligible(u, stacks, weapons, player.level)
+  const copy = UPGRADE_POOL.filter((u) =>
+    isUpgradeEligible(u, stacks, weapons, player.level, options)
   );
-  const copy = [...pool];
   const picks: UpgradeDefinition[] = [];
 
-  // Early excitement: on levels 2–3, guarantee at least one weapon unlock or Twin Discharge if available
+  // Early excitement on levels 2-3: ensure an iconic weapon unlock or Split Volley appears
   if (player.level <= 3) {
     const priorityIds: UpgradeId[] = [];
     if (!weapons.arcOrbit.unlocked) priorityIds.push('orbit_shard');
@@ -137,14 +100,21 @@ export function rollUpgradeChoices(
 
     const priorityCandidates = copy.filter((u) => priorityIds.includes(u.id));
     if (priorityCandidates.length > 0) {
-      const pIdx = rng.int(0, priorityCandidates.length);
-      const chosen = priorityCandidates[pIdx];
-      if (chosen) {
-        picks.push(chosen);
-        const rmIdx = copy.findIndex((u) => u.id === chosen.id);
-        if (rmIdx !== -1) copy.splice(rmIdx, 1);
-      }
+      const chosen = priorityCandidates[rng.int(0, priorityCandidates.length)]!;
+      picks.push(chosen);
+      const rmIdx = copy.findIndex((u) => u.id === chosen.id);
+      if (rmIdx !== -1) copy.splice(rmIdx, 1);
     }
+  }
+
+  // Ensure meaningful category variety: 1 Weapon/Overclock + 1 Defense/Tactical + 1 Wildcard
+  if (picks.length < count && !picks.some((p) => p.category === 'weapon' || p.category === 'overclock')) {
+    const picked = pickFromCategory(rng, copy, ['weapon', 'overclock']);
+    if (picked) picks.push(picked);
+  }
+  if (picks.length < count && !picks.some((p) => p.category === 'defense' || p.category === 'tactical')) {
+    const picked = pickFromCategory(rng, copy, ['defense', 'tactical']);
+    if (picked) picks.push(picked);
   }
 
   while (picks.length < count && copy.length > 0) {
@@ -160,10 +130,11 @@ export function applyUpgrade(
   id: UpgradeId,
   player: PlayerState,
   weapons: WeaponLoadoutState,
-  stacks: Partial<Record<UpgradeId, number>>
+  stacks: Partial<Record<UpgradeId, number>>,
+  options?: UpgradeFilterOptions
 ): boolean {
   const def = UPGRADE_MAP[id];
-  if (!def || !isUpgradeEligible(def, stacks, weapons, player.level)) {
+  if (!def || !isUpgradeEligible(def, stacks, weapons, player.level, options)) {
     return false;
   }
 
@@ -171,13 +142,15 @@ export function applyUpgrade(
 
   switch (id) {
     case 'overcharge':
-      weapons.pulseBolt.damage = Math.round(weapons.pulseBolt.damage * 1.35 * 100) / 100;
+      weapons.pulseBolt.damage = Math.round(weapons.pulseBolt.damage * 1.4 * 100) / 100;
+      weapons.pulseBolt.interval = Math.min(0.85, weapons.pulseBolt.interval * 1.12);
       break;
     case 'rapid_cycling':
       weapons.pulseBolt.interval = Math.max(
         WEAPON_DEFAULTS.pulseBolt.minInterval,
-        weapons.pulseBolt.interval * 0.78
+        weapons.pulseBolt.interval * 0.68
       );
+      weapons.pulseBolt.damage = Math.max(8, Math.round(weapons.pulseBolt.damage * 0.9 * 100) / 100);
       break;
     case 'piercing_core':
       weapons.pulseBolt.pierce += 2;
@@ -185,7 +158,7 @@ export function applyUpgrade(
       break;
     case 'twin_discharge':
       weapons.pulseBolt.projectileCount += 1;
-      weapons.pulseBolt.damage = Math.round(weapons.pulseBolt.damage * 1.1 * 100) / 100;
+      weapons.pulseBolt.damage = Math.max(8, Math.round(weapons.pulseBolt.damage * 0.88 * 100) / 100);
       break;
     case 'orbit_shard':
       if (!weapons.arcOrbit.unlocked) {
@@ -204,7 +177,7 @@ export function applyUpgrade(
       weapons.arcOrbit.angularSpeed *= 1.2;
       break;
     case 'volatile_orbit':
-      weapons.arcOrbit.damage = Math.round(weapons.arcOrbit.damage * 1.35 * 100) / 100;
+      weapons.arcOrbit.damage = Math.round(weapons.arcOrbit.damage * 1.4 * 100) / 100;
       break;
     case 'nova_amplifier':
       if (!weapons.novaBurst.unlocked) {
@@ -224,9 +197,10 @@ export function applyUpgrade(
       );
       break;
     case 'reinforced_plating':
-      player.maxHp += 30;
+      player.maxHp += 35;
       player.hp = Math.min(player.maxHp, player.hp + 35);
-      player.damageReduction = Math.min(0.4, player.damageReduction + 0.08);
+      player.damageReduction = Math.min(0.45, player.damageReduction + 0.1);
+      player.speed = Math.max(3.8, player.speed * 0.94);
       break;
     case 'kinetic_servos':
       player.speed *= 1.16;
@@ -240,7 +214,7 @@ export function applyUpgrade(
       break;
     case 'scavenger_protocol':
       player.xpMultiplier += 0.3;
-      player.damageMultiplier += 0.1;
+      player.damageMultiplier += 0.12;
       break;
     case 'aegis_capacitor':
       player.maxShield += 25;
@@ -251,8 +225,10 @@ export function applyUpgrade(
       player.hpRegenPerSec += 1.8;
       break;
     case 'flux_capacitor':
-      player.globalRechargeMultiplier *= 1.2;
+      player.globalRechargeMultiplier *= 1.25;
       player.shieldRechargeDelay = Math.max(1.2, player.shieldRechargeDelay * 0.85);
+      player.maxHp = Math.max(55, player.maxHp - 10);
+      player.hp = Math.min(player.hp, player.maxHp);
       break;
     case 'jump_thrusters':
       player.jumpUnlocked = true;

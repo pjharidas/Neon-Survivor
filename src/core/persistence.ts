@@ -1,4 +1,5 @@
-import type { ChallengeModeId, CosmeticId, GameSettings, PersistentData } from './types';
+import { ARENA_ORDER } from '../data/arenas';
+import type { ArenaId, ChallengeModeId, CosmeticId, GameSettings, PersistentData } from './types';
 
 export const SAVE_STORAGE_KEY = 'neon_survivor_save_v1';
 export const SAVE_SCHEMA_VERSION = 2;
@@ -16,11 +17,11 @@ export function createDefaultSettings(): GameSettings {
     sfxVolume: 0.85,
     hapticsEnabled: true,
     quality: 'high',
-    upgradePauseMode: 'live',
+    upgradePauseMode: 'pause',
     controlLayout: 'standard',
     controlScale: 'normal',
-    reducedVisualClutter: false,
-    batterySaver: false
+    batterySaver: false,
+    skipCutscenes: false
   };
 }
 
@@ -42,6 +43,8 @@ export function createDefaultPersistentData(): PersistentData {
       boostDuration: 0
     },
     activeChallenge: 'none',
+    selectedArena: 'sector_9',
+    unlockedArenas: ['sector_9'],
     settings: createDefaultSettings()
   };
 }
@@ -97,6 +100,24 @@ export function sanitizePersistentData(raw: unknown): PersistentData {
       ? (obj.activeChallenge as ChallengeModeId)
       : 'none';
 
+  const victoriesCount = nonNegativeInt(obj.victories, defaults.victories);
+  const unlockedArenasSet = new Set<ArenaId>(['sector_9']);
+  if (Array.isArray(obj.unlockedArenas)) {
+    for (const a of obj.unlockedArenas) {
+      if (typeof a === 'string' && ARENA_ORDER.includes(a as ArenaId)) {
+        unlockedArenasSet.add(a as ArenaId);
+      }
+    }
+  } else if (victoriesCount > 0) {
+    // Veteran saves from before 4-arena progression unlock all arenas
+    for (const a of ARENA_ORDER) unlockedArenasSet.add(a);
+  }
+  const unlockedArenas = ARENA_ORDER.filter((id) => unlockedArenasSet.has(id));
+  const selectedArena: ArenaId =
+    typeof obj.selectedArena === 'string' && unlockedArenasSet.has(obj.selectedArena as ArenaId)
+      ? (obj.selectedArena as ArenaId)
+      : 'sector_9';
+
   const discoveredSet = new Set<string>();
   if (Array.isArray(obj.discoveredStories)) {
     for (const s of obj.discoveredStories) {
@@ -117,7 +138,7 @@ export function sanitizePersistentData(raw: unknown): PersistentData {
         : defaults.bestTimeSeconds,
     totalRuns: nonNegativeInt(obj.totalRuns, defaults.totalRuns),
     totalKills: nonNegativeInt(obj.totalKills, defaults.totalKills),
-    victories: nonNegativeInt(obj.victories, defaults.victories),
+    victories: victoriesCount,
     gridFragments: nonNegativeInt(obj.gridFragments, defaults.gridFragments),
     discoveredStories: Array.from(discoveredSet),
     selectedCosmetic,
@@ -128,6 +149,8 @@ export function sanitizePersistentData(raw: unknown): PersistentData {
       boostDuration: clampInt(rawPerks.boostDuration, 0, 3, 0)
     },
     activeChallenge,
+    selectedArena,
+    unlockedArenas,
     settings: {
       masterVolume: clampUnit(rawSettings.masterVolume, defaults.settings.masterVolume),
       musicVolume: clampUnit(rawSettings.musicVolume, defaults.settings.musicVolume),
@@ -137,15 +160,13 @@ export function sanitizePersistentData(raw: unknown): PersistentData {
           ? rawSettings.hapticsEnabled
           : defaults.settings.hapticsEnabled,
       quality: rawSettings.quality === 'low' ? 'low' : 'high',
-      upgradePauseMode: rawSettings.upgradePauseMode === 'pause' ? 'pause' : 'live',
+      upgradePauseMode: rawSettings.upgradePauseMode === 'live' ? 'live' : 'pause',
       controlLayout: rawSettings.controlLayout === 'left_handed' ? 'left_handed' : 'standard',
       controlScale: rawSettings.controlScale === 'large' ? 'large' : 'normal',
-      reducedVisualClutter:
-        typeof rawSettings.reducedVisualClutter === 'boolean'
-          ? rawSettings.reducedVisualClutter
-          : false,
       batterySaver:
-        typeof rawSettings.batterySaver === 'boolean' ? rawSettings.batterySaver : false
+        typeof rawSettings.batterySaver === 'boolean' ? rawSettings.batterySaver : false,
+      skipCutscenes:
+        typeof rawSettings.skipCutscenes === 'boolean' ? rawSettings.skipCutscenes : false
     }
   };
 }
