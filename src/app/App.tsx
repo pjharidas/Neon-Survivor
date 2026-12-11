@@ -1,0 +1,102 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { HudSnapshot } from '../core/types';
+import { GameController } from '../engine/gameController';
+import { Hud } from '../ui/components/Hud';
+import { HowToPlayModal } from '../ui/components/HowToPlayModal';
+import { LevelUpModal } from '../ui/components/LevelUpModal';
+import { MainMenu } from '../ui/components/MainMenu';
+import { PauseModal } from '../ui/components/PauseModal';
+import { ResultsModal } from '../ui/components/ResultsModal';
+import { SettingsModal } from '../ui/components/SettingsModal';
+import { WebGLFallback } from '../ui/components/WebGLFallback';
+
+export const App: React.FC = () => {
+  const controller = useMemo(() => new GameController(), []);
+  const canvasHostRef = useRef<HTMLDivElement | null>(null);
+  const [snapshot, setSnapshot] = useState<HudSnapshot>(() => controller.getSnapshot());
+  const [webglReady, setWebglReady] = useState(true);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showHowToPlay, setShowHowToPlay] = useState(false);
+
+  useEffect(() => {
+    const unsub = controller.subscribe(setSnapshot);
+    const host = canvasHostRef.current;
+    if (host) {
+      const ok = controller.mount(host);
+      setWebglReady(ok);
+    }
+    return () => {
+      unsub();
+      controller.unmount();
+    };
+  }, [controller]);
+
+  if (!webglReady) {
+    return <WebGLFallback />;
+  }
+
+  return (
+    <div
+      className="app-shell"
+      onPointerDown={() => controller.unlockAudioFromGesture()}
+    >
+      <div ref={canvasHostRef} className="game-canvas-host" />
+
+      {snapshot.state === 'MAIN_MENU' && (
+        <MainMenu
+          snapshot={snapshot}
+          onPlay={() => controller.startRun()}
+          onOpenHowToPlay={() => setShowHowToPlay(true)}
+          onOpenSettings={() => setShowSettings(true)}
+        />
+      )}
+
+      {(snapshot.state === 'PLAYING' ||
+        snapshot.state === 'PAUSED' ||
+        snapshot.state === 'LEVEL_UP') && (
+        <Hud
+          snapshot={snapshot}
+          onPause={() => controller.pause()}
+          onJoystickMove={(x, z) => controller.setJoystickVector(x, z)}
+          onDash={() => controller.triggerDash()}
+        />
+      )}
+
+      {snapshot.state === 'LEVEL_UP' && (
+        <LevelUpModal
+          level={snapshot.level}
+          choices={snapshot.pendingChoices}
+          onChoose={(idx) => controller.chooseUpgrade(idx)}
+        />
+      )}
+
+      {snapshot.state === 'PAUSED' && !showSettings && (
+        <PauseModal
+          onResume={() => controller.resume()}
+          onRestart={() => controller.startRun()}
+          onOpenSettings={() => setShowSettings(true)}
+          onMainMenu={() => controller.returnToMainMenu()}
+        />
+      )}
+
+      {snapshot.state === 'RESULTS' && snapshot.runSummary && (
+        <ResultsModal
+          summary={snapshot.runSummary}
+          onPlayAgain={() => controller.startRun()}
+          onMainMenu={() => controller.returnToMainMenu()}
+        />
+      )}
+
+      {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
+
+      {showSettings && (
+        <SettingsModal
+          settings={snapshot.settings}
+          onUpdate={(partial) => controller.updateSettings(partial)}
+          onResetData={() => controller.resetSavedData()}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+    </div>
+  );
+};

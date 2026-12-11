@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import { createDefaultPersistentData } from '../../src/core/persistence';
+import { SeededRng } from '../../src/core/rng';
+import { UPGRADE_POOL } from '../../src/data/upgrades';
+import { GameSimulation } from '../../src/gameplay/simulation';
+import { applyUpgrade, rollUpgradeChoices } from '../../src/systems/upgradeSystem';
+import { updateXpPickups, xpRequiredForLevel } from '../../src/systems/xpSystem';
+
+describe('XP and All 15 Upgrades', () => {
+  it('increases XP requirements monotonically and queues multi-level pickups safely', () => {
+    expect(xpRequiredForLevel(2)).toBeGreaterThan(xpRequiredForLevel(1));
+    expect(xpRequiredForLevel(5)).toBeGreaterThan(xpRequiredForLevel(4));
+
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(404)
+    });
+    sim.startNewRun(404);
+    sim.xpFragments.push({
+      id: 1,
+      x: sim.player.x,
+      z: sim.player.z,
+      value: 90,
+      bobOffset: 0,
+      magnetized: true
+    });
+
+    const events = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.state).toBe('LEVEL_UP');
+    expect(sim.player.level).toBeGreaterThanOrEqual(3);
+    expect(sim.pendingLevelUps).toBeGreaterThanOrEqual(2);
+    expect(events.filter((e) => e.type === 'level_up').length).toBeGreaterThanOrEqual(2);
+
+    // First upgrade pick stays in LEVEL_UP until queued level-ups are resolved
+    sim.chooseUpgrade(0);
+    expect(sim.state).toBe('LEVEL_UP');
+    while (sim.state === 'LEVEL_UP') {
+      sim.chooseUpgrade(0);
+    }
+    expect(sim.state).toBe('PLAYING');
+  });
+
+  it('never rolls duplicate upgrade choices and gates dependent weapon upgrades', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(505)
+    });
+    sim.startNewRun(505);
+
+    const rng = new SeededRng(505);
+    const initialRoll = rollUpgradeChoices(rng, sim.upgradeStacks, sim.weapons, 3);
+    expect(initialRoll.length).toBe(3);
+    expect(new Set(initialRoll.map((u) => u.id)).size).toBe(3);
+    expect(initialRoll.some((u) => u.requiresWeapon === 'arcOrbit')).toBe(false);
+    expect(initialRoll.some((u) => u.requiresWeapon === 'novaBurst')).toBe(false);
+  });
+
+  it('applies exact effects for all 15 required upgrades', () => {
+    expect(UPGRADE_POOL.length).toBeGreaterThanOrEqual(15);
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(606)
+    });
+    sim.startNewRun(606);
+
+    const basePulseDmg = sim.weapons.pulseBolt.damage;
+    const basePulseInt = sim.weapons.pulseBolt.interval;
+    const baseHp = sim.player.maxHp;
+    const baseSpeed = sim.player.speed;
+    const basePickup = sim.player.pickupRadius;
+
+    expect(applyUpgrade('overcharge', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.pulseBolt.damage).toBeCloseTo(basePulseDmg * 1.2, 1);
+
+    expect(applyUpgrade('rapid_cycling', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.pulseBolt.interval).toBeCloseTo(basePulseInt * 0.88, 3);
+
+    expect(applyUpgrade('piercing_core', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.pulseBolt.pierce).toBe(1);
+
+    expect(applyUpgrade('twin_discharge', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.pulseBolt.projectileCount).toBe(2);
+
+    expect(applyUpgrade('orbit_shard', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.arcOrbit.unlocked).toBe(true);
+    expect(sim.weapons.arcOrbit.bladeCount).toBe(1);
+
+    const baseOrbitRadius = sim.weapons.arcOrbit.radius;
+    const baseOrbitDmg = sim.weapons.arcOrbit.damage;
+    expect(applyUpgrade('wide_orbit', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.arcOrbit.radius).toBeCloseTo(baseOrbitRadius * 1.2, 2);
+
+    expect(applyUpgrade('volatile_orbit', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.arcOrbit.damage).toBeCloseTo(baseOrbitDmg * 1.2, 1);
+
+    expect(applyUpgrade('nova_amplifier', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.novaBurst.unlocked).toBe(true);
+    const baseNovaDmg = sim.weapons.novaBurst.damage;
+    expect(applyUpgrade('nova_amplifier', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.novaBurst.damage).toBeCloseTo(baseNovaDmg * 1.25, 1);
+
+    const baseNovaRadius = sim.weapons.novaBurst.radius;
+    const baseNovaCd = sim.weapons.novaBurst.cooldown;
+    expect(applyUpgrade('expanded_wave', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.novaBurst.radius).toBeCloseTo(baseNovaRadius * 1.2, 2);
+
+    expect(applyUpgrade('quick_recharge', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.weapons.novaBurst.cooldown).toBeCloseTo(baseNovaCd * 0.85, 2);
+
+    sim.player.hp = 60;
+    expect(applyUpgrade('reinforced_plating', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.maxHp).toBe(baseHp + 20);
+    expect(sim.player.hp).toBe(80);
+
+    expect(applyUpgrade('kinetic_servos', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.speed).toBeCloseTo(baseSpeed * 1.1, 2);
+
+    expect(applyUpgrade('energy_magnet', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.pickupRadius).toBeCloseTo(basePickup * 1.5, 2);
+
+    expect(applyUpgrade('emergency_shield', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.emergencyShieldAvailable).toBe(true);
+
+    expect(applyUpgrade('scavenger_protocol', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
+    expect(sim.player.xpMultiplier).toBeCloseTo(1.15, 2);
+
+    // Verify scavenger protocol boosts collected XP (+15%)
+    const frags = [{ id: 1, x: sim.player.x, z: sim.player.z, value: 10, bobOffset: 0, magnetized: true }];
+    sim.player.xp = 0;
+    updateXpPickups(0.02, sim.player, frags, []);
+    expect(sim.player.xp).toBe(12);
+  });
+});

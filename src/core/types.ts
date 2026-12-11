@@ -1,0 +1,266 @@
+export type GameState =
+  | 'BOOT'
+  | 'MAIN_MENU'
+  | 'STARTING_RUN'
+  | 'PLAYING'
+  | 'PAUSED'
+  | 'LEVEL_UP'
+  | 'VICTORY'
+  | 'GAME_OVER'
+  | 'RESULTS';
+
+export type EnemyArchetype = 'scrapper' | 'needle' | 'sentry' | 'bulwark';
+
+export type WeaponId = 'pulseBolt' | 'arcOrbit' | 'novaBurst';
+
+export type UpgradeRarity = 'common' | 'rare' | 'epic';
+
+export type UpgradeId =
+  | 'overcharge'
+  | 'rapid_cycling'
+  | 'piercing_core'
+  | 'twin_discharge'
+  | 'orbit_shard'
+  | 'wide_orbit'
+  | 'volatile_orbit'
+  | 'nova_amplifier'
+  | 'expanded_wave'
+  | 'quick_recharge'
+  | 'reinforced_plating'
+  | 'kinetic_servos'
+  | 'energy_magnet'
+  | 'emergency_shield'
+  | 'scavenger_protocol';
+
+export interface UpgradeDefinition {
+  id: UpgradeId;
+  name: string;
+  description: string;
+  rarity: UpgradeRarity;
+  iconKey: string;
+  maxStacks: number;
+  requiresWeapon?: WeaponId;
+}
+
+export interface Vec2 {
+  x: number;
+  z: number;
+}
+
+export interface PlayerState {
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  facingX: number;
+  facingZ: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  damageMultiplier: number;
+  pickupRadius: number;
+  xpMultiplier: number;
+  level: number;
+  xp: number;
+  xpToNext: number;
+  dashTimer: number;
+  dashCooldownTimer: number;
+  dashDirX: number;
+  dashDirZ: number;
+  invulnerableTimer: number;
+  hitFlashTimer: number;
+  emergencyShieldAvailable: boolean;
+  emergencyShieldUsed: boolean;
+}
+
+export interface WeaponLoadoutState {
+  pulseBolt: {
+    unlocked: boolean;
+    damage: number;
+    interval: number;
+    cooldownTimer: number;
+    range: number;
+    projectileSpeed: number;
+    projectileCount: number;
+    pierce: number;
+  };
+  arcOrbit: {
+    unlocked: boolean;
+    bladeCount: number;
+    radius: number;
+    damage: number;
+    angularSpeed: number;
+    angle: number;
+  };
+  novaBurst: {
+    unlocked: boolean;
+    damage: number;
+    radius: number;
+    cooldown: number;
+    cooldownTimer: number;
+  };
+}
+
+export interface EnemyEntity {
+  id: number;
+  archetype: EnemyArchetype;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  facingAngle: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  contactDamage: number;
+  hitRadius: number;
+  xpReward: number;
+  scoreReward: number;
+  damageScale: number;
+  hitFlashTimer: number;
+  spawnFlashTimer: number;
+  phaseOffset: number;
+  attackCooldownTimer: number;
+  windupTimer: number;
+  aimDirX: number;
+  aimDirZ: number;
+  orbitHitCooldownTimer: number;
+}
+
+export interface ProjectileEntity {
+  id: number;
+  fromPlayer: boolean;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  radius: number;
+  damage: number;
+  remainingLife: number;
+  remainingPierce: number;
+  hitEnemyIds: number[];
+}
+
+export interface XpFragment {
+  id: number;
+  x: number;
+  z: number;
+  value: number;
+  bobOffset: number;
+  magnetized: boolean;
+}
+
+export type BossAttackType = 'volley' | 'ground_pulse' | 'charge';
+export type BossPhaseState = 'CHASE' | 'WINDUP' | 'EXECUTE' | 'RECOVERY';
+
+export interface BossEntity {
+  active: boolean;
+  defeated: boolean;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  facingAngle: number;
+  hp: number;
+  maxHp: number;
+  hitRadius: number;
+  phaseState: BossPhaseState;
+  stateTimer: number;
+  nextAttackIndex: number;
+  currentAttack: BossAttackType;
+  targetX: number;
+  targetZ: number;
+  chargeDirX: number;
+  chargeDirZ: number;
+  hitFlashTimer: number;
+  orbitHitCooldownTimer: number;
+  pulseDidDamage: boolean;
+  volleyFired: boolean;
+}
+
+export type SimEvent =
+  | { type: 'pulse_fire'; x: number; z: number }
+  | { type: 'enemy_hit'; x: number; z: number; isBoss: boolean }
+  | { type: 'enemy_spawn'; x: number; z: number; archetype: EnemyArchetype }
+  | { type: 'enemy_death'; x: number; z: number; archetype: EnemyArchetype }
+  | { type: 'nova_burst'; x: number; z: number; radius: number }
+  | { type: 'xp_pickup'; x: number; z: number }
+  | { type: 'player_hit'; x: number; z: number }
+  | { type: 'player_dash'; x: number; z: number }
+  | { type: 'emergency_shield'; x: number; z: number }
+  | { type: 'level_up'; level: number }
+  | { type: 'boss_warning' }
+  | { type: 'boss_spawn'; x: number; z: number }
+  | { type: 'boss_attack'; attack: BossAttackType; x: number; z: number }
+  | { type: 'boss_ground_pulse_hit'; x: number; z: number; radius: number }
+  | { type: 'boss_defeat'; x: number; z: number }
+  | { type: 'victory' }
+  | { type: 'game_over' };
+
+export type GraphicsQuality = 'high' | 'low';
+
+export interface GameSettings {
+  masterVolume: number;
+  musicVolume: number;
+  sfxVolume: number;
+  hapticsEnabled: boolean;
+  quality: GraphicsQuality;
+}
+
+export interface PersistentData {
+  version: number;
+  bestScore: number;
+  bestTimeSeconds: number;
+  totalRuns: number;
+  totalKills: number;
+  victories: number;
+  settings: GameSettings;
+}
+
+export interface RunSummary {
+  victory: boolean;
+  durationSeconds: number;
+  kills: number;
+  bossDefeated: boolean;
+  finalLevel: number;
+  score: number;
+  isNewBestScore: boolean;
+  isNewBestTime: boolean;
+  selectedUpgrades: { id: UpgradeId; name: string; count: number }[];
+}
+
+export interface HudSnapshot {
+  state: GameState;
+  elapsedSeconds: number;
+  phaseLabel: string;
+  hp: number;
+  maxHp: number;
+  level: number;
+  xp: number;
+  xpToNext: number;
+  kills: number;
+  score: number;
+  dashCooldownRatio: number;
+  dashReady: boolean;
+  emergencyShieldReady: boolean;
+  activeWeapons: WeaponId[];
+  pendingChoices: UpgradeDefinition[];
+  bossWarningActive: boolean;
+  boss: {
+    active: boolean;
+    name: string;
+    hp: number;
+    maxHp: number;
+    phaseState: BossPhaseState;
+    currentAttack: BossAttackType;
+  } | null;
+  runSummary: RunSummary | null;
+  settings: GameSettings;
+  records: {
+    bestScore: number;
+    bestTimeSeconds: number;
+    totalRuns: number;
+    totalKills: number;
+    victories: number;
+  };
+}

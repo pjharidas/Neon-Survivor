@@ -1,0 +1,375 @@
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { SIMULATION_CONFIG } from '../data/config';
+import { PersistenceService } from '../core/persistence';
+import type { GameSettings, HudSnapshot, PersistentData, RunSummary } from '../core/types';
+import { GameSimulation } from '../gameplay/simulation';
+import { InputManager } from '../input/inputManager';
+import { SceneManager } from '../rendering/sceneManager';
+import { AudioManager } from '../audio/audioManager';
+
+export interface NeonSurvivorTestBridge {
+  getSnapshot: () => HudSnapshot;
+  advanceSimulation: (seconds: number, stepSize?: number) => void;
+  setElapsedSeconds: (seconds: number) => void;
+  triggerBoss: () => void;
+  damageBoss: (amount: number) => void;
+  damagePlayer: (amount: number) => void;
+  grantXp: (amount: number) => void;
+}
+
+declare global {
+  interface Window {
+    __NEON_SURVIVOR_TEST__?: NeonSurvivorTestBridge;
+  }
+}
+
+export class GameController {
+  private readonly persistence = new PersistenceService();
+  private persistentData: PersistentData;
+  private readonly simulation: GameSimulation;
+  private readonly input = new InputManager();
+  private readonly audio: AudioManager;
+  private scene: SceneManager | null = null;
+
+  private readonly listeners = new Set<(snapshot: HudSnapshot) => void>();
+  private rafId: number | null = null;
+  private lastTimestamp = 0;
+  private hudTimer = 0;
+  private menuClock = 0;
+  private capListenersCleanup: (() => void) | null = null;
+
+  public constructor() {
+    this.persistentData = this.persistence.load();
+    this.simulation = new GameSimulation(this.persistentData);
+    this.audio = new AudioManager(this.persistentData.settings);
+  }
+
+  public mount(container: HTMLElement): boolean {
+    if (!SceneManager.isWebGLAvailable()) {
+      return false;
+    }
+
+    this.scene = new SceneManager(container, this.persistentData.settings.quality);
+    this.input.attach();
+    this.input.setCallbacks(
+      () => this.togglePause(),
+      (idx) => this.chooseUpgrade(idx)
+    );
+
+    this.setupLifecycleListeners();
+    this.installTestBridge();
+
+    this.lastTimestamp = performance.now();
+    this.publishSnapshot();
+    this.rafId = requestAnimationFrame(this.tick);
+    return true;
+  }
+
+  public unmount(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.input.detach();
+    this.capListenersCleanup?.();
+    this.capListenersCleanup = null;
+    this.scene?.dispose();
+    this.scene = null;
+    this.audio.dispose();
+    if (typeof window !== 'undefined') {
+      delete window.__NEON_SURVIVOR_TEST__;
+    }
+  }
+
+  public subscribe(listener: (snapshot: HudSnapshot) => void): () => void {
+    this.listeners.add(listener);
+    listener(this.simulation.getHudSnapshot());
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  public getSnapshot(): HudSnapshot {
+    return this.simulation.getHudSnapshot();
+  }
+
+  public startRun(): void {
+    this.audio.unlock();
+    this.scene?.clearDynamicEntities();
+    this.simulation.startNewRun();
+    this.audio.setMusicMode('gameplay');
+    this.publishSnapshot();
+  }
+
+  public pause(): void {
+    if (this.simulation.pause()) {
+      this.audio.suspend();
+      this.publishSnapshot();
+    }
+  }
+
+  public resume(): void {
+    this.audio.unlock();
+    if (this.simulation.resume()) {
+      this.audio.resume('gameplay');
+      this.lastTimestamp = performance.now();
+      this.publishSnapshot();
+    }
+  }
+
+  public togglePause(): void {
+    if (this.simulation.state === 'PLAYING') {
+      this.pause();
+    } else if (this.simulation.state === 'PAUSED') {
+      this.resume();
+    }
+  }
+
+  public returnToMainMenu(): void {
+    this.simulation.returnToMainMenu();
+    this.scene?.clearDynamicEntities();
+    this.audio.setMusicMode('menu');
+    this.publishSnapshot();
+  }
+
+  public chooseUpgrade(index: number): void {
+    if (this.simulation.chooseUpgrade(index)) {
+      this.audio.unlock();
+      this.publishSnapshot();
+    }
+  }
+
+  public setJoystickVector(x: number, z: number): void {
+    this.input.setJoystickVector(x, z);
+  }
+
+  public triggerDash(): void {
+    this.audio.unlock();
+    this.input.triggerDash();
+  }
+
+  public updateSettings(partial: Partial<GameSettings>): void {
+    const merged: GameSettings = {
+      ...this.persistentData.settings,
+      ...partial
+    };
+    this.persistentData = {
+      ...this.persistentData,
+      settings: merged
+    };
+    this.persistence.save(this.persistentData);
+    this.simulation.updatePersistentData(this.persistentData);
+    this.audio.updateSettings(merged);
+    this.scene?.setQuality(merged.quality);
+    this.publishSnapshot();
+  }
+
+  public resetSavedData(): void {
+    this.persistentData = this.persistence.resetAll();
+    this.simulation.updatePersistentData(this.persistentData);
+    this.audio.updateSettings(this.persistentData.settings);
+    this.scene?.setQuality(this.persistentData.settings.quality);
+    this.publishSnapshot();
+  }
+
+  public unlockAudioFromGesture(): void {
+    this.audio.unlock();
+    if (this.simulation.state === 'MAIN_MENU') {
+      this.audio.setMusicMode('menu');
+    }
+  }
+
+  private readonly tick = (timestamp: number): void => {
+    const rawDt = Math.max(0, (timestamp - this.lastTimestamp) / 1000);
+    this.lastTimestamp = timestamp;
+    const dt = Math.min(SIMULATION_CONFIG.maxDeltaSeconds, rawDt);
+
+    const prevState = this.simulation.state;
+    let events: ReturnType<GameSimulation['step']> = [];
+
+    if (prevState === 'PLAYING') {
+      const inputState = this.input.consumeInput();
+      events = this.simulation.step(dt, inputState, (summary) =>
+        this.handleRunFinished(summary)
+      );
+      this.audio.handleEvents(events);
+    } else if (prevState === 'MAIN_MENU') {
+      this.menuClock += dt;
+    }
+
+    const nextState = this.simulation.state;
+    const isMenu = nextState === 'MAIN_MENU';
+    this.scene?.renderFrame(
+      {
+        elapsedSeconds: isMenu ? this.menuClock : this.simulation.elapsedSeconds,
+        isMenuPreview: isMenu,
+        player: this.simulation.player,
+        weapons: this.simulation.weapons,
+        enemies: this.simulation.enemies,
+        projectiles: this.simulation.projectiles,
+        xpFragments: this.simulation.xpFragments,
+        boss: this.simulation.boss,
+        events
+      },
+      dt
+    );
+
+    this.hudTimer += dt;
+    if (prevState !== nextState || this.hudTimer >= SIMULATION_CONFIG.hudSnapshotIntervalSeconds) {
+      this.hudTimer = 0;
+      this.publishSnapshot();
+    }
+
+    this.rafId = requestAnimationFrame(this.tick);
+  };
+
+  private handleRunFinished(summary: RunSummary): void {
+    this.persistentData = {
+      ...this.persistentData,
+      bestScore: Math.max(this.persistentData.bestScore, summary.score),
+      bestTimeSeconds: Math.max(this.persistentData.bestTimeSeconds, summary.durationSeconds),
+      totalRuns: this.persistentData.totalRuns + 1,
+      totalKills: this.persistentData.totalKills + summary.kills,
+      victories: this.persistentData.victories + (summary.victory ? 1 : 0)
+    };
+    this.persistence.save(this.persistentData);
+    this.simulation.updatePersistentData(this.persistentData);
+    this.audio.setMusicMode('none');
+    this.publishSnapshot();
+  }
+
+  private publishSnapshot(): void {
+    const snap = this.simulation.getHudSnapshot();
+    for (const listener of this.listeners) {
+      listener(snap);
+    }
+  }
+
+  private setupLifecycleListeners(): void {
+    const onVisibilityChange = (): void => {
+      if (document.hidden && this.simulation.state === 'PLAYING') {
+        this.pause();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    let removed = false;
+    const cleanups: Array<() => void> = [
+      () => document.removeEventListener('visibilitychange', onVisibilityChange)
+    ];
+
+    if (Capacitor.isNativePlatform()) {
+      const stateHandle = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+        if (!isActive && this.simulation.state === 'PLAYING') {
+          this.pause();
+        }
+      });
+      const backHandle = CapacitorApp.addListener('backButton', () => {
+        if (this.simulation.state === 'PLAYING') {
+          this.pause();
+        } else if (this.simulation.state === 'PAUSED') {
+          this.resume();
+        }
+      });
+      cleanups.push(() => {
+        void stateHandle.then((h) => h.remove());
+        void backHandle.then((h) => h.remove());
+      });
+    }
+
+    this.capListenersCleanup = () => {
+      if (removed) return;
+      removed = true;
+      for (const fn of cleanups) fn();
+    };
+  }
+
+  private installTestBridge(): void {
+    if (typeof window === 'undefined') return;
+    window.__NEON_SURVIVOR_TEST__ = {
+      getSnapshot: () => this.simulation.getHudSnapshot(),
+      advanceSimulation: (seconds: number, stepSize = 0.04) => {
+        let remaining = seconds;
+        while (remaining > 0 && this.simulation.state === 'PLAYING') {
+          const step = Math.min(stepSize, remaining);
+          const events = this.simulation.step(
+            step,
+            this.input.consumeInput(),
+            (summary) => this.handleRunFinished(summary)
+          );
+          this.audio.handleEvents(events);
+          remaining -= step;
+        }
+        this.publishSnapshot();
+      },
+      setElapsedSeconds: (seconds: number) => {
+        this.simulation.elapsedSeconds = seconds;
+        this.publishSnapshot();
+      },
+      triggerBoss: () => {
+        this.simulation.elapsedSeconds = Math.max(
+          this.simulation.elapsedSeconds,
+          SIMULATION_CONFIG.bossSpawnTimeSeconds
+        );
+        this.simulation.triggerBossSpawn();
+        this.publishSnapshot();
+      },
+      damageBoss: (amount: number) => {
+        if (!this.simulation.boss || !this.simulation.boss.active) return;
+        this.simulation.boss.hp = Math.max(0, this.simulation.boss.hp - amount);
+        if (this.simulation.boss.hp <= 0) {
+          // Run one tiny step or let combat finish via direct projectile if needed:
+          // Apply lethal 1-frame step via simulation combat path cleanly:
+          this.simulation.boss.hp = 1;
+          this.simulation.projectiles.push({
+            id: 999999,
+            fromPlayer: true,
+            x: this.simulation.boss.x,
+            z: this.simulation.boss.z,
+            vx: 0,
+            vz: 0,
+            radius: 1,
+            damage: 50,
+            remainingLife: 0.5,
+            remainingPierce: 0,
+            hitEnemyIds: []
+          });
+          this.simulation.step(
+            0.02,
+            { moveX: 0, moveZ: 0, dashPressed: false },
+            (summary) => this.handleRunFinished(summary)
+          );
+        }
+        this.publishSnapshot();
+      },
+      damagePlayer: (amount: number) => {
+        this.simulation.player.invulnerableTimer = 0;
+        this.simulation.player.dashTimer = 0;
+        this.simulation.player.hp = Math.max(0, this.simulation.player.hp - amount);
+        this.simulation.step(
+          0.02,
+          { moveX: 0, moveZ: 0, dashPressed: false },
+          (summary) => this.handleRunFinished(summary)
+        );
+        this.publishSnapshot();
+      },
+      grantXp: (amount: number) => {
+        this.simulation.xpFragments.push({
+          id: 980000 + Math.floor(Math.random() * 10000),
+          x: this.simulation.player.x,
+          z: this.simulation.player.z,
+          value: amount,
+          bobOffset: 0,
+          magnetized: true
+        });
+        this.simulation.step(
+          0.02,
+          { moveX: 0, moveZ: 0, dashPressed: false },
+          (summary) => this.handleRunFinished(summary)
+        );
+        this.publishSnapshot();
+      }
+    };
+  }
+}
