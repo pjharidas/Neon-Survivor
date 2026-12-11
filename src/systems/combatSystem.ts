@@ -3,6 +3,7 @@ import { GUN_DEFINITIONS } from '../data/guns';
 import { WEAPON_DEFAULTS } from '../data/weapons';
 import type { RngSource } from '../core/rng';
 import type {
+  AimPlatformMode,
   ArenaCoverPanel,
   ArenaInteractable,
   ArenaPickup,
@@ -33,6 +34,8 @@ export interface CombatContext {
   aimYaw?: number;
   aimPitch?: number;
   fireHeld?: boolean;
+  aimMode?: AimPlatformMode;
+  isAiming?: boolean;
   events: SimEvent[];
   rng?: RngSource;
   nextId: () => number;
@@ -41,6 +44,27 @@ export interface CombatContext {
   onBossDefeated: () => void;
   onBarrelDetonate?: (barrel: ArenaInteractable) => void;
   onSupplyNodeTrigger?: (node: ArenaInteractable) => void;
+  onPlayerHitLanded?: (isCrit: boolean) => void;
+}
+
+function distPointToSegment2D(
+  px: number,
+  pz: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number
+): number {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const lenSq = vx * vx + vz * vz;
+  if (lenSq <= 1e-6) {
+    return Math.hypot(px - ax, pz - az);
+  }
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / lenSq));
+  const cx = ax + vx * t;
+  const cz = az + vz * t;
+  return Math.hypot(px - cx, pz - cz);
 }
 
 export function calculateDamage(rawDamage: number, damageMultiplier: number): number {
@@ -50,10 +74,11 @@ export function calculateDamage(rawDamage: number, damageMultiplier: number): nu
 function rollHitDamage(
   rawDamage: number,
   player: PlayerState,
-  rng?: RngSource
+  rng?: RngSource,
+  bonusCrit = 0
 ): { amount: number; isCrit: boolean } {
   const base = calculateDamage(rawDamage, player.damageMultiplier);
-  if (rng && rng.next() < player.critChance) {
+  if (rng && rng.next() < Math.min(0.85, player.critChance + bonusCrit)) {
     return {
       amount: Math.max(1, Math.round(base * player.critMultiplier)),
       isCrit: true
@@ -340,6 +365,8 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
     aimYaw,
     aimPitch,
     fireHeld,
+    aimMode = 'web',
+    isAiming = false,
     events,
     rng
   } = ctx;
@@ -349,126 +376,144 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
   const bossActive = Boolean(boss && boss.active && boss.hp > 0);
   const bossGroundFull = Boolean(bossActive && boss && !boss.isFlying);
 
-  // 1. Pulse Bolt automatic targeting & firing (+ Arsenal gun modes, Phase Battery & Chain Reactor evo)
+  // 1. Manual Gun Trigger (platform aim assist in tight reticle cone, ADS tightening & real recoil/bloom)
   if (weapons.pulseBolt.unlocked) {
     weapons.pulseBolt.cooldownTimer = Math.max(
       0,
       weapons.pulseBolt.cooldownTimer - dt * rateScale
     );
-    if (weapons.pulseBolt.cooldownTimer <= 0) {
+    if (weapons.pulseBolt.cooldownTimer <= 0 && fireHeld) {
       const gunType = weapons.pulseBolt.activeGun;
       const gun = GUN_DEFINITIONS[gunType];
-      const effectiveRange = weapons.pulseBolt.range * gun.rangeMult;
+      const effectiveRange = weapons.pulseBolt.range * gun.rangeMult * (isAiming ? 1.15 : 1.0);
+      const aimYawVal = aimYaw ?? Math.atan2(-player.facingX, -player.facingZ);
+      const manualAimAngle = Math.atan2(-Math.sin(aimYawVal), -Math.cos(aimYawVal));
       const rawTarget = selectNearestTarget(
         player,
         enemies,
         bossActive ? boss : null,
         effectiveRange,
         ctx.lastPulseTargetId,
-        aimYaw
+        aimYawVal
       );
-      const manualMode = Boolean(fireHeld && aimYaw !== undefined);
-      const manualAimAngle = Math.atan2(-Math.sin(aimYaw ?? 0), -Math.cos(aimYaw ?? 0));
-      // When manually firing, strictly shoot along player's reticle (only mild magnetism within ~19 deg)
+      const assistConeDot = aimMode === 'touch' ? 0.92 : 0.96;
+      const assistPull = aimMode === 'touch' ? 0.65 : 0.35;
       let alignedTarget = rawTarget;
-      if (manualMode && rawTarget && aimYaw !== undefined) {
+      if (rawTarget) {
         const tDist = Math.hypot(rawTarget.x - player.x, rawTarget.z - player.z) || 1;
         const dot =
-          ((rawTarget.x - player.x) / tDist) * -Math.sin(aimYaw) +
-          ((rawTarget.z - player.z) / tDist) * -Math.cos(aimYaw);
-        if (dot <= 0.94) {
+          ((rawTarget.x - player.x) / tDist) * -Math.sin(aimYawVal) +
+          ((rawTarget.z - player.z) / tDist) * -Math.cos(aimYawVal);
+        if (dot <= assistConeDot) {
           alignedTarget = null;
         }
       }
 
-      if (alignedTarget || manualMode) {
-        const baseAngle = alignedTarget
-          ? Math.atan2(alignedTarget.x - player.x, alignedTarget.z - player.z)
-          : manualAimAngle;
-        if (alignedTarget) {
-          ctx.lastPulseTargetId = alignedTarget.id;
-        }
-        const manualRateBoost = manualMode ? 0.85 : 1.0;
-        weapons.pulseBolt.cooldownTimer = Math.max(
-          0.075,
-          weapons.pulseBolt.interval * gun.intervalMult * manualRateBoost
+      let baseAngle = manualAimAngle;
+      if (alignedTarget) {
+        ctx.lastPulseTargetId = alignedTarget.id;
+        const targetAngle = Math.atan2(alignedTarget.x - player.x, alignedTarget.z - player.z);
+        const diff = Math.atan2(
+          Math.sin(targetAngle - manualAimAngle),
+          Math.cos(targetAngle - manualAimAngle)
         );
+        baseAngle = manualAimAngle + diff * assistPull;
+      }
 
-        const count = weapons.pulseBolt.projectileCount + gun.extraPellets;
-        const spread = gun.spreadRadians;
-        const speed = weapons.pulseBolt.projectileSpeed * gun.speedMult;
-        const batteryBoost = weapons.pulseBolt.phaseBatteryCharged ? 1.75 : 1.0;
-        if (weapons.pulseBolt.phaseBatteryCharged) {
-          weapons.pulseBolt.phaseBatteryCharged = false;
-          events.push({ type: 'synergy_trigger', name: 'PHASE BATTERY', x: player.x, z: player.z });
-        }
+      weapons.pulseBolt.cooldownTimer = Math.max(0.08, weapons.pulseBolt.interval * gun.intervalMult);
 
-        const isManualStraight = manualMode && !alignedTarget;
-        const hDist = alignedTarget
-          ? Math.max(0.5, Math.hypot(alignedTarget.x - player.x, alignedTarget.z - player.z))
-          : 10;
-        const travelTime = Math.max(0.08, hDist / speed);
-        let climbVy = 0;
-        if (!isManualStraight && alignedTarget?.isFlying) {
-          climbVy = (alignedTarget.y - 1.05) / travelTime;
-        } else if (isManualStraight && aimPitch !== undefined) {
-          const pitchLift = -(aimPitch - 0.24);
-          climbVy = Math.sin(pitchLift) * speed * 0.72;
-        }
+      const count = weapons.pulseBolt.projectileCount + gun.extraPellets;
+      const adsSpreadMult = isAiming ? 0.45 : 1.0;
+      const spread = gun.spreadRadians * adsSpreadMult;
+      const speed = weapons.pulseBolt.projectileSpeed * gun.speedMult;
+      const batteryBoost = weapons.pulseBolt.phaseBatteryCharged ? 1.75 : 1.0;
+      if (weapons.pulseBolt.phaseBatteryCharged) {
+        weapons.pulseBolt.phaseBatteryCharged = false;
+        events.push({ type: 'synergy_trigger', name: 'PHASE BATTERY', x: player.x, z: player.z });
+      }
 
-        const muzzleX = player.x + Math.sin(baseAngle) * 0.92 - Math.cos(baseAngle) * 0.42;
-        const muzzleZ = player.z + Math.cos(baseAngle) * 0.92 + Math.sin(baseAngle) * 0.42;
-        const projectileDamage = Math.max(
-          1,
-          Math.round(weapons.pulseBolt.damage * gun.damageMult * batteryBoost)
-        );
-        const totalPierce = weapons.pulseBolt.pierce + gun.extraPierce;
-        const hitsFlying = Boolean(alignedTarget?.isFlying || climbVy > 1.1);
+      const hDist = alignedTarget
+        ? Math.max(0.5, Math.hypot(alignedTarget.x - player.x, alignedTarget.z - player.z))
+        : 10;
+      const travelTime = Math.max(0.06, hDist / speed);
+      let climbVy = 0;
+      if (alignedTarget?.isFlying) {
+        climbVy = (alignedTarget.y - 1.05) / travelTime;
+      } else if (aimPitch !== undefined) {
+        const pitchLift = -(aimPitch - 0.24);
+        climbVy = Math.sin(pitchLift) * speed * 0.72;
+      }
 
-        for (let i = 0; i < count; i++) {
-          const offset = count > 1 ? (i - (count - 1) / 2) * spread : 0;
-          const angle = baseAngle + offset;
-          const dirX = Math.sin(angle);
-          const dirZ = Math.cos(angle);
-          projectiles.push({
-            id: ctx.nextId(),
-            fromPlayer: true,
-            x: muzzleX,
-            y: 1.05,
-            z: muzzleZ,
-            vx: dirX * speed,
-            vy: climbVy,
-            vz: dirZ * speed,
-            radius: WEAPON_DEFAULTS.pulseBolt.projectileRadius * gun.boltScale,
-            damage: projectileDamage,
-            remainingLife: alignedTarget?.isFlying ? 1.7 : 1.4,
-            remainingPierce: totalPierce,
-            hitEnemyIds: [],
-            hitsFlying,
-            gunType
-          });
-        }
+      const muzzleX = player.x + Math.sin(baseAngle) * 0.92 - Math.cos(baseAngle) * 0.42;
+      const muzzleZ = player.z + Math.cos(baseAngle) * 0.92 + Math.sin(baseAngle) * 0.42;
+      const projectileDamage = Math.max(
+        1,
+        Math.round(weapons.pulseBolt.damage * gun.damageMult * batteryBoost)
+      );
+      const totalPierce = weapons.pulseBolt.pierce + gun.extraPierce;
+      const hitsFlying = Boolean(alignedTarget?.isFlying || climbVy > 1.1);
+      const bloomJitterRange = 0.07 * player.aimBloom * adsSpreadMult;
 
-        player.facingX = Math.sin(baseAngle);
-        player.facingZ = Math.cos(baseAngle);
-        player.gunAimLockTimer = 0.38;
-        player.gunRecoilTimer =
-          gunType === 'rail_cannon' ? 0.22 : gunType === 'scatter_shotgun' ? 0.18 : 0.12;
-        const gunTier = weapons.pulseBolt.evolved
-          ? 3
-          : weapons.pulseBolt.projectileCount > 1 || weapons.pulseBolt.pierce > 0
-            ? 2
-            : 1;
-        events.push({
-          type: 'pulse_fire',
+      for (let i = 0; i < count; i++) {
+        const fanOffset = count > 1 ? (i - (count - 1) / 2) * spread : 0;
+        const bloomJitter = rng ? (rng.next() - 0.5) * bloomJitterRange : 0;
+        const angle = baseAngle + fanOffset + bloomJitter;
+        const dirX = Math.sin(angle);
+        const dirZ = Math.cos(angle);
+        projectiles.push({
+          id: ctx.nextId(),
+          fromPlayer: true,
           x: muzzleX,
+          y: 1.05,
           z: muzzleZ,
-          toX: alignedTarget ? alignedTarget.x : muzzleX + Math.sin(baseAngle) * effectiveRange,
-          toZ: alignedTarget ? alignedTarget.z : muzzleZ + Math.cos(baseAngle) * effectiveRange,
-          tier: gunTier,
+          vx: dirX * speed,
+          vy: climbVy,
+          vz: dirZ * speed,
+          radius: WEAPON_DEFAULTS.pulseBolt.projectileRadius * gun.boltScale,
+          damage: projectileDamage,
+          remainingLife: alignedTarget?.isFlying ? 1.5 : 1.1,
+          remainingPierce: totalPierce,
+          hitEnemyIds: [],
+          hitsFlying,
           gunType
         });
       }
+
+      // Real per-gun recoil kick & dynamic spread bloom
+      const adsRecoilScale = isAiming ? 0.7 : 1.0;
+      player.recoilPitchOffset = Math.min(
+        0.24,
+        player.recoilPitchOffset + gun.recoilPitchKick * adsRecoilScale
+      );
+      const yawSign = rng ? (rng.next() < 0.5 ? -1 : 1) : 1;
+      player.recoilYawOffset = Math.max(
+        -0.08,
+        Math.min(0.08, player.recoilYawOffset + yawSign * gun.recoilYawJitter * adsRecoilScale)
+      );
+      player.aimBloom = Math.min(
+        gun.maxBloom,
+        player.aimBloom + gun.bloomPerShot * (isAiming ? 0.55 : 1.0)
+      );
+
+      player.facingX = -Math.sin(aimYawVal);
+      player.facingZ = -Math.cos(aimYawVal);
+      player.gunAimLockTimer = 0.38;
+      player.gunRecoilTimer =
+        gunType === 'rail_cannon' ? 0.22 : gunType === 'scatter_shotgun' ? 0.18 : 0.12;
+      const gunTier = weapons.pulseBolt.evolved
+        ? 3
+        : weapons.pulseBolt.projectileCount > 1 || weapons.pulseBolt.pierce > 0
+          ? 2
+          : 1;
+      events.push({
+        type: 'pulse_fire',
+        x: muzzleX,
+        z: muzzleZ,
+        toX: alignedTarget ? alignedTarget.x : muzzleX + Math.sin(baseAngle) * effectiveRange,
+        toZ: alignedTarget ? alignedTarget.z : muzzleZ + Math.cos(baseAngle) * effectiveRange,
+        tier: gunTier,
+        gunType
+      });
     }
   }
 
@@ -748,6 +793,8 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const proj = projectiles[i];
     if (!proj) continue;
+    const prevX = proj.x;
+    const prevZ = proj.z;
     proj.x += proj.vx * dt;
     proj.y = Math.max(0.85, proj.y + proj.vy * dt);
     proj.z += proj.vz * dt;
@@ -766,15 +813,17 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
 
     if (proj.fromPlayer) {
       let consumed = false;
+      const adsCritBonus = isAiming ? 0.15 : 0;
       if (interactables && interactables.length > 0 && proj.y <= 1.8) {
         for (let k = 0; k < interactables.length; k++) {
           const item = interactables[k];
           if (!item || !item.active) continue;
-          const dist = Math.hypot(item.x - proj.x, item.z - proj.z);
+          const dist = distPointToSegment2D(item.x, item.z, prevX, prevZ, proj.x, proj.z);
           if (dist <= item.radius + proj.radius + 0.18) {
             if (item.kind === 'plasma_barrel') {
               item.hp -= proj.damage;
               events.push({ type: 'enemy_hit', x: item.x, z: item.z, isBoss: false });
+              ctx.onPlayerHitLanded?.(false);
               if (item.hp <= 0) {
                 ctx.onBarrelDetonate?.(item);
               }
@@ -799,19 +848,20 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         if (!enemy || enemy.hp <= 0 || (enemy.isFlying && !proj.hitsFlying)) continue;
         if (proj.hitEnemyIds.includes(enemy.id)) continue;
 
-        const dist = Math.hypot(enemy.x - proj.x, enemy.z - proj.z);
+        const dist = distPointToSegment2D(enemy.x, enemy.z, prevX, prevZ, proj.x, proj.z);
         if (dist <= enemy.hitRadius + proj.radius) {
           proj.hitEnemyIds.push(enemy.id);
           applyKnockback(
             enemy,
-            proj.x - proj.vx * 0.05,
-            proj.z - proj.vz * 0.05,
+            prevX,
+            prevZ,
             WEAPON_DEFAULTS.pulseBolt.knockbackForce *
               GUN_DEFINITIONS[proj.gunType ?? 'pulse_rifle'].knockbackMult
           );
-          const hit = rollHitDamage(proj.damage, player, rng);
+          const hit = rollHitDamage(proj.damage, player, rng, adsCritBonus);
           const effectiveHit = enemy.isFlying ? Math.max(1, Math.round(hit.amount * 0.8)) : hit.amount;
           damageEnemy(ctx, enemy, effectiveHit, hit.isCrit);
+          ctx.onPlayerHitLanded?.(hit.isCrit);
 
           // Chain Reactor evolution: chain lightning arcs up to 3 matching-tier targets
           if (weapons.pulseBolt.evolved) {
@@ -860,10 +910,11 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
       }
 
       if (!consumed && bossActive && boss && !proj.hitEnemyIds.includes(-999)) {
-        const dist = Math.hypot(boss.x - proj.x, boss.z - proj.z);
+        const dist = distPointToSegment2D(boss.x, boss.z, prevX, prevZ, proj.x, proj.z);
         if (dist <= boss.hitRadius + proj.radius) {
           proj.hitEnemyIds.push(-999);
-          const hit = rollHitDamage(proj.damage, player, rng);
+          const hit = rollHitDamage(proj.damage, player, rng, adsCritBonus);
+          ctx.onPlayerHitLanded?.(hit.isCrit);
           if (boss.isFlying && proj.hitsFlying) {
             const prevFlying = boss.isFlying;
             boss.isFlying = false;

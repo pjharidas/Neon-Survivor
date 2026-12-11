@@ -96,9 +96,9 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
       [13.5, -101.8]
     ],
     corridorAmbushes: [
-      { id: 's9_amb1', triggerZ: -34, spawns: [{ archetype: 'scrapper', count: 4 }] },
-      { id: 's9_amb2', triggerZ: -49, spawns: [{ archetype: 'scrapper', count: 3 }, { archetype: 'needle', count: 2 }] },
-      { id: 's9_amb3', triggerZ: -64, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'scrapper', count: 3 }] }
+      { id: 's9_amb1', triggerZ: -34, spawns: [{ archetype: 'scrapper', count: 2 }] },
+      { id: 's9_amb2', triggerZ: -49, spawns: [{ archetype: 'scrapper', count: 2 }, { archetype: 'needle', count: 1 }] },
+      { id: 's9_amb3', triggerZ: -64, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'scrapper', count: 2 }] }
     ],
     bossKind: 'foundry_breaker',
     bossName: 'FOUNDRY BREAKER',
@@ -127,8 +127,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 1 · PATROL DRONES',
         startSeconds: 0,
         endSeconds: 35,
-        spawnInterval: 1.15,
-        batchSize: 2,
+        spawnInterval: 1.9,
+        batchSize: 1,
         hpScale: 0.95,
         damageScale: 0.9,
         weights: { scrapper: 1.0 }
@@ -138,8 +138,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 2 · SNIPER INTERCEPT',
         startSeconds: 35,
         endSeconds: 70,
-        spawnInterval: 1.05,
-        batchSize: 2,
+        spawnInterval: 1.75,
+        batchSize: 1,
         hpScale: 1.08,
         damageScale: 0.98,
         weights: { scrapper: 0.68, needle: 0.32 }
@@ -149,8 +149,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 3 · ARMORED VANGUARD',
         startSeconds: 70,
         endSeconds: 105,
-        spawnInterval: 0.95,
-        batchSize: 3,
+        spawnInterval: 1.6,
+        batchSize: 2,
         hpScale: 1.22,
         damageScale: 1.06,
         weights: { scrapper: 0.54, needle: 0.28, bulwark: 0.18 }
@@ -214,9 +214,9 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
       [13.5, -110.5]
     ],
     corridorAmbushes: [
-      { id: 'fc_amb1', triggerZ: -35, spawns: [{ archetype: 'needle', count: 3 }, { archetype: 'sentry', count: 1 }] },
-      { id: 'fc_amb2', triggerZ: -50, spawns: [{ archetype: 'aegis_node', count: 1 }, { archetype: 'scrapper', count: 4 }, { archetype: 'sentry', count: 1 }] },
-      { id: 'fc_amb3', triggerZ: -65, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'sentry', count: 2 }] }
+      { id: 'fc_amb1', triggerZ: -35, spawns: [{ archetype: 'needle', count: 2 }, { archetype: 'sentry', count: 1 }] },
+      { id: 'fc_amb2', triggerZ: -50, spawns: [{ archetype: 'aegis_node', count: 1 }, { archetype: 'scrapper', count: 2 }, { archetype: 'sentry', count: 1 }] },
+      { id: 'fc_amb3', triggerZ: -65, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'sentry', count: 1 }] }
     ],
     bossKind: 'aerial_harvester',
     bossName: 'AERIAL HARVESTER',
@@ -247,8 +247,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 1 · SKYWATCH',
         startSeconds: 0,
         endSeconds: 45,
-        spawnInterval: 1.02,
-        batchSize: 2,
+        spawnInterval: 1.7,
+        batchSize: 1,
         hpScale: 1.12,
         damageScale: 1.05,
         weights: { scrapper: 0.56, needle: 0.24, sentry: 0.2 }
@@ -258,8 +258,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 2 · AEGIS ESCORT',
         startSeconds: 45,
         endSeconds: 90,
-        spawnInterval: 0.92,
-        batchSize: 3,
+        spawnInterval: 1.55,
+        batchSize: 2,
         hpScale: 1.3,
         damageScale: 1.12,
         weights: { scrapper: 0.42, needle: 0.24, sentry: 0.22, aegis_node: 0.12 }
@@ -269,8 +269,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 3 · FOUNDRY BREACH',
         startSeconds: 90,
         endSeconds: 135,
-        spawnInterval: 0.85,
-        batchSize: 3,
+        spawnInterval: 1.45,
+        batchSize: 2,
         hpScale: 1.48,
         damageScale: 1.2,
         weights: {
@@ -341,9 +341,9 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
       [13.5, -110.5]
     ],
     corridorAmbushes: [
-      { id: 'rc_amb1', triggerZ: -35, spawns: [{ archetype: 'scrapper', count: 4 }, { archetype: 'mine_weaver', count: 1 }] },
-      { id: 'rc_amb2', triggerZ: -51, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'aegis_node', count: 1 }, { archetype: 'sentry', count: 2 }] },
-      { id: 'rc_amb3', triggerZ: -66, spawns: [{ archetype: 'needle', count: 3, isElite: false }, { archetype: 'bulwark', count: 1, isElite: true }] }
+      { id: 'rc_amb1', triggerZ: -35, spawns: [{ archetype: 'scrapper', count: 2 }, { archetype: 'mine_weaver', count: 1 }] },
+      { id: 'rc_amb2', triggerZ: -51, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'aegis_node', count: 1 }, { archetype: 'sentry', count: 1 }] },
+      { id: 'rc_amb3', triggerZ: -66, spawns: [{ archetype: 'needle', count: 2, isElite: false }, { archetype: 'bulwark', count: 1, isElite: true }] }
     ],
     bossKind: 'reactor_warden',
     bossName: 'WARDEN-09',
@@ -374,8 +374,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 1 · INNER RING',
         startSeconds: 0,
         endSeconds: 50,
-        spawnInterval: 0.94,
-        batchSize: 3,
+        spawnInterval: 1.55,
+        batchSize: 2,
         hpScale: 1.28,
         damageScale: 1.12,
         weights: { scrapper: 0.44, needle: 0.24, sentry: 0.16, aegis_node: 0.08, mine_weaver: 0.08 }
@@ -385,8 +385,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 2 · REACTOR SURGE',
         startSeconds: 50,
         endSeconds: 105,
-        spawnInterval: 0.84,
-        batchSize: 3,
+        spawnInterval: 1.4,
+        batchSize: 2,
         hpScale: 1.52,
         damageScale: 1.24,
         weights: {
@@ -403,8 +403,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 3 · WARDEN APPROACH',
         startSeconds: 105,
         endSeconds: 165,
-        spawnInterval: 0.74,
-        batchSize: 4,
+        spawnInterval: 1.3,
+        batchSize: 2,
         hpScale: 1.75,
         damageScale: 1.32,
         weights: {
@@ -476,9 +476,9 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
       [13.5, -110.5]
     ],
     corridorAmbushes: [
-      { id: 'ab_amb1', triggerZ: -35, spawns: [{ archetype: 'needle', count: 4 }, { archetype: 'mine_weaver', count: 2 }] },
-      { id: 'ab_amb2', triggerZ: -51, spawns: [{ archetype: 'bulwark', count: 1, isElite: true }, { archetype: 'aegis_node', count: 2 }, { archetype: 'sentry', count: 2 }] },
-      { id: 'ab_amb3', triggerZ: -66, spawns: [{ archetype: 'bulwark', count: 2 }, { archetype: 'sentry', count: 3 }] }
+      { id: 'ab_amb1', triggerZ: -35, spawns: [{ archetype: 'needle', count: 2 }, { archetype: 'mine_weaver', count: 1 }] },
+      { id: 'ab_amb2', triggerZ: -51, spawns: [{ archetype: 'bulwark', count: 1, isElite: true }, { archetype: 'aegis_node', count: 1 }, { archetype: 'sentry', count: 1 }] },
+      { id: 'ab_amb3', triggerZ: -66, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'sentry', count: 2 }] }
     ],
     bossKind: 'reactor_warden',
     bossName: 'WARDEN-09 APEX',
@@ -509,8 +509,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 1 · BLACKOUT SHOCK',
         startSeconds: 0,
         endSeconds: 60,
-        spawnInterval: 0.85,
-        batchSize: 3,
+        spawnInterval: 1.45,
+        batchSize: 2,
         hpScale: 1.52,
         damageScale: 1.24,
         weights: {
@@ -527,8 +527,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 2 · GRID COLLAPSE',
         startSeconds: 60,
         endSeconds: 125,
-        spawnInterval: 0.74,
-        batchSize: 4,
+        spawnInterval: 1.3,
+        batchSize: 2,
         hpScale: 1.82,
         damageScale: 1.36,
         weights: {
@@ -545,8 +545,8 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
         label: 'WAVE 3 · NIGHTMARE SURGE',
         startSeconds: 125,
         endSeconds: 195,
-        spawnInterval: 0.65,
-        batchSize: 4,
+        spawnInterval: 1.18,
+        batchSize: 2,
         hpScale: 2.1,
         damageScale: 1.48,
         weights: {

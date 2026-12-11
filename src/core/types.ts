@@ -144,6 +144,8 @@ export type WeaponId = 'pulseBolt' | 'arcOrbit' | 'novaBurst' | 'skyLance';
 
 export type GunType = 'pulse_rifle' | 'scatter_shotgun' | 'neon_smg' | 'rail_cannon';
 
+export type AimPlatformMode = 'web' | 'touch';
+
 export type UpgradeRarity = 'common' | 'rare' | 'epic';
 
 export type ArenaId = 'sector_9' | 'foundry_conduits' | 'reactor_core' | 'apex_blackout';
@@ -306,6 +308,14 @@ export interface PlayerState {
   cameraPitch: number;
   gunRecoilTimer: number;
   gunAimLockTimer?: number;
+  isAiming: boolean;
+  aimBlend: number;
+  recoilPitchOffset: number;
+  recoilYawOffset: number;
+  aimBloom: number;
+  hitMarkerTimer: number;
+  hitMarkerCrit: boolean;
+  targetInSight: boolean;
   birdEyeTimer: number;
   birdEyeDuration: number;
   birdEyeCooldownTimer: number;
@@ -691,6 +701,11 @@ export interface HudSnapshot {
   activeWeapons: WeaponId[];
   activeGun: GunType;
   unlockedGuns: GunType[];
+  isAiming: boolean;
+  aimBloom: number;
+  targetInSight: boolean;
+  hitMarkerActive: boolean;
+  hitMarkerCrit: boolean;
   weaponEvolutions: WeaponId[];
   pendingChoices: UpgradeChoiceView[];
   pendingLevelUps: number;

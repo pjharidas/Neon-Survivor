@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultPersistentData } from '../../src/core/persistence';
 import { SeededRng } from '../../src/core/rng';
 import { ARENA_ORDER } from '../../src/data/arenas';
+import { SIMULATION_CONFIG } from '../../src/data/config';
 import { BOSS_CONFIG, MINI_BOSS_CONFIG } from '../../src/data/enemies';
 import {
   getArenaIntroSequence,
@@ -248,7 +249,7 @@ describe('v3.0.0 Superpower, Bird-Eye Flyover, Bosses, Map Obstacles & Story', (
     expect(sim.weapons.pulseBolt.activeGun).toBe('scatter_shotgun');
     expect(switchEvents.some((e) => e.type === 'gun_switch' && e.gunType === 'scatter_shotgun')).toBe(true);
     expect(switchEvents.some((e) => e.type === 'pulse_fire' && e.gunType === 'scatter_shotgun')).toBe(true);
-    expect(sim.projectiles.filter((p) => p.fromPlayer && p.gunType === 'scatter_shotgun').length).toBe(5);
+    expect(sim.projectiles.filter((p) => p.fromPlayer && p.gunType === 'scatter_shotgun').length).toBe(6);
     expect(sim.player.gunAimLockTimer).toBeGreaterThan(0);
 
     // Unlock Neon SMG & Rail Cannon via upgrade cards
@@ -369,12 +370,112 @@ describe('v3.0.0 Superpower, Bird-Eye Flyover, Bosses, Map Obstacles & Story', (
     const rearEnemy = sim.spawnEnemyForTest('scrapper')!;
     rearEnemy.x = sim.player.x;
     rearEnemy.z = sim.player.z + 4.0;
+    const frontEnemy = sim.spawnEnemyForTest('scrapper')!;
+    frontEnemy.x = sim.player.x;
+    frontEnemy.z = sim.player.z - 4.0;
+
+    // Never auto-fires when trigger (fireHeld) is omitted, even with enemy straight ahead
     sim.projectiles.length = 0;
     sim.weapons.pulseBolt.cooldownTimer = 0;
     sim.setCameraYawForTest(0);
+    const silentEvents = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(silentEvents.some((e) => e.type === 'pulse_fire')).toBe(false);
+    expect(sim.projectiles.some((p) => p.fromPlayer)).toBe(false);
+
+    // Strafe sideways/backward keeps facing locked forward along cameraYaw
+    sim.step(0.02, { moveX: 1, moveZ: 1, dashPressed: false });
+    expect(sim.player.facingX).toBeCloseTo(0, 4);
+    expect(sim.player.facingZ).toBeCloseTo(-1, 4);
+
+    // Pulling manual trigger fires cleanly down crosshair (-Z)
     sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false, fireHeld: true });
     const fired = sim.projectiles.find((p) => p.fromPlayer);
     expect(fired).toBeDefined();
     expect(fired!.vz).toBeLessThan(0);
+  });
+
+  it('enforces reduced enemy cap (18), swept high-velocity bullets, ADS, recoil recovery, and platform aim assist', () => {
+    expect(SIMULATION_CONFIG.normalEnemyCap).toBe(18);
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(6330),
+      bossSpawnSeconds: 9999
+    });
+    sim.startNewRun(6330, 'sector_9');
+    sim.dismissCutscene();
+
+    // Opening pack starts manageable (2 enemies instead of 4)
+    expect(sim.enemies.length).toBe(2);
+
+    // High-velocity projectile (42+ m/s) collides cleanly via swept segment and triggers hitmarker
+    sim.enemies = [];
+    const target = sim.spawnEnemyForTest('scrapper')!;
+    target.x = sim.player.x;
+    target.z = sim.player.z - 8.5;
+    target.hp = 60;
+    sim.setCameraYawForTest(0);
+    sim.weapons.pulseBolt.cooldownTimer = 0;
+
+    // Trigger manual shot -> kicks recoilPitchOffset and aimBloom upward
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false, fireHeld: true, aimMode: 'web' });
+    const bullet = sim.projectiles.find((p) => p.fromPlayer);
+    expect(bullet).toBeDefined();
+    const speed = Math.hypot(bullet!.vx, bullet!.vz);
+    expect(speed).toBeGreaterThanOrEqual(40);
+    const peakRecoil = sim.player.recoilPitchOffset;
+    const peakBloom = sim.player.aimBloom;
+    expect(peakRecoil).toBeGreaterThan(0);
+    expect(peakBloom).toBeGreaterThan(0);
+
+    // Advance simulation frames so bullet traverses through target and settles recoil
+    let sawHitMarker = false;
+    for (let i = 0; i < 20; i++) {
+      sim.step(0.03, { moveX: 0, moveZ: 0, dashPressed: false, fireHeld: false, aimMode: 'web' });
+      if (sim.player.hitMarkerTimer > 0) sawHitMarker = true;
+    }
+    expect(target.hp).toBeLessThan(60);
+    expect(sawHitMarker).toBe(true);
+    expect(sim.player.recoilPitchOffset).toBeLessThan(peakRecoil);
+    expect(sim.player.aimBloom).toBeLessThan(peakBloom);
+
+    // Holding ADS (aimHeld) tightens bloom & applies lower recoil than hip-fire
+    sim.enemies = [];
+    const adsTarget = sim.spawnEnemyForTest('scrapper')!;
+    adsTarget.x = sim.player.x;
+    adsTarget.z = sim.player.z - 12.0;
+    sim.player.recoilPitchOffset = 0;
+    sim.player.aimBloom = 0;
+    sim.weapons.pulseBolt.cooldownTimer = 0;
+    sim.step(0.05, {
+      moveX: 0,
+      moveZ: 0,
+      dashPressed: false,
+      fireHeld: true,
+      aimHeld: true,
+      aimMode: 'web'
+    });
+    expect(sim.player.isAiming).toBe(true);
+    expect(sim.player.aimBlend).toBeGreaterThan(0);
+    expect(sim.player.targetInSight).toBe(true);
+    expect(sim.player.recoilPitchOffset).toBeLessThan(peakRecoil);
+
+    // Touch aim assist nudges slightly wider off-axis target (e.g. 16 deg) more gently toward enemy than web
+    sim.projectiles = [];
+    sim.enemies = [];
+    const offAxis = sim.spawnEnemyForTest('scrapper')!;
+    offAxis.x = sim.player.x + 2.8;
+    offAxis.z = sim.player.z - 10.0;
+    sim.setCameraYawForTest(0);
+    sim.weapons.pulseBolt.cooldownTimer = 0;
+    sim.step(0.02, {
+      moveX: 0,
+      moveZ: 0,
+      dashPressed: false,
+      fireHeld: true,
+      aimHeld: false,
+      aimMode: 'touch'
+    });
+    const touchBullet = sim.projectiles.find((p) => p.fromPlayer);
+    expect(touchBullet).toBeDefined();
+    expect(touchBullet!.vx).toBeGreaterThan(0.5);
   });
 });

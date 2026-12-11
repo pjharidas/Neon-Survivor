@@ -152,8 +152,8 @@ export class VfxPool {
 
   public constructor(materials: MaterialBank) {
     this.materials = materials;
-    this.pulseBoltGeo = new THREE.OctahedronGeometry(0.26, 0);
-    this.pulseBoltGeo.scale(0.68, 0.68, 2.2);
+    this.pulseBoltGeo = new THREE.CylinderGeometry(0.036, 0.058, 1.85, 6);
+    this.pulseBoltGeo.rotateX(Math.PI / 2);
     this.enemyBoltGeo = new THREE.OctahedronGeometry(0.26, 0);
     this.orbitBladeGeo = new THREE.RingGeometry(0.3, 0.56, 8);
     this.orbitDiscHubGeo = new THREE.CylinderGeometry(0.2, 0.24, 0.08, 8);
@@ -830,20 +830,20 @@ export class VfxPool {
         if (!mesh) continue;
         mesh.visible = true;
         mesh.position.set(proj.x, yPos, proj.z);
-        mesh.rotation.y = Math.atan2(proj.vx, proj.vz);
+        mesh.lookAt(proj.x + proj.vx, yPos + proj.vy, proj.z + proj.vz);
         const gt = proj.gunType ?? 'pulse_rifle';
         if (gt === 'scatter_shotgun') {
           mesh.material = this.shotgunBoltMat;
-          mesh.scale.set(1.15, 1.15, 1.05);
+          mesh.scale.set(1.05, 1.05, 0.65);
         } else if (gt === 'neon_smg') {
           mesh.material = this.smgBoltMat;
-          mesh.scale.set(0.85, 0.85, 1.0);
+          mesh.scale.set(0.72, 0.72, 0.8);
         } else if (gt === 'rail_cannon') {
           mesh.material = this.railBoltMat;
-          mesh.scale.set(1.2, 1.2, 2.4);
+          mesh.scale.set(1.3, 1.3, 2.0);
         } else {
           mesh.material = this.pulseBoltMat;
-          mesh.scale.set(1.15, 1.15, 1.15);
+          mesh.scale.set(0.9, 0.9, 1.05);
         }
       } else {
         const mesh = this.enemyBolts[eIdx++];
@@ -1072,6 +1072,10 @@ export class VfxPool {
             0.18,
             tint
           );
+          // Ejected hot shell casing spark popping off the right breech
+          if (gt !== 'rail_cannon') {
+            this.spawnBurst(ev.x, 1.08, ev.z, 1, 3.6, 0.22, 'orange');
+          }
           if (gt === 'rail_cannon' && ev.toX !== undefined && ev.toZ !== undefined) {
             this.spawnBeam(ev.x, 1.05, ev.z, ev.toX, 1.05, ev.toZ, 0xa78bfa);
           }

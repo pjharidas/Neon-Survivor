@@ -1419,29 +1419,141 @@ input[type='range'].cyber-range {
   touch-action: none;
 }
 
-.aim-reticle {
+.crosshair-wrap {
+  --reticle-color: #00f0ff;
+  --bloom-px: 8px;
   position: absolute;
   left: 50%;
   top: 45%;
-  width: 16px;
-  height: 16px;
-  transform: translate(-50%, -50%);
-  border: 1.5px solid rgba(0, 240, 255, 0.55);
-  border-radius: 50%;
-  box-shadow: 0 0 8px rgba(0, 240, 255, 0.35);
+  width: 0;
+  height: 0;
   pointer-events: none;
+  z-index: 9;
 }
 
-.aim-reticle::after {
-  content: '';
+.crosshair-wrap.reticle-scatter_shotgun {
+  --reticle-color: #ff6b1a;
+}
+
+.crosshair-wrap.reticle-neon_smg {
+  --reticle-color: #ff2bd6;
+}
+
+.crosshair-wrap.reticle-rail_cannon {
+  --reticle-color: #8b5cf6;
+}
+
+.crosshair-wrap.target-locked {
+  --reticle-color: #ffd166;
+}
+
+.crosshair-dot {
   position: absolute;
   left: 50%;
   top: 50%;
   width: 3px;
   height: 3px;
-  background: #00f0ff;
   border-radius: 50%;
+  background: var(--reticle-color);
+  box-shadow: 0 0 8px var(--reticle-color);
   transform: translate(-50%, -50%);
+}
+
+.crosshair-arm {
+  position: absolute;
+  background: var(--reticle-color);
+  box-shadow: 0 0 6px var(--reticle-color);
+  border-radius: 1px;
+  transition: transform 60ms linear, width 60ms linear, height 60ms linear;
+}
+
+.crosshair-arm-top {
+  width: 2px;
+  height: 7px;
+  left: -1px;
+  bottom: var(--bloom-px);
+}
+
+.crosshair-arm-bottom {
+  width: 2px;
+  height: 7px;
+  left: -1px;
+  top: var(--bloom-px);
+}
+
+.crosshair-arm-left {
+  width: 7px;
+  height: 2px;
+  top: -1px;
+  right: var(--bloom-px);
+}
+
+.crosshair-arm-right {
+  width: 7px;
+  height: 2px;
+  top: -1px;
+  left: var(--bloom-px);
+}
+
+.crosshair-wrap.ads .crosshair-arm-top,
+.crosshair-wrap.ads .crosshair-arm-bottom {
+  height: 9px;
+}
+
+.crosshair-wrap.ads .crosshair-arm-left,
+.crosshair-wrap.ads .crosshair-arm-right {
+  width: 9px;
+}
+
+.crosshair-wrap.reticle-scatter_shotgun .crosshair-arm-top,
+.crosshair-wrap.reticle-scatter_shotgun .crosshair-arm-bottom {
+  width: 3px;
+  left: -1.5px;
+}
+
+.crosshair-wrap.reticle-scatter_shotgun .crosshair-arm-left,
+.crosshair-wrap.reticle-scatter_shotgun .crosshair-arm-right {
+  height: 3px;
+  top: -1.5px;
+}
+
+.crosshair-hitmarker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.crosshair-hitmarker::before,
+.crosshair-hitmarker::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20px;
+  height: 2px;
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
+  border-radius: 1px;
+}
+
+.crosshair-hitmarker::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.crosshair-hitmarker::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.crosshair-hitmarker.crit::before,
+.crosshair-hitmarker.crit::after {
+  width: 24px;
+  height: 2.5px;
+  background: #ff6b1a;
+  box-shadow: 0 0 10px rgba(255, 107, 26, 0.95);
 }
 
 .quake-btn,
@@ -1498,6 +1610,34 @@ input[type='range'].cyber-range {
   border-color: rgba(147, 163, 196, 0.45);
   color: var(--text-muted);
   box-shadow: none;
+}
+
+.aim-btn {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  border: 2px solid var(--cyan);
+  background: radial-gradient(circle, rgba(0, 240, 255, 0.24), rgba(10, 15, 28, 0.9));
+  color: #e6f9ff;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.28);
+  cursor: pointer;
+  touch-action: manipulation;
+  z-index: 12;
+}
+
+.aim-btn.active {
+  border-color: #ffffff;
+  background: radial-gradient(circle, rgba(0, 240, 255, 0.58), rgba(10, 15, 28, 0.95));
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.72);
 }
 
 .fire-btn {
@@ -1593,27 +1733,10 @@ input[type='range'].cyber-range {
     height: 54px;
     font-size: 11px;
   }
-}
 
-.aim-reticle.reticle-scatter_shotgun {
-  width: 26px;
-  height: 26px;
-  border-color: rgba(255, 107, 26, 0.72);
-  box-shadow: 0 0 10px rgba(255, 107, 26, 0.45);
-}
-
-.aim-reticle.reticle-neon_smg {
-  width: 14px;
-  height: 14px;
-  border-color: rgba(255, 43, 214, 0.72);
-  box-shadow: 0 0 8px rgba(255, 43, 214, 0.45);
-}
-
-.aim-reticle.reticle-rail_cannon {
-  width: 20px;
-  height: 20px;
-  border-radius: 2px;
-  transform: translate(-50%, -50%) rotate(45deg);
-  border-color: rgba(139, 92, 246, 0.82);
-  box-shadow: 0 0 12px rgba(139, 92, 246, 0.55);
+  .aim-btn {
+    width: 48px;
+    height: 48px;
+    font-size: 10px;
+  }
 }

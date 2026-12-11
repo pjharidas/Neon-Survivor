@@ -30,23 +30,22 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
           }}
         >
           <div>
-            <strong style={{ color: 'var(--cyan)' }}>4 PROGRESSIVE ARENAS:</strong> Clear each
-            Arena’s Boss to unlock harder levels, new floor hazards, flying ships, and higher
-            shard rewards.
+            <strong style={{ color: 'var(--cyan)' }}>MANUAL AIM &amp; ARSENAL:</strong> Hold Left-Click
+            (or F / mobile FIRE &amp; drag) to shoot where you aim — no auto-fire. Swap guns with
+            Q, Mouse Wheel, 1–4, or the bottom rack.
           </div>
           <div>
-            <strong style={{ color: '#34F59A' }}>THOUGHTFUL UPGRADES:</strong> Level-ups pause
-            the fight so you can weigh clear Buffs &amp; Trade-offs without clutter. Tap a card
-            or press 1–3!
+            <strong style={{ color: '#34F59A' }}>COVER, BARRELS &amp; UPGRADES:</strong> Shield behind
+            cyan bunkers, shoot orange Plasma Barrels &amp; hit emerald Supply Nodes. Level-ups pause
+            the fight (tap or hold 1–3).
           </div>
           <div>
-            <strong style={{ color: 'var(--xp-teal)' }}>ANTI-AIR COMBAT:</strong> When ground
-            bots clear, your Pulse Bolts angle upward and your auto-tracking Sky Lance blasts flying
-            drones (aim directly at them for +40% bonus &amp; chain hits).
+            <strong style={{ color: 'var(--xp-teal)' }}>VERTICAL LOOK &amp; ANTI-AIR:</strong> Drag
+            or move mouse up/down to track flying drones; Sky Lance locks on and boosts your reach.
           </div>
           <div>
-            <strong style={{ color: '#8B5CF6' }}>DASH &amp; JUMP:</strong> Space / DASH dodges
-            bullets and restores Shield. Tab / JUMP (Arena 2+) leaps over floor beams and bots.
+            <strong style={{ color: '#8B5CF6' }}>DASH, JUMP &amp; QUAKE:</strong> Space / DASH dodges,
+            Tab / JUMP leaps hazards, and 100 kills charges Earthquake (E / QUAKE).
           </div>
         </div>
 

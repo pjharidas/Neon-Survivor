@@ -286,23 +286,26 @@ export class AudioManager {
         case 'pulse_fire': {
           const gt = event.gunType ?? 'pulse_rifle';
           if (gt === 'scatter_shotgun') {
-            if (this.canTrigger('pulse_fire_shotgun', 110)) {
-              this.playToneAt(0, 210, 68, 0.13, 'triangle', 0.12);
-              this.playNoiseBurst(0, 0.1, 'bandpass', 1450, 0.9, 0.11);
+            if (this.canTrigger('pulse_fire_shotgun', 100)) {
+              this.playToneAt(0, 195, 54, 0.14, 'triangle', 0.15);
+              this.playNoiseBurst(0, 0.09, 'bandpass', 1550, 0.85, 0.14);
+              this.playNoiseBurst(0, 0.014, 'highpass', 3400, 1.2, 0.09);
             }
           } else if (gt === 'neon_smg') {
-            if (this.canTrigger('pulse_fire_smg', 65)) {
-              this.playFilteredZap(1180, 460, 0.045, 0.055);
+            if (this.canTrigger('pulse_fire_smg', 60)) {
+              this.playToneAt(0, 260, 110, 0.04, 'triangle', 0.075);
+              this.playNoiseBurst(0, 0.018, 'bandpass', 2600, 1.3, 0.065);
             }
           } else if (gt === 'rail_cannon') {
-            if (this.canTrigger('pulse_fire_rail', 140)) {
-              this.playFilteredZap(1650, 220, 0.18, 0.14);
-              this.playNoiseBurst(0, 0.1, 'bandpass', 2400, 1.3, 0.1);
-              this.playToneAt(0, 190, 58, 0.18, 'triangle', 0.14);
+            if (this.canTrigger('pulse_fire_rail', 135)) {
+              this.playFilteredZap(1800, 210, 0.17, 0.15);
+              this.playNoiseBurst(0, 0.11, 'bandpass', 2400, 1.3, 0.12);
+              this.playToneAt(0, 185, 52, 0.18, 'triangle', 0.16);
             }
-          } else if (this.canTrigger('pulse_fire', 95)) {
-            this.playFilteredZap(920, 320, 0.075, 0.07);
-            this.playNoiseBurst(0, 0.035, 'highpass', 2400, 1.5, 0.03);
+          } else if (this.canTrigger('pulse_fire', 85)) {
+            this.playToneAt(0, 220, 82, 0.065, 'triangle', 0.1);
+            this.playNoiseBurst(0, 0.02, 'bandpass', 2300, 1.2, 0.085);
+            this.playFilteredZap(980, 360, 0.055, 0.055);
           }
           break;
         }
@@ -329,14 +332,15 @@ export class AudioManager {
           }
           break;
         case 'enemy_hit':
-          if (this.canTrigger('enemy_hit', 75)) {
+          if (this.canTrigger('enemy_hit', 65)) {
+            this.playToneAt(0, 2900, 2100, 0.022, 'sine', 0.058);
             this.playToneAt(
               0,
               event.isBoss ? 190 : 280,
               event.isBoss ? 115 : 165,
-              0.04,
+              0.035,
               'triangle',
-              event.isBoss ? 0.055 : 0.045
+              event.isBoss ? 0.055 : 0.042
             );
           }
           break;

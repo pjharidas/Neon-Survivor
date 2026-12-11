@@ -53,8 +53,10 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
       orbitHitCooldownTimer: 0
     });
 
+    // Aim camera east (+X) toward the enemy and pull manual trigger
+    sim.setCameraYawForTest(-Math.PI / 2);
     for (let i = 0; i < 8; i++) {
-      sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false });
+      sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false, fireHeld: true });
     }
 
     const playerBolts = sim.projectiles.filter((p) => p.fromPlayer);
@@ -343,21 +345,23 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
     sentry.maxHp = 300;
     const startHp = sentry.hp;
 
-    // Facing opposite direction (-X): auto-tracking Sky Lance & elevated Pulse Bolt still engage Sentry
-    sim.player.facingX = -1;
-    sim.player.facingZ = 0;
+    // Facing opposite direction (+X target while aiming west): Sky Lance auto-tracks, gun stays silent without trigger
+    sim.setCameraYawForTest(Math.PI / 2);
     sim.weapons.skyLance.unlocked = true;
     sim.weapons.skyLance.cooldownTimer = 0;
+    sim.weapons.pulseBolt.cooldownTimer = 0;
     const autoEvents = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
     expect(sim.weapons.skyLance.unlocked).toBe(true);
     expect(autoEvents.some((e) => e.type === 'sky_lance_fire')).toBe(true);
+    expect(autoEvents.some((e) => e.type === 'pulse_fire')).toBe(false);
     expect(sentry.hp).toBeLessThan(startHp);
 
-    // Facing toward Sentry (+X): Aim-Lock fires +40% bonus Sky Lance + elevated Pulse Bolts
+    // Aim toward Sentry (+X -> yaw -PI/2) and pull manual trigger -> elevated gun shots + Sky Lance Aim-Lock
     const midHp = sentry.hp;
+    sim.setCameraYawForTest(-Math.PI / 2);
     sim.weapons.skyLance.cooldownTimer = 0;
     sim.weapons.pulseBolt.cooldownTimer = 0;
-    const events = sim.step(0.02, { moveX: 1, moveZ: 0, dashPressed: false });
+    const events = sim.step(0.02, { moveX: 1, moveZ: 0, dashPressed: false, fireHeld: true });
     expect(events.some((e) => e.type === 'sky_lance_fire')).toBe(true);
     expect(events.some((e) => e.type === 'pulse_fire')).toBe(true);
     expect(sim.projectiles.some((p) => p.fromPlayer && p.hitsFlying)).toBe(true);

@@ -131,6 +131,7 @@ export class GameController {
         if (e.pointerType !== 'mouse') return;
         if (this.simulation.state !== 'PLAYING' || this.simulation.activeCutscene) return;
         if (isInteractiveTarget(e.target)) return;
+        this.input.setAimMode('web');
         if (e.button === 0) {
           this.input.setFireHeld(true);
           try {
@@ -143,15 +144,29 @@ export class GameController {
           } catch {
             // Pointer lock optional (e.g. headless or restricted embedded views)
           }
+        } else if (e.button === 2) {
+          this.input.setAimHeld(true);
         }
         lastMouseX = e.clientX;
         lastMouseY = e.clientY;
       };
       const onPointerUp = (e: PointerEvent): void => {
         if (e.pointerType !== 'mouse') return;
-        this.input.setFireHeld(false);
+        if (e.button === 2) {
+          this.input.setAimHeld(false);
+        } else if (e.button === 0) {
+          this.input.setFireHeld(false);
+        } else {
+          this.input.setFireHeld(false);
+          this.input.setAimHeld(false);
+        }
         lastMouseX = null;
         lastMouseY = null;
+      };
+      const onContextMenu = (e: MouseEvent): void => {
+        if (this.simulation.state === 'PLAYING' && !this.simulation.activeCutscene) {
+          e.preventDefault();
+        }
       };
       const onPointerMove = (e: PointerEvent): void => {
         if (e.pointerType !== 'mouse') return;
@@ -195,6 +210,7 @@ export class GameController {
         const safeDx = Math.abs(dx) < 120 ? dx : 0;
         const safeDy = Math.abs(dy) < 120 ? dy : 0;
         if (Math.abs(safeDx) > 0 || Math.abs(safeDy) > 0) {
+          this.input.setAimMode('web');
           this.input.addLookDelta(safeDx, safeDy);
         }
       };
@@ -209,11 +225,13 @@ export class GameController {
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointermove', onPointerMove);
       window.addEventListener('wheel', onWheel, { passive: true });
+      window.addEventListener('contextmenu', onContextMenu);
       this.pointerControlCleanup = () => {
         window.removeEventListener('pointerdown', onPointerDown);
         window.removeEventListener('pointerup', onPointerUp);
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('wheel', onWheel);
+        window.removeEventListener('contextmenu', onContextMenu);
       };
     }
 
@@ -372,8 +390,21 @@ export class GameController {
     this.input.triggerEarthquake();
   }
 
-  public addLookDelta(dx: number, dy = 0): void {
+  public addLookDelta(dx: number, dy = 0, fromTouch = false): void {
+    if (fromTouch) {
+      this.input.setAimMode('touch');
+    }
     this.input.addLookDelta(dx, dy);
+  }
+
+  public toggleAim(): void {
+    this.audio.unlock();
+    this.input.setAimMode('touch');
+    this.input.toggleAim();
+  }
+
+  public setAimHeld(active: boolean): void {
+    this.input.setAimHeld(active);
   }
 
   public selectGun(gun: GunType): void {
@@ -399,6 +430,7 @@ export class GameController {
   }
 
   public setFireHeld(active: boolean): void {
+    this.input.setAimMode('touch');
     this.input.setFireHeld(active);
   }
 

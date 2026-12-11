@@ -36,6 +36,7 @@ import { SeededRng, type RngSource } from '../core/rng';
 import { GameStateMachine } from '../core/stateMachine';
 import type {
   ActiveCutsceneView,
+  AimPlatformMode,
   ArenaId,
   ArenaInteractable,
   ArenaPickup,
@@ -382,8 +383,8 @@ export class GameSimulation {
 
     this.triggerCutsceneSequence(getArenaIntroSequence(arena.id));
 
-    // Immediate opening squad so combat engages within seconds
-    for (let i = 0; i < 4; i++) {
+    // Immediate opening pair so gunplay engages cleanly without clutter
+    for (let i = 0; i < 2; i++) {
       spawnEnemy(
         this.enemies,
         this.rng,
@@ -595,6 +596,8 @@ export class GameSimulation {
       lookDeltaX?: number;
       lookDeltaY?: number;
       fireHeld?: boolean;
+      aimHeld?: boolean;
+      aimMode?: AimPlatformMode;
       earthquakePressed?: boolean;
       birdEyePressed?: boolean;
       cycleGunDelta?: number;
@@ -634,8 +637,20 @@ export class GameSimulation {
     this.sectorElapsedSeconds += dt;
     this.updateTimers(dt, freezeUpgradeTimer);
 
+    const aimMode: AimPlatformMode = input.aimMode ?? 'web';
+    this.player.isAiming = Boolean(input.aimHeld);
+    const blendStep = Math.min(1, dt * 12);
+    this.player.aimBlend += ((this.player.isAiming ? 1 : 0) - this.player.aimBlend) * blendStep;
+
+    // Sightline target check for UI reticle lock & gentle mobile sticky-aim friction
+    this.player.targetInSight = this.checkTargetInSight(aimMode === 'touch' ? 0.93 : 0.965);
+
+    const adsSens = this.player.isAiming ? 0.62 : 1.0;
+    const stickyFriction = aimMode === 'touch' && this.player.targetInSight ? 0.72 : 1.0;
+    const lookMult = adsSens * stickyFriction;
+
     if (input.lookDeltaX && Math.abs(input.lookDeltaX) > 0.001) {
-      this.player.cameraYaw -= input.lookDeltaX * 0.0045;
+      this.player.cameraYaw -= input.lookDeltaX * 0.0045 * lookMult;
       this.player.facingX = -Math.sin(this.player.cameraYaw);
       this.player.facingZ = -Math.cos(this.player.cameraYaw);
       this.player.gunAimLockTimer = Math.max(this.player.gunAimLockTimer ?? 0, 0.25);
@@ -643,7 +658,7 @@ export class GameSimulation {
     if (input.lookDeltaY && Math.abs(input.lookDeltaY) > 0.001) {
       this.player.cameraPitch = Math.max(
         -0.42,
-        Math.min(0.88, this.player.cameraPitch + input.lookDeltaY * 0.0038)
+        Math.min(0.88, this.player.cameraPitch + input.lookDeltaY * 0.0038 * lookMult)
       );
     }
     if (input.cycleGunDelta && input.cycleGunDelta !== 0) {
@@ -883,6 +898,8 @@ export class GameSimulation {
       aimYaw: this.player.cameraYaw,
       aimPitch: this.player.cameraPitch,
       fireHeld: input.fireHeld,
+      aimMode,
+      isAiming: this.player.isAiming,
       events: this.events,
       rng: this.rng,
       nextId: () => this.nextEntityId++,
@@ -890,7 +907,11 @@ export class GameSimulation {
       onEnemyKilled: (enemy) => this.handleEnemyKilled(enemy),
       onBossDefeated: () => this.handleBossDefeated(onRunFinished),
       onBarrelDetonate: (barrel) => this.detonateBarrel(barrel),
-      onSupplyNodeTrigger: (node) => this.activateSupplyNode(node)
+      onSupplyNodeTrigger: (node) => this.activateSupplyNode(node),
+      onPlayerHitLanded: (isCrit) => {
+        this.player.hitMarkerTimer = 0.16;
+        this.player.hitMarkerCrit = isCrit;
+      }
     });
 
     if (this.fsm.state !== 'PLAYING') {
@@ -1089,6 +1110,11 @@ export class GameSimulation {
       activeWeapons,
       activeGun: this.weapons.pulseBolt.activeGun,
       unlockedGuns: [...this.weapons.pulseBolt.unlockedGuns],
+      isAiming: this.player.isAiming,
+      aimBloom: this.player.aimBloom,
+      targetInSight: this.player.targetInSight,
+      hitMarkerActive: this.player.hitMarkerTimer > 0,
+      hitMarkerCrit: this.player.hitMarkerCrit,
       weaponEvolutions: activeEvolutions,
       pendingChoices: [...this.pendingChoices],
       pendingLevelUps: this.pendingLevelUps,
@@ -1578,6 +1604,17 @@ export class GameSimulation {
     if ((this.player.gunAimLockTimer ?? 0) > 0) {
       this.player.gunAimLockTimer = Math.max(0, (this.player.gunAimLockTimer ?? 0) - dt);
     }
+    const recovery = GUN_DEFINITIONS[this.weapons.pulseBolt.activeGun].recoilRecovery;
+    const decay = Math.exp(-recovery * dt);
+    this.player.recoilPitchOffset *= decay;
+    this.player.recoilYawOffset *= decay;
+    this.player.aimBloom = Math.max(
+      0,
+      this.player.aimBloom - dt * (this.player.isAiming ? 2.4 : 1.7)
+    );
+    if (this.player.hitMarkerTimer > 0) {
+      this.player.hitMarkerTimer = Math.max(0, this.player.hitMarkerTimer - dt);
+    }
     if (this.player.birdEyeTimer > 0) {
       this.player.birdEyeTimer = Math.max(0, this.player.birdEyeTimer - dt);
       if (this.player.birdEyeTimer <= 0) {
@@ -1672,10 +1709,9 @@ export class GameSimulation {
     const nx = rawNx * cosY + rawNz * sinY;
     const nz = -rawNx * sinY + rawNz * cosY;
 
-    if (len > 0.05 && (p.gunAimLockTimer ?? 0) <= 0) {
-      p.facingX = nx;
-      p.facingZ = nz;
-    }
+    // Keep Kai locked to camera crosshair while strafing in 3rd-person action mode
+    p.facingX = -Math.sin(p.cameraYaw);
+    p.facingZ = -Math.cos(p.cameraYaw);
 
     if (input.dashPressed && p.dashCooldownTimer <= 0 && p.dashTimer <= 0) {
       p.dashTimer = PLAYER_CONFIG.dashDuration;
@@ -2426,6 +2462,14 @@ export class GameSimulation {
       cameraPitch: 0.24,
       gunRecoilTimer: 0,
       gunAimLockTimer: 0,
+      isAiming: false,
+      aimBlend: 0,
+      recoilPitchOffset: 0,
+      recoilYawOffset: 0,
+      aimBloom: 0,
+      hitMarkerTimer: 0,
+      hitMarkerCrit: false,
+      targetInSight: false,
       birdEyeTimer: 0,
       birdEyeDuration: PLAYER_CONFIG.birdEyeDurationSeconds,
       birdEyeCooldownTimer: 0,
@@ -2434,6 +2478,43 @@ export class GameSimulation {
       emergencyShieldAvailable: false,
       emergencyShieldUsed: false
     };
+  }
+
+  private checkTargetInSight(minDot: number): boolean {
+    const fx = -Math.sin(this.player.cameraYaw);
+    const fz = -Math.cos(this.player.cameraYaw);
+    const maxRange =
+      this.weapons.pulseBolt.range * GUN_DEFINITIONS[this.weapons.pulseBolt.activeGun].rangeMult + 2;
+
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (!e || e.hp <= 0) continue;
+      const dx = e.x - this.player.x;
+      const dz = e.z - this.player.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.2 && dist <= maxRange && (dx * fx + dz * fz) / dist >= minDot) {
+        return true;
+      }
+    }
+    if (this.boss && this.boss.active && this.boss.hp > 0) {
+      const dx = this.boss.x - this.player.x;
+      const dz = this.boss.z - this.player.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.2 && dist <= maxRange + this.boss.hitRadius && (dx * fx + dz * fz) / dist >= minDot) {
+        return true;
+      }
+    }
+    for (let i = 0; i < this.interactables.length; i++) {
+      const item = this.interactables[i];
+      if (!item || !item.active || item.kind !== 'plasma_barrel') continue;
+      const dx = item.x - this.player.x;
+      const dz = item.z - this.player.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.2 && dist <= maxRange && (dx * fx + dz * fz) / dist >= minDot) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private createInitialWeapons(): WeaponLoadoutState {

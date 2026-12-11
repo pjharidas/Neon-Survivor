@@ -1,3 +1,5 @@
+import type { AimPlatformMode } from '../core/types';
+
 export interface InputState {
   moveX: number;
   moveZ: number;
@@ -6,6 +8,8 @@ export interface InputState {
   lookDeltaX: number;
   lookDeltaY: number;
   fireHeld: boolean;
+  aimHeld: boolean;
+  aimMode: AimPlatformMode;
   earthquakePressed: boolean;
   birdEyePressed: boolean;
   cycleGunDelta: number;
@@ -29,6 +33,9 @@ export class InputManager {
   private lookDeltaAccumX = 0;
   private lookDeltaAccumY = 0;
   private fireActive = false;
+  private aimActive = false;
+  private aimToggled = false;
+  private aimModeState: AimPlatformMode = 'web';
   private cycleGunAccum = 0;
   private selectGunIdx: number | null = null;
   private pauseHandler: (() => void) | null = null;
@@ -108,6 +115,8 @@ export class InputManager {
     this.lookDeltaAccumX = 0;
     this.lookDeltaAccumY = 0;
     this.fireActive = false;
+    this.aimActive = false;
+    this.aimToggled = false;
     this.cycleGunAccum = 0;
     this.selectGunIdx = null;
     this.heldUpgradeSlot = null;
@@ -137,6 +146,8 @@ export class InputManager {
     this.lookDeltaAccumX = 0;
     this.lookDeltaAccumY = 0;
     this.fireActive = false;
+    this.aimActive = false;
+    this.aimToggled = false;
     this.cycleGunAccum = 0;
     this.selectGunIdx = null;
     this.heldUpgradeSlot = null;
@@ -225,6 +236,21 @@ export class InputManager {
     this.fireActive = active;
   }
 
+  public setAimHeld(active: boolean): void {
+    this.aimActive = active;
+    if (active) {
+      this.aimToggled = false;
+    }
+  }
+
+  public toggleAim(): void {
+    this.aimToggled = !this.aimToggled;
+  }
+
+  public setAimMode(mode: AimPlatformMode): void {
+    this.aimModeState = mode;
+  }
+
   public consumeInput(): InputState {
     let kx = 0;
     let kz = 0;
@@ -249,6 +275,8 @@ export class InputManager {
     const lookDeltaX = this.lookDeltaAccumX;
     const lookDeltaY = this.lookDeltaAccumY;
     const fireHeld = this.fireActive || this.pressedKeys.has('KeyF');
+    const aimHeld = this.aimActive || this.aimToggled || this.pressedKeys.has('KeyC');
+    const aimMode = this.aimModeState;
     const cycleGunDelta = this.cycleGunAccum;
     const selectGunIndex = this.selectGunIdx;
     this.dashQueued = false;
@@ -268,6 +296,8 @@ export class InputManager {
       lookDeltaX,
       lookDeltaY,
       fireHeld,
+      aimHeld,
+      aimMode,
       earthquakePressed,
       birdEyePressed,
       cycleGunDelta,

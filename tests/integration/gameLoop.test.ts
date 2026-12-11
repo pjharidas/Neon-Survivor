@@ -14,8 +14,8 @@ describe('Full Game Loop Integration', () => {
     sim.startNewRun(1111);
     sim.dismissCutscene();
     expect(sim.state).toBe('PLAYING');
-    // Immediate opening pack of 4 Scrappers, and 0 health drops at full HP
-    expect(sim.enemies.length).toBe(4);
+    // Immediate opening pack of 2 Scrappers, and 0 health drops at full HP
+    expect(sim.enemies.length).toBe(2);
     expect(sim.arenaPickups.filter((p) => p.kind === 'repair').length).toBe(0);
 
     for (let i = 0; i < 160; i++) {
@@ -38,7 +38,7 @@ describe('Full Game Loop Integration', () => {
     sim.dismissCutscene();
     expect(sim.elapsedSeconds).toBe(0);
     expect(sim.kills).toBe(0);
-    expect(sim.enemies.length).toBe(4);
+    expect(sim.enemies.length).toBe(2);
     expect(sim.projectiles.length).toBe(0);
     expect(sim.boss).toBeNull();
   });
@@ -127,8 +127,9 @@ describe('Full Game Loop Integration', () => {
     sim.weapons.pulseBolt.cooldownTimer = 0;
 
     let finishedVictory = false;
+    sim.setCameraYawForTest(0);
     for (let i = 0; i < 30; i++) {
-      sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false }, (summary) => {
+      sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false, fireHeld: true }, (summary) => {
         finishedVictory = summary.victory;
       });
       if (sim.state === 'RESULTS') break;

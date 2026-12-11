@@ -90,10 +90,11 @@ describe('Campaign Gauntlet Runner & Multi-Biome Arenas', () => {
     expect(sim.enemies.length + sim.kills).toBeGreaterThanOrEqual(preAmbushEnemies);
 
     // Continue running north until crossing bossTriggerZ -> seals Boss Chamber C
-    while ((sim.sectorPhase as string) !== 'boss_fight') {
+    for (let i = 0; i < 600 && (sim.sectorPhase as string) !== 'boss_fight'; i++) {
       sim.player.x = 0;
       sim.step(0.05, { moveX: 0, moveZ: -1, dashPressed: false });
       if (sim.activeCutscene) sim.dismissCutscene();
+      if (sim.pendingChoices.length > 0) sim.chooseUpgrade(0);
     }
 
     expect(sim.sectorPhase).toBe('boss_fight');

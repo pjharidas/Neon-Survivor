@@ -70,8 +70,9 @@ export const App: React.FC = () => {
           onJump={() => controller.triggerJump()}
           onBirdEye={() => controller.triggerBirdEye()}
           onEarthquake={() => controller.triggerEarthquake()}
-          onLookDrag={(dx, dy) => controller.addLookDelta(dx, dy)}
+          onLookDrag={(dx, dy) => controller.addLookDelta(dx, dy, true)}
           onTouchFire={(held) => controller.setFireHeld(held)}
+          onToggleAim={() => controller.toggleAim()}
           onSelectGun={(gun) => controller.selectGun(gun)}
         />
       )}

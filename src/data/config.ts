@@ -47,7 +47,7 @@ export const PLAYER_CONFIG = {
 
 export const SIMULATION_CONFIG = {
   maxDeltaSeconds: 0.05,
-  normalEnemyCap: 45,
+  normalEnemyCap: 18,
   hudSnapshotIntervalSeconds: 1 / 15,
   upgradeChoiceDurationSeconds: 5.0,
   upgradeHoldDurationSeconds: 0.55,

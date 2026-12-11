@@ -16,6 +16,7 @@ interface HudProps {
   onEarthquake?: () => void;
   onLookDrag?: (dx: number, dy: number) => void;
   onTouchFire?: (held: boolean) => void;
+  onToggleAim?: () => void;
   onSelectGun?: (gun: GunType) => void;
 }
 
@@ -30,6 +31,7 @@ export const Hud: React.FC<HudProps> = ({
   onEarthquake,
   onLookDrag,
   onTouchFire,
+  onToggleAim,
   onSelectGun
 }) => {
   const joyRef = useRef<HTMLDivElement | null>(null);
@@ -37,6 +39,9 @@ export const Hud: React.FC<HudProps> = ({
   const lookPointerId = useRef<number | null>(null);
   const lookLastX = useRef<number>(0);
   const lookLastY = useRef<number>(0);
+  const firePointerId = useRef<number | null>(null);
+  const fireLastX = useRef<number>(0);
+  const fireLastY = useRef<number>(0);
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const arenaDef = getArenaDefinition(snapshot.arenaId);
@@ -75,7 +80,27 @@ export const Hud: React.FC<HudProps> = ({
     <div className="hud-layer" data-testid="gameplay-hud">
       {!hideControls && (
         <>
-          <div className={`aim-reticle reticle-${snapshot.activeGun}`} aria-hidden="true" />
+          <div
+            className={`crosshair-wrap reticle-${snapshot.activeGun} ${
+              snapshot.isAiming ? 'ads' : ''
+            } ${snapshot.targetInSight ? 'target-locked' : ''}`}
+            style={{
+              '--bloom-px': `${Math.round(
+                (snapshot.isAiming ? 4 : 8) +
+                  Math.min(1.6, snapshot.aimBloom) * (snapshot.isAiming ? 8 : 14)
+              )}px`
+            } as React.CSSProperties}
+            aria-hidden="true"
+          >
+            <span className="crosshair-arm crosshair-arm-top" />
+            <span className="crosshair-arm crosshair-arm-right" />
+            <span className="crosshair-arm crosshair-arm-bottom" />
+            <span className="crosshair-arm crosshair-arm-left" />
+            <span className="crosshair-dot" />
+            {snapshot.hitMarkerActive && (
+              <span className={`crosshair-hitmarker ${snapshot.hitMarkerCrit ? 'crit' : ''}`} />
+            )}
+          </div>
           <div
             className="touch-look-zone"
             onPointerDown={(e) => {
@@ -83,7 +108,6 @@ export const Hud: React.FC<HudProps> = ({
               lookPointerId.current = e.pointerId;
               lookLastX.current = e.clientX;
               lookLastY.current = e.clientY;
-              onTouchFire?.(true);
             }}
             onPointerMove={(e) => {
               if (e.pointerType !== 'touch' || lookPointerId.current !== e.pointerId) return;
@@ -98,12 +122,10 @@ export const Hud: React.FC<HudProps> = ({
             onPointerUp={(e) => {
               if (lookPointerId.current === e.pointerId) {
                 lookPointerId.current = null;
-                onTouchFire?.(false);
               }
             }}
             onPointerCancel={() => {
               lookPointerId.current = null;
-              onTouchFire?.(false);
             }}
           />
         </>
@@ -534,18 +556,49 @@ export const Hud: React.FC<HudProps> = ({
 
             <button
               type="button"
+              data-testid="aim-button"
+              className={`aim-btn hud-interactive ${snapshot.isAiming ? 'active' : ''}`}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onToggleAim?.();
+              }}
+            >
+              <span>AIM</span>
+            </button>
+
+            <button
+              type="button"
               data-testid="fire-button"
               className="fire-btn hud-interactive"
               onPointerDown={(e) => {
                 e.preventDefault();
+                firePointerId.current = e.pointerId;
+                fireLastX.current = e.clientX;
+                fireLastY.current = e.clientY;
+                e.currentTarget.setPointerCapture(e.pointerId);
                 onTouchFire?.(true);
+              }}
+              onPointerMove={(e) => {
+                if (firePointerId.current !== e.pointerId) return;
+                const dx = e.clientX - fireLastX.current;
+                const dy = e.clientY - fireLastY.current;
+                fireLastX.current = e.clientX;
+                fireLastY.current = e.clientY;
+                if (Math.abs(dx) > 0.2 || Math.abs(dy) > 0.2) {
+                  onLookDrag?.(dx * 1.35, dy * 1.1);
+                }
               }}
               onPointerUp={(e) => {
                 e.preventDefault();
+                if (firePointerId.current === e.pointerId) {
+                  firePointerId.current = null;
+                }
                 onTouchFire?.(false);
               }}
-              onPointerLeave={() => onTouchFire?.(false)}
-              onPointerCancel={() => onTouchFire?.(false)}
+              onPointerCancel={() => {
+                firePointerId.current = null;
+                onTouchFire?.(false);
+              }}
             >
               <span>FIRE</span>
             </button>

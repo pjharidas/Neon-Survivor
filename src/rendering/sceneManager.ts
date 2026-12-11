@@ -449,13 +449,14 @@ export class SceneManager {
     }
 
     const alpha = 1 - Math.exp(-9.5 * Math.max(0.001, dt));
-    const yaw = state.player.cameraYaw ?? 0;
+    const yaw = (state.player.cameraYaw ?? 0) + (state.player.recoilYawOffset ?? 0);
     const fwdX = -Math.sin(yaw);
     const fwdZ = -Math.cos(yaw);
     const rightX = Math.cos(yaw);
     const rightZ = -Math.sin(yaw);
 
-    // 3-Second Bird's-Eye Sky Flyover vs Low-Angle Over-the-Shoulder Default Action Camera
+    // 3-Second Bird's-Eye Sky Flyover vs Low-Angle Over-the-Shoulder Action Camera (+ ADS Zoom)
+    const aimB = state.player.aimBlend ?? 0;
     const birdTimer = state.player.birdEyeTimer ?? 0;
     const birdDur = Math.max(0.1, state.player.birdEyeDuration || 3.0);
     const isBirdActive = birdTimer > 0;
@@ -469,17 +470,19 @@ export class SceneManager {
       swoopZ = (Math.cos(p * Math.PI * 1.15) - 1) * 4.5 * birdLift;
     }
 
-    const lookAhead = 4.0 * (1 - birdLift * 0.85);
+    const lookAhead = (4.0 + aimB * 2.2) * (1 - birdLift * 0.85);
     const focusX = state.player.x + fwdX * lookAhead;
     const focusZ = state.player.z + fwdZ * lookAhead;
     this.camTarget.x += (focusX - this.camTarget.x) * alpha;
     this.camTarget.z += (focusZ - this.camTarget.z) * alpha;
 
-    const pitch = state.player.cameraPitch ?? 0.24;
+    const pitch = (state.player.cameraPitch ?? 0.24) - (state.player.recoilPitchOffset ?? 0);
     const pitchRel = pitch - 0.24;
-    const shoulderDist = 8.4 * Math.cos(pitchRel * 0.55) + 14.0 * birdLift;
-    const shoulderHeight = Math.max(1.55, 5.2 + Math.sin(pitchRel) * 6.2) + 32.5 * birdLift;
-    const shoulderRight = 1.15 * (1 - birdLift) + swoopX;
+    const baseDist = 8.4 - 3.3 * aimB;
+    const baseHeight = 5.2 - 1.95 * aimB;
+    const shoulderDist = baseDist * Math.cos(pitchRel * 0.55) + 14.0 * birdLift;
+    const shoulderHeight = Math.max(1.55, baseHeight + Math.sin(pitchRel) * 6.2) + 32.5 * birdLift;
+    const shoulderRight = (1.15 + 0.23 * aimB) * (1 - birdLift) + swoopX;
     this.targetCamOffset.set(
       (-fwdX * shoulderDist + rightX * shoulderRight) * aspectZoom,
       shoulderHeight * aspectZoom,
@@ -488,11 +491,11 @@ export class SceneManager {
     const targetLookY =
       Math.max(0.35, 1.45 - Math.sin(pitchRel) * 4.8) * (1 - birdLift) + 0.3 * birdLift;
 
-    const camAlpha = 1 - Math.exp(-(isBirdActive ? 5.5 : 8.0) * Math.max(0.001, dt));
+    const camAlpha = 1 - Math.exp(-(isBirdActive ? 5.5 : 10.5) * Math.max(0.001, dt));
     this.camOffset.lerp(this.targetCamOffset, camAlpha);
     this.camLookY += (targetLookY - this.camLookY) * camAlpha;
 
-    const desiredFov = 42 + 12 * birdLift;
+    const desiredFov = 42 - 9 * aimB + 12 * birdLift;
     if (Math.abs(this.camera.fov - desiredFov) > 0.15) {
       this.camera.fov += (desiredFov - this.camera.fov) * Math.min(1, dt * 8);
       this.camera.updateProjectionMatrix();
@@ -609,9 +612,10 @@ export class SceneManager {
     if (this.playerVisual.gunSmgGroup) this.playerVisual.gunSmgGroup.visible = activeGun === 'neon_smg';
     if (this.playerVisual.gunRailGroup) this.playerVisual.gunRailGroup.visible = activeGun === 'rail_cannon';
 
+    const recPitch = player.recoilPitchOffset ?? 0;
     if (this.playerVisual.rightGunGroup) {
       this.playerVisual.rightGunGroup.position.z = 0.46 - recoilNorm * 0.14;
-      this.playerVisual.rightGunGroup.rotation.x = gunPitch * 0.55 - recoilNorm * 0.34;
+      this.playerVisual.rightGunGroup.rotation.x = gunPitch * 0.55 - recoilNorm * 0.38 - recPitch * 0.8;
     }
     if (this.playerVisual.railUpgradeGroup) {
       this.playerVisual.railUpgradeGroup.visible = hasRailBarrel && activeGun !== 'rail_cannon';
@@ -626,7 +630,7 @@ export class SceneManager {
     if (this.playerVisual.leftGunGroup) {
       this.playerVisual.leftGunGroup.visible = hasLeftGun;
       this.playerVisual.leftGunGroup.position.z = 0.42 - recoilNorm * 0.12;
-      this.playerVisual.leftGunGroup.rotation.x = gunPitch * 0.55 - recoilNorm * 0.28;
+      this.playerVisual.leftGunGroup.rotation.x = gunPitch * 0.55 - recoilNorm * 0.32 - recPitch * 0.7;
     }
     if (this.playerVisual.leftMuzzleFlashMesh) {
       this.playerVisual.leftMuzzleFlashMesh.visible = hasLeftGun && recoilNorm > 0.45;
