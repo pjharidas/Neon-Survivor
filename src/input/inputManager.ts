@@ -20,7 +20,15 @@ export class InputManager {
 
     if (code === 'Space') {
       this.dashQueued = true;
-    } else if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyJ') {
+    } else if (
+      code === 'Tab' ||
+      code === 'ShiftLeft' ||
+      code === 'ShiftRight' ||
+      code === 'KeyJ'
+    ) {
+      if (code === 'Tab') {
+        e.preventDefault();
+      }
       this.jumpQueued = true;
     } else if (code === 'Escape') {
       this.pauseHandler?.();

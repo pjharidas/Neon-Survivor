@@ -26,7 +26,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
           </div>
           <div>
             <strong style={{ color: '#8B5CF6' }}>JUMP & THRUSTERS:</strong> Unlocks at Level 3 (or
-            60s). Vault over small bots with Shift / JUMP; upgrade height to clear Bulwarks (never
+            60s). Vault over small bots with Tab / JUMP; upgrade height to clear Bulwarks (never
             high-flying Sentries).
           </div>
           <div>
