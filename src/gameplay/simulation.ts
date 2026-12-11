@@ -7,9 +7,16 @@ import {
 import { UPGRADE_MAP } from '../data/upgrades';
 import { WEAPON_DEFAULTS } from '../data/weapons';
 import type { WavePhase } from '../data/waves';
+import {
+  BOSS_SPAWN_BEAT,
+  RUN_START_BEAT,
+  getLevelStoryBeat,
+  type StoryCutsceneBeat
+} from '../data/story';
 import { SeededRng, type RngSource } from '../core/rng';
 import { GameStateMachine } from '../core/stateMachine';
 import type {
+  ActiveCutsceneView,
   ArenaPickup,
   ArenaPickupKind,
   BoostPad,
@@ -76,6 +83,7 @@ export class GameSimulation {
   public pendingChoices: UpgradeChoiceView[] = [];
   public upgradeChoiceTimer = 0;
   public runSummary: RunSummary | null = null;
+  private activeCutsceneState: { beat: StoryCutsceneBeat; remainingSeconds: number } | null = null;
 
   private lastPulseTargetId: number | null = null;
   private bossDefeated = false;
@@ -166,6 +174,7 @@ export class GameSimulation {
     this.alertBannerTimer = 0;
 
     this.fsm.transition('PLAYING');
+    this.triggerCutscene(RUN_START_BEAT);
 
     // Immediate opening squad so combat engages within seconds
     for (let i = 0; i < 4; i++) {
@@ -206,6 +215,7 @@ export class GameSimulation {
       this.pendingChoices = [];
       this.pendingLevelUps = 0;
       this.upgradeChoiceTimer = 0;
+      this.activeCutsceneState = null;
       this.alertBanner = null;
       this.fsm.transition('MAIN_MENU');
     }
@@ -248,6 +258,27 @@ export class GameSimulation {
     return true;
   }
 
+  public get activeCutscene(): ActiveCutsceneView | null {
+    if (!this.activeCutsceneState) return null;
+    const { beat, remainingSeconds } = this.activeCutsceneState;
+    return {
+      id: beat.id,
+      speaker: beat.speaker,
+      speakerName: beat.speakerName,
+      speakerRole: beat.speakerRole,
+      line: beat.line,
+      portraitPath: beat.portraitPath,
+      accent: beat.accent,
+      progress: 1 - Math.max(0, Math.min(1, remainingSeconds / Math.max(0.1, beat.durationSeconds))),
+      cameraZoom: beat.cameraZoom,
+      slowMoScale: beat.slowMoScale
+    };
+  }
+
+  public dismissCutscene(): void {
+    this.activeCutsceneState = null;
+  }
+
   public step(
     rawDt: number,
     input: { moveX: number; moveZ: number; dashPressed: boolean; jumpPressed?: boolean },
@@ -257,11 +288,22 @@ export class GameSimulation {
       return [];
     }
 
-    const dt = Math.min(SIMULATION_CONFIG.maxDeltaSeconds, Math.max(0, rawDt));
-    if (dt === 0) return [];
+    const realDt = Math.min(SIMULATION_CONFIG.maxDeltaSeconds, Math.max(0, rawDt));
+    if (realDt === 0) return [];
+
+    let dt = realDt;
+    let freezeUpgradeTimer = false;
+    if (this.activeCutsceneState) {
+      dt = realDt * this.activeCutsceneState.beat.slowMoScale;
+      freezeUpgradeTimer = this.activeCutsceneState.beat.slowMoScale < 0.8;
+      this.activeCutsceneState.remainingSeconds -= realDt;
+      if (this.activeCutsceneState.remainingSeconds <= 0) {
+        this.activeCutsceneState = null;
+      }
+    }
 
     this.elapsedSeconds += dt;
-    this.updateTimers(dt);
+    this.updateTimers(dt, freezeUpgradeTimer);
 
     if (
       !this.player.jumpUnlocked &&
@@ -363,6 +405,7 @@ export class GameSimulation {
     const xpResult = updateXpPickups(dt, this.player, this.xpFragments, this.events);
     if (xpResult.leveledUpCount > 0) {
       this.checkHeroEvolution();
+      this.triggerCutscene(getLevelStoryBeat(this.player.level, this.player.evolutionStage));
       this.pendingLevelUps += xpResult.leveledUpCount;
       if (this.pendingChoices.length === 0) {
         const choices = rollUpgradeChoices(
@@ -471,6 +514,7 @@ export class GameSimulation {
       upgradeDuration: SIMULATION_CONFIG.upgradeChoiceDurationSeconds,
       upgradeHoldSlot: null,
       upgradeHoldRatio: 0,
+      activeCutscene: this.activeCutscene,
       bossWarningActive: this.waveDirector.isWarningActive(this.elapsedSeconds),
       boss:
         this.boss && this.boss.active
@@ -526,6 +570,15 @@ export class GameSimulation {
     if (this.boss) return;
     this.boss = createReactorWarden();
     this.events.push({ type: 'boss_spawn', x: this.boss.x, z: this.boss.z });
+    this.triggerCutscene(BOSS_SPAWN_BEAT);
+  }
+
+  private triggerCutscene(beat: StoryCutsceneBeat): void {
+    this.activeCutsceneState = {
+      beat,
+      remainingSeconds: beat.durationSeconds
+    };
+    this.events.push({ type: 'story_cutscene', speaker: beat.speaker });
   }
 
   public flushEvents(): SimEvent[] {
@@ -535,7 +588,7 @@ export class GameSimulation {
     return copy;
   }
 
-  private updateTimers(dt: number): void {
+  private updateTimers(dt: number, freezeUpgradeTimer = false): void {
     // Passive Nano-Regenerator HP recovery over time
     if (this.player.hpRegenPerSec > 0 && this.player.hp > 0 && this.player.hp < this.player.maxHp) {
       this.player.hp = Math.min(
@@ -568,7 +621,7 @@ export class GameSimulation {
     if (this.player.boostTimer > 0) {
       this.player.boostTimer = Math.max(0, this.player.boostTimer - dt);
     }
-    if (this.pendingChoices.length > 0) {
+    if (this.pendingChoices.length > 0 && !freezeUpgradeTimer) {
       this.upgradeChoiceTimer = Math.max(0, this.upgradeChoiceTimer - dt);
       if (this.upgradeChoiceTimer <= 0) {
         this.pendingLevelUps = Math.max(0, this.pendingLevelUps - 1);

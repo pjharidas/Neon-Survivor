@@ -6,8 +6,9 @@ All in-game assets are original procedural 3D meshes, reusable Three.js material
 
 | Asset ID | Category | Path / Symbol | Method | Reference Inspiration | Pivot / Scale | License | Status |
 |---|---|---|---|---|---|---|---|
-| `arena-neon-foundry` | 3D Environment | `src/rendering/assets/arenaBuilder.ts` | Procedural Three.js + CanvasTexture | Refs #1, #2, #4 | `40×40`u bump-mapped floor, outer reactor ring + spokes, hologram perimeter ribbons, conduit pulses, illuminated skyline | Original Project Asset | Integrated |
+| `arena-neon-foundry` | 3D Environment | `src/rendering/assets/arenaBuilder.ts` | Procedural Three.js + CanvasTexture | Refs #1, #2, #4 | `40×40`u bump-mapped floor, outer reactor ring + spokes, hologram perimeter ribbons, conduit pulses, skyline recovery searchlights | Original Project Asset | Integrated |
 | `textures-procedural` | 2D Procedural Textures | `src/rendering/materials.ts` | Canvas2D -> THREE.CanvasTexture | Refs #2, #4 | `256×256` metallic panel diffuse/bump maps, `128×128` radial glow & skyline window maps | Original Project Asset | Integrated |
+| `portraits-story` | Offline Character Portraits | `public/assets/portraits/*.png` | Generated Original Art (`256×256` PNG) | Story & Soul | `kai-rookie.png`, `kai-awakened.png`, `warden-09.png` for menu motive, comms cutscenes & epilogues | Original Project Asset | Integrated |
 | `char-survivor` | 3D Character | `src/rendering/assets/characterMeshes.ts` | Procedural Three.js | Ref #5 | Humanized silver-white Hero evolving across 4 stages (Cute Rookie beanie/antenna -> Striker scarf -> Cyber Knight visor -> Apex Overlord wings & crown) | Original Project Asset | Integrated |
 | `enemy-scrapper` | 3D Enemy | `src/rendering/assets/characterMeshes.ts` | Procedural Three.js | Ref #3, #4 | Villainized obsidian predator: slanted brow, glaring crimson eyes, fangs, dorsal spines & scythe claws | Original Project Asset | Integrated |
 | `enemy-needle` | 3D Enemy | `src/rendering/assets/characterMeshes.ts` | Procedural Three.js | Ref #9 | Villainized cyber-wasp: crimson eyes, curved mandibles, jagged razor wings & scorpion stinger | Original Project Asset | Integrated |

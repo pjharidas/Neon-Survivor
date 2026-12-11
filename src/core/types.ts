@@ -11,6 +11,21 @@ export type GameState =
 
 export type EnemyArchetype = 'scrapper' | 'needle' | 'sentry' | 'bulwark';
 
+export type StorySpeaker = 'kai_rookie' | 'kai_awakened' | 'warden';
+
+export interface ActiveCutsceneView {
+  id: string;
+  speaker: StorySpeaker;
+  speakerName: string;
+  speakerRole: string;
+  line: string;
+  portraitPath: string;
+  accent: 'cyan' | 'magenta' | 'orange';
+  progress: number;
+  cameraZoom: number;
+  slowMoScale: number;
+}
+
 export type WeaponId = 'pulseBolt' | 'arcOrbit' | 'novaBurst' | 'skyLance';
 
 export type UpgradeRarity = 'common' | 'rare' | 'epic';
@@ -287,6 +302,7 @@ export type SimEvent =
   | { type: 'player_dash'; x: number; z: number }
   | { type: 'emergency_shield'; x: number; z: number }
   | { type: 'level_up'; level: number }
+  | { type: 'story_cutscene'; speaker: StorySpeaker }
   | { type: 'upgrade_box_appear'; level: number }
   | { type: 'upgrade_selected'; upgradeId: UpgradeId }
   | { type: 'hero_evolved'; stage: number; x: number; z: number }
@@ -368,6 +384,7 @@ export interface HudSnapshot {
   upgradeDuration: number;
   upgradeHoldSlot: number | null;
   upgradeHoldRatio: number;
+  activeCutscene: ActiveCutsceneView | null;
   bossWarningActive: boolean;
   boss: {
     active: boolean;

@@ -191,6 +191,9 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
     expect(sim.pendingChoices.length).toBe(3);
     expect(sim.upgradeChoiceTimer).toBeCloseTo(SIMULATION_CONFIG.upgradeChoiceDurationSeconds, 1);
+    expect(sim.activeCutscene?.id).toBe('level_2');
+    sim.dismissCutscene();
+    expect(sim.activeCutscene).toBeNull();
 
     let sawExpired = false;
     for (let i = 0; i < 110; i++) {
@@ -261,5 +264,19 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(sim.player.upgradesTaken).toBeGreaterThanOrEqual(4);
     expect(sim.player.evolutionStage).toBe(3);
     expect(stagesSeen.size).toBeGreaterThanOrEqual(1);
+  });
+
+  it('triggers run_start, level, and boss_spawn story cutscenes cleanly', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(1001)
+    });
+    sim.startNewRun(1001);
+    expect(sim.activeCutscene?.id).toBe('run_start');
+    sim.dismissCutscene();
+    expect(sim.activeCutscene).toBeNull();
+
+    sim.triggerBossSpawn();
+    expect(sim.activeCutscene?.id).toBe('boss_spawn');
+    expect(sim.activeCutscene?.speaker).toBe('warden');
   });
 });

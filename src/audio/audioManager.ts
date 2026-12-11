@@ -150,6 +150,13 @@ export class AudioManager {
           this.playChord([523.25, 659.25, 783.99, 1046.5], 0.24, 'triangle', 0.26);
           this.triggerHaptic(ImpactStyle.Medium);
           break;
+        case 'story_cutscene':
+          if (ev.speaker === 'warden') {
+            this.playArpeggio([148, 122, 136, 96], 0.065, 'sawtooth', 0.24);
+          } else {
+            this.playArpeggio([740, 880, 784, 988], 0.045, 'sine', 0.18);
+          }
+          break;
         case 'upgrade_box_appear':
           this.playArpeggio([587.33, 880, 1174.66, 1567.98], 0.055, 'triangle', 0.28);
           this.triggerHaptic(ImpactStyle.Light);

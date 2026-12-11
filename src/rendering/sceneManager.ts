@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PALETTE } from '../data/palette';
 import type {
+  ActiveCutsceneView,
   ArenaPickup,
   BoostPad,
   BossEntity,
@@ -30,6 +31,7 @@ export interface SceneRenderState {
   volatileExplosions: readonly VolatileExplosion[];
   boostPads: readonly BoostPad[];
   boss: BossEntity | null;
+  activeCutscene: ActiveCutsceneView | null;
   events: readonly SimEvent[];
 }
 
@@ -53,6 +55,7 @@ export class SceneManager {
 
   private readonly camTarget = new THREE.Vector3(0, 0.5, 0);
   private readonly camOffset = new THREE.Vector3(0, 24, 15);
+  private cutsceneZoomFactor = 1.0;
   private readonly projVec = new THREE.Vector3();
   private shakeTimer = 0;
   private shakeStrength = 0;
@@ -241,7 +244,7 @@ export class SceneManager {
   public renderFrame(state: SceneRenderState, dt: number): void {
     if (this.disposed) return;
 
-    this.arena.update(state.elapsedSeconds, this.quality);
+    this.arena.update(state.elapsedSeconds, this.quality, state.player.evolutionStage);
     this.arena.syncBoostPads(state.boostPads, state.elapsedSeconds);
     this.syncPlayer(state.player, state.elapsedSeconds, dt);
     this.syncEnemies(state.enemies, state.elapsedSeconds);
@@ -296,8 +299,21 @@ export class SceneManager {
     }
 
     const alpha = 1 - Math.exp(-8.5 * Math.max(0.001, dt));
-    this.camTarget.x += (state.player.x - this.camTarget.x) * alpha;
-    this.camTarget.z += (state.player.z - this.camTarget.z) * alpha;
+    const focusX =
+      state.activeCutscene?.id === 'boss_spawn' && state.boss
+        ? state.player.x * 0.45 + state.boss.x * 0.55
+        : state.player.x;
+    const focusZ =
+      state.activeCutscene?.id === 'boss_spawn' && state.boss
+        ? state.player.z * 0.45 + state.boss.z * 0.55
+        : state.player.z;
+    this.camTarget.x += (focusX - this.camTarget.x) * alpha;
+    this.camTarget.z += (focusZ - this.camTarget.z) * alpha;
+
+    const targetZoom = state.activeCutscene ? state.activeCutscene.cameraZoom : 1.0;
+    const zoomAlpha = 1 - Math.exp(-5.5 * Math.max(0.001, dt));
+    this.cutsceneZoomFactor += (targetZoom - this.cutsceneZoomFactor) * zoomAlpha;
+    const totalZoom = aspectZoom * this.cutsceneZoomFactor;
 
     let sx = 0;
     let sz = 0;
@@ -308,9 +324,9 @@ export class SceneManager {
     }
 
     this.camera.position.set(
-      this.camTarget.x + this.camOffset.x * aspectZoom + sx,
-      this.camTarget.y + this.camOffset.y * aspectZoom,
-      this.camTarget.z + this.camOffset.z * aspectZoom + sz
+      this.camTarget.x + this.camOffset.x * totalZoom + sx,
+      this.camTarget.y + this.camOffset.y * totalZoom,
+      this.camTarget.z + this.camOffset.z * totalZoom + sz
     );
     this.camera.lookAt(this.camTarget.x, 0.5, this.camTarget.z);
   }

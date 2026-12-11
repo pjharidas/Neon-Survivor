@@ -178,6 +178,11 @@ export class GameController {
     this.input.triggerJump();
   }
 
+  public dismissCutscene(): void {
+    this.simulation.dismissCutscene();
+    this.publishSnapshot();
+  }
+
   public updateSettings(partial: Partial<GameSettings>): void {
     const merged: GameSettings = {
       ...this.persistentData.settings,
@@ -265,6 +270,7 @@ export class GameController {
         volatileExplosions: this.simulation.volatileExplosions,
         boostPads: this.simulation.boostPads,
         boss: this.simulation.boss,
+        activeCutscene: this.simulation.activeCutscene,
         events: renderEvents
       },
       dt
@@ -287,7 +293,8 @@ export class GameController {
       (e) =>
         e.type === 'level_up' ||
         e.type === 'jump_unlocked' ||
-        e.type === 'upgrade_expired'
+        e.type === 'upgrade_expired' ||
+        e.type === 'story_cutscene'
     );
     if (
       prevState !== nextState ||

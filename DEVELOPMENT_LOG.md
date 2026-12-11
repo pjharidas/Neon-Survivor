@@ -44,3 +44,8 @@
 - **Villainized Enemies & Boss:** Rebuilt Scrappers (fangs, slanted brow, dorsal spines, scythe claws), Needles (mandibles, razor wings, scorpion stinger), Sentries (6-spike dread crown, glaring crimson eye, hanging talons), Bulwarks (curved demon horns, spiked shield, glaring skull-mask), and Reactor Warden (tyrant horns, crimson eyes, furnace jaw grille) in dark obsidian-crimson armor.
 - **Android APK Built:** Installed OpenJDK 21 via Homebrew (`openjdk@21`) and compiled signed debug APK (`android/app/build/outputs/apk/debug/app-debug.apk`, ~4.3 MB) via Gradle 8.14.
 
+## 2026-12-11 — Landscape Orientation, Sector 9 Story, Portraits & Level-Up Mini-Cutscenes
+- **Landscape Android & UI:** Switched Android manifest to `sensorLandscape` fullscreen, tuned camera framing for wide `844×390` phones, split Main Menu horizontally, and moved the Live Upgrade Dock to bottom-center between the thumb controls.
+- **Story & Motive (`src/data/story.ts`):** Gave the run personal stakes — courier Kai climbs the Neon Foundry with a stolen Spark Core to defeat rogue AI Warden-09 within 7 minutes before Lower Sector 9 & Mina lose backup power. Added 3 custom `256×256` character portraits (`kai-rookie.png`, `kai-awakened.png`, `warden-09.png`) to Main Menu, Comms Cutscenes, and Victory/Defeat Epilogues.
+- **Mini-Cutscenes & City Recovery:** Added slow-mo story mini-cutscenes at run start, level-ups/evolutions, and boss arrival with smooth 3D camera zoom, radio comms chirps, tap-to-skip, upgrade-timer freeze during slow-mo, and recovering Sector 9 skyline searchlights & window brightness as Kai evolves.
+

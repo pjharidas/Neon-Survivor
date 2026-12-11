@@ -7,7 +7,7 @@ import type { MaterialBank } from '../materials';
 
 export interface ArenaVisualHandle {
   group: THREE.Group;
-  update: (elapsedSeconds: number, quality: GraphicsQuality) => void;
+  update: (elapsedSeconds: number, quality: GraphicsQuality, evolutionStage?: number) => void;
   syncBoostPads: (pads: readonly BoostPad[], elapsedSeconds: number) => void;
   dispose: () => void;
 }
@@ -398,6 +398,32 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     }
   }
 
+  // 4 City Skyline Searchlight Beams rising from Lower Sector 9 as power recovers
+  const searchlightGeo = track(new THREE.CylinderGeometry(0.45, 2.2, 42, 6, 1, true));
+  const searchlightMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.primaryCyan,
+    transparent: true,
+    opacity: 0.04,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  extraMaterials.push(searchlightMat);
+  const searchlights: THREE.Mesh[] = [];
+  const slCoords: Array<[number, number, number]> = [
+    [-34, -28, 0.08],
+    [34, -26, -0.09],
+    [-36, 22, 0.07],
+    [36, 24, -0.07]
+  ];
+  for (const [sx, sz, tilt] of slCoords) {
+    const beam = new THREE.Mesh(searchlightGeo, searchlightMat);
+    beam.position.set(sx, 6, sz);
+    beam.rotation.z = tilt;
+    group.add(beam);
+    searchlights.push(beam);
+  }
+
   // 32 Subtle drifting neon dust motes (high quality mode)
   const moteGeo = track(new THREE.OctahedronGeometry(0.08, 0));
   const moteMatCyan = new THREE.MeshBasicMaterial({
@@ -433,12 +459,23 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
 
   return {
     group,
-    update: (elapsedSeconds: number, quality: GraphicsQuality) => {
+    update: (elapsedSeconds: number, quality: GraphicsQuality, evolutionStage = 0) => {
       const pulse = 1 + Math.sin(elapsedSeconds * 2.6) * 0.08;
       coreDisc.scale.set(pulse, 1, pulse);
       reactorGlow.scale.set(pulse * 1.06, pulse * 1.06, 1);
       innerRing.rotation.z = elapsedSeconds * 0.4;
       outerRing.rotation.z = -elapsedSeconds * 0.25;
+
+      // Environmental storytelling: Sector 9 skyline power recovers as Kai evolves
+      const recovery = Math.max(0, Math.min(3, evolutionStage)) / 3;
+      materials.skylineWindowMat.emissiveIntensity = 0.62 + recovery * 0.78;
+      searchlightMat.opacity = 0.03 + recovery * 0.14;
+      for (let i = 0; i < searchlights.length; i++) {
+        const b = searchlights[i];
+        if (b) {
+          b.rotation.x = Math.sin(elapsedSeconds * 0.45 + i * 1.6) * 0.12;
+        }
+      }
 
       for (const cp of conduitPulses) {
         const t = (elapsedSeconds * 0.45 + cp.phase) % 1;

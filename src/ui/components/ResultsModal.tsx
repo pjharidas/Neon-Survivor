@@ -1,5 +1,6 @@
 import React from 'react';
 import type { RunSummary } from '../../core/types';
+import { STORY_EPILOGUES } from '../../data/story';
 import { formatDuration } from './MainMenu';
 
 interface ResultsModalProps {
@@ -32,6 +33,35 @@ export const ResultsModal: React.FC<ResultsModalProps> = ({
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
             {summary.victory ? 'REACTOR WARDEN NEUTRALIZED' : 'SURVIVOR OFFLINE'}
+          </div>
+        </div>
+
+        <div
+          className="results-epilogue chamfer-sm"
+          style={{
+            borderColor: summary.victory
+              ? 'rgba(0, 240, 255, 0.45)'
+              : 'rgba(255, 43, 214, 0.45)'
+          }}
+        >
+          <img
+            src={
+              summary.victory
+                ? STORY_EPILOGUES.victory.portraitPath
+                : STORY_EPILOGUES.defeat.portraitPath
+            }
+            alt="Kai Epilogue"
+            className="results-epilogue-avatar"
+          />
+          <div className="results-epilogue-copy">
+            <span className="results-epilogue-speaker">
+              {summary.victory
+                ? STORY_EPILOGUES.victory.speakerName
+                : STORY_EPILOGUES.defeat.speakerName}
+            </span>
+            <span className="results-epilogue-quote">
+              {summary.victory ? STORY_EPILOGUES.victory.quote : STORY_EPILOGUES.defeat.quote}
+            </span>
           </div>
         </div>
 
@@ -118,7 +148,7 @@ export const ResultsModal: React.FC<ResultsModalProps> = ({
           </div>
         )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
+        <div className="results-actions">
           <button
             type="button"
             data-testid="play-again-button"

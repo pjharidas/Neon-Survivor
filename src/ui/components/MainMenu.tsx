@@ -1,5 +1,6 @@
 import React from 'react';
 import type { HudSnapshot } from '../../core/types';
+import { MENU_PREMISE, PORTRAIT_PATHS } from '../../data/story';
 import { NeonSurvivorLogo } from '../icons/GameIcons';
 
 interface MainMenuProps {
@@ -26,16 +27,16 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     <div className="main-menu-shell">
       <div className="main-menu-brand">
         <NeonSurvivorLogo />
-        <div
-          style={{
-            fontSize: 12,
-            letterSpacing: '0.2em',
-            color: 'var(--text-muted)',
-            textTransform: 'uppercase',
-            textAlign: 'center'
-          }}
-        >
-          THE NEON FOUNDRY // ARENA SURVIVAL
+        <div className="menu-story-pill chamfer-sm">
+          <img
+            src={PORTRAIT_PATHS.kai_rookie}
+            alt="Kai"
+            className="menu-story-avatar"
+          />
+          <div className="menu-story-copy">
+            <span className="menu-story-tag">KAI // LOWER SECTOR 9</span>
+            <span className="menu-story-text">{MENU_PREMISE}</span>
+          </div>
         </div>
       </div>
 

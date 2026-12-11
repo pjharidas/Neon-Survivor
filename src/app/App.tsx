@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { HudSnapshot } from '../core/types';
 import { GameController } from '../engine/gameController';
+import { CutsceneOverlay } from '../ui/components/CutsceneOverlay';
 import { Hud } from '../ui/components/Hud';
 import { HowToPlayModal } from '../ui/components/HowToPlayModal';
 import { LevelUpModal } from '../ui/components/LevelUpModal';
@@ -62,6 +63,14 @@ export const App: React.FC = () => {
           onJoystickMove={(x, z) => controller.setJoystickVector(x, z)}
           onDash={() => controller.triggerDash()}
           onJump={() => controller.triggerJump()}
+        />
+      )}
+
+      {snapshot.state === 'PLAYING' && snapshot.activeCutscene && (
+        <CutsceneOverlay
+          cutscene={snapshot.activeCutscene}
+          hasBossBar={Boolean(snapshot.boss && snapshot.boss.active)}
+          onDismiss={() => controller.dismissCutscene()}
         />
       )}
 
