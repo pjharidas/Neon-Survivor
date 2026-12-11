@@ -11,6 +11,7 @@ import type {
   VolatileExplosion,
   WeaponLoadoutState
 } from '../../core/types';
+import type { MaterialBank } from '../materials';
 import { BOSS_CONFIG } from '../../data/enemies';
 
 interface ParticleSlot {
@@ -42,6 +43,24 @@ interface BeamSlot {
   maxLife: number;
 }
 
+interface FlashSlot {
+  mesh: THREE.Mesh;
+  material: THREE.MeshBasicMaterial;
+  active: boolean;
+  life: number;
+  maxLife: number;
+  startScale: number;
+  endScale: number;
+}
+
+interface GhostSlot {
+  mesh: THREE.Mesh;
+  material: THREE.MeshBasicMaterial;
+  active: boolean;
+  life: number;
+  maxLife: number;
+}
+
 export class VfxPool {
   public readonly group = new THREE.Group();
 
@@ -54,6 +73,8 @@ export class VfxPool {
   private readonly telegraphLaneGeo: THREE.BufferGeometry;
   private readonly pickupCoreGeo: THREE.BufferGeometry;
   private readonly pickupRingGeo: THREE.BufferGeometry;
+  private readonly haloPlaneGeo: THREE.BufferGeometry;
+  private readonly ghostGeo: THREE.BufferGeometry;
 
   private readonly pulseBoltMat: THREE.MeshBasicMaterial;
   private readonly enemyBoltMat: THREE.MeshBasicMaterial;
@@ -89,6 +110,10 @@ export class VfxPool {
   private readonly skyLanceSightLine: THREE.Line;
   private readonly skyLanceBeamGeo: THREE.BufferGeometry;
   private readonly beams: BeamSlot[] = [];
+  private readonly flashes: FlashSlot[] = [];
+  private readonly ghosts: GhostSlot[] = [];
+  private readonly ghostTimer = { acc: 0 };
+  private readonly materials: MaterialBank;
   private readonly volatileVisuals = new Map<
     number,
     { group: THREE.Group; outerRing: THREE.Mesh; fillDisc: THREE.Mesh; fillMat: THREE.MeshBasicMaterial }
@@ -97,7 +122,8 @@ export class VfxPool {
 
   private quality: GraphicsQuality = 'high';
 
-  public constructor() {
+  public constructor(materials: MaterialBank) {
+    this.materials = materials;
     this.pulseBoltGeo = new THREE.OctahedronGeometry(0.26, 0);
     this.pulseBoltGeo.scale(0.68, 0.68, 2.2);
     this.enemyBoltGeo = new THREE.OctahedronGeometry(0.26, 0);
@@ -109,6 +135,8 @@ export class VfxPool {
     this.telegraphLaneGeo = new THREE.PlaneGeometry(1, 1);
     this.pickupCoreGeo = new THREE.OctahedronGeometry(0.38, 0);
     this.pickupRingGeo = new THREE.RingGeometry(0.58, 0.72, 16);
+    this.haloPlaneGeo = new THREE.PlaneGeometry(1, 1);
+    this.ghostGeo = new THREE.ConeGeometry(0.34, 1.35, 6);
 
     this.pulseBoltMat = new THREE.MeshBasicMaterial({ color: PALETTE.primaryCyan });
     this.enemyBoltMat = new THREE.MeshBasicMaterial({ color: PALETTE.dangerOrange });
@@ -164,6 +192,10 @@ export class VfxPool {
 
     for (let i = 0; i < 72; i++) {
       const m = new THREE.Mesh(this.pulseBoltGeo, this.pulseBoltMat);
+      const halo = new THREE.Mesh(this.haloPlaneGeo, this.materials.glowCyanMat);
+      halo.rotation.x = -Math.PI / 2;
+      halo.scale.set(1.5, 2.4, 1);
+      m.add(halo);
       m.visible = false;
       this.group.add(m);
       this.playerBolts.push(m);
@@ -171,6 +203,10 @@ export class VfxPool {
 
     for (let i = 0; i < 48; i++) {
       const m = new THREE.Mesh(this.enemyBoltGeo, this.enemyBoltMat);
+      const halo = new THREE.Mesh(this.haloPlaneGeo, this.materials.glowOrangeMat);
+      halo.rotation.x = -Math.PI / 2;
+      halo.scale.set(1.65, 1.65, 1);
+      m.add(halo);
       m.visible = false;
       this.group.add(m);
       this.enemyBolts.push(m);
@@ -178,6 +214,10 @@ export class VfxPool {
 
     for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(this.orbitBladeGeo, this.orbitBladeMat);
+      const halo = new THREE.Mesh(this.haloPlaneGeo, this.materials.glowCyanMat);
+      halo.rotation.x = -Math.PI / 2;
+      halo.scale.set(1.85, 1.35, 1);
+      m.add(halo);
       m.visible = false;
       this.group.add(m);
       this.orbitBlades.push(m);
@@ -311,6 +351,52 @@ export class VfxPool {
         maxLife: 0.22
       });
     }
+
+    const glowMap = this.materials.glowCyanMat.map;
+    for (let i = 0; i < 16; i++) {
+      const flashMat = new THREE.MeshBasicMaterial({
+        color: PALETTE.primaryCyan,
+        map: glowMap,
+        transparent: true,
+        opacity: 0.8,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const flashMesh = new THREE.Mesh(this.haloPlaneGeo, flashMat);
+      flashMesh.rotation.x = -Math.PI / 2;
+      flashMesh.visible = false;
+      this.group.add(flashMesh);
+      this.flashes.push({
+        mesh: flashMesh,
+        material: flashMat,
+        active: false,
+        life: 0,
+        maxLife: 0.2,
+        startScale: 1,
+        endScale: 3
+      });
+    }
+
+    for (let i = 0; i < 8; i++) {
+      const ghostMat = new THREE.MeshBasicMaterial({
+        color: PALETTE.primaryCyan,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const ghostMesh = new THREE.Mesh(this.ghostGeo, ghostMat);
+      ghostMesh.visible = false;
+      this.group.add(ghostMesh);
+      this.ghosts.push({
+        mesh: ghostMesh,
+        material: ghostMat,
+        active: false,
+        life: 0,
+        maxLife: 0.24
+      });
+    }
   }
 
   public setQuality(quality: GraphicsQuality): void {
@@ -348,6 +434,14 @@ export class VfxPool {
     for (const b of this.beams) {
       b.active = false;
       b.mesh.visible = false;
+    }
+    for (const f of this.flashes) {
+      f.active = false;
+      f.mesh.visible = false;
+    }
+    for (const g of this.ghosts) {
+      g.active = false;
+      g.mesh.visible = false;
     }
   }
 
@@ -421,13 +515,20 @@ export class VfxPool {
       this.playerOverdriveRing.visible = false;
     }
 
-    // Emit crisp cyan trail shards during Momentum Sprint (> 75%) or Boost Pad surge
+    // Emit crisp cyan trail shards & holographic afterimage ghosts during Dash / Boost / Sprint
     const speed = Math.hypot(player.vx, player.vz);
+    if (player.dashTimer > 0 || player.boostTimer > 0) {
+      this.ghostTimer.acc += 0.016;
+      if (this.ghostTimer.acc >= (player.dashTimer > 0 ? 0.032 : 0.065)) {
+        this.ghostTimer.acc = 0;
+        this.spawnGhost(player.x, player.y + 0.85, player.z, Math.atan2(player.facingX, player.facingZ));
+      }
+    }
     if (speed > 0.5 && (player.boostTimer > 0 || player.momentum > 0.75)) {
       this.sprintTrailTimer.acc += 0.016;
       if (this.sprintTrailTimer.acc >= (player.boostTimer > 0 ? 0.04 : 0.09)) {
         this.sprintTrailTimer.acc = 0;
-        this.spawnBurst(player.x, 0.35, player.z, 2, 1.8, 0.2, 'cyan');
+        this.spawnBurst(player.x, 0.35 + player.y, player.z, 2, 1.8, 0.2, 'cyan');
       }
     }
   }
@@ -654,12 +755,14 @@ export class VfxPool {
       switch (ev.type) {
         case 'enemy_hit':
           this.spawnBurst(ev.x, 0.75, ev.z, Math.round(4 * burstScale), 4.0, 0.22, 'cyan');
+          this.spawnFlash(ev.x, 0.14, ev.z, PALETTE.primaryCyan, 0.8, 2.1, 0.14);
           break;
         case 'enemy_spawn':
           this.spawnRing(ev.x, ev.z, PALETTE.secondaryMagenta, 0.35, 1.4, 0.32);
           break;
         case 'elite_spawn':
           this.spawnRing(ev.x, ev.z, PALETTE.dangerOrange, 0.5, 2.8, 0.45);
+          this.spawnFlash(ev.x, 0.16, ev.z, PALETTE.dangerOrange, 1.2, 4.2, 0.26);
           break;
         case 'enemy_death':
           this.spawnBurst(
@@ -671,17 +774,29 @@ export class VfxPool {
             0.36,
             ev.isElite ? 'orange' : 'magenta'
           );
+          this.spawnFlash(
+            ev.x,
+            0.16,
+            ev.z,
+            ev.isElite ? PALETTE.dangerOrange : PALETTE.secondaryMagenta,
+            0.9,
+            ev.isElite ? 3.8 : 2.4,
+            0.22
+          );
           break;
         case 'nova_burst':
           this.spawnRing(ev.x, ev.z, PALETTE.primaryCyan, 0.6, ev.radius, 0.28);
           this.spawnRing(ev.x, ev.z, PALETTE.secondaryMagenta, 0.3, ev.radius * 0.85, 0.34);
+          this.spawnFlash(ev.x, 0.16, ev.z, PALETTE.secondaryMagenta, 1.4, ev.radius * 1.9, 0.24);
           break;
         case 'dash_burst':
           this.spawnRing(ev.x, ev.z, PALETTE.primaryCyan, 0.4, ev.radius, 0.24);
+          this.spawnFlash(ev.x, 0.16, ev.z, PALETTE.primaryCyan, 1.0, ev.radius * 1.7, 0.2);
           break;
         case 'phase_dodge':
           this.spawnRing(ev.x, ev.z, PALETTE.xpTeal, 0.5, 2.8, 0.3);
           this.spawnBurst(ev.x, 0.8, ev.z, Math.round(10 * burstScale), 6.0, 0.3, 'cyan');
+          this.spawnFlash(ev.x, 0.18, ev.z, PALETTE.xpTeal, 1.2, 4.4, 0.24);
           break;
         case 'boost_pad_trigger':
           this.spawnRing(ev.x, ev.z, PALETTE.xpTeal, 0.6, 3.0, 0.32);
@@ -693,6 +808,7 @@ export class VfxPool {
           this.spawnBurst(ev.x, 0.9, ev.z, Math.round(20 * burstScale), 7.8, 0.48, 'orange');
           this.spawnRing(ev.x, ev.z, PALETTE.criticalRed, 0.6, ev.radius * 1.05, 0.35);
           this.spawnRing(ev.x, ev.z, PALETTE.dangerOrange, 0.3, ev.radius * 0.85, 0.42);
+          this.spawnFlash(ev.x, 0.2, ev.z, PALETTE.dangerOrange, 1.8, ev.radius * 2.2, 0.3);
           break;
         case 'pickup_collect':
           this.spawnRing(ev.x, ev.z, 0x34f59a, 0.4, 2.1, 0.28);
@@ -724,6 +840,7 @@ export class VfxPool {
           this.spawnBeam(ev.fromX, 1.15, ev.fromZ, ev.toX, ev.toY + 0.9, ev.toZ, PALETTE.primaryCyan);
           this.spawnBurst(ev.toX, ev.toY + 0.9, ev.toZ, Math.round(10 * burstScale), 5.6, 0.28, 'cyan');
           this.spawnRing(ev.toX, ev.toZ, PALETTE.secondaryMagenta, 0.4, 1.8, 0.26);
+          this.spawnFlash(ev.toX, ev.toY + 0.8, ev.toZ, PALETTE.primaryCyan, 1.0, 3.2, 0.2);
           break;
         case 'boss_defeat':
           this.spawnBurst(ev.x, 1.4, ev.z, Math.round(24 * burstScale), 8.5, 0.65, 'orange');
@@ -782,6 +899,73 @@ export class VfxPool {
       b.material.opacity = ratio * 0.95;
       b.mesh.scale.x = 0.6 + ratio * 0.6;
       b.mesh.scale.y = 0.6 + ratio * 0.6;
+    }
+
+    for (const f of this.flashes) {
+      if (!f.active) continue;
+      f.life -= dt;
+      if (f.life <= 0) {
+        f.active = false;
+        f.mesh.visible = false;
+        continue;
+      }
+      const t = 1 - f.life / f.maxLife;
+      const s = f.startScale + (f.endScale - f.startScale) * t;
+      f.mesh.scale.set(s, s, 1);
+      f.material.opacity = (1 - t) * 0.78;
+    }
+
+    for (const g of this.ghosts) {
+      if (!g.active) continue;
+      g.life -= dt;
+      if (g.life <= 0) {
+        g.active = false;
+        g.mesh.visible = false;
+        continue;
+      }
+      const ratio = g.life / g.maxLife;
+      g.material.opacity = ratio * 0.45;
+      g.mesh.scale.set(ratio, 1, ratio);
+    }
+  }
+
+  private spawnFlash(
+    x: number,
+    y: number,
+    z: number,
+    color: number,
+    startScale: number,
+    endScale: number,
+    duration: number
+  ): void {
+    for (const f of this.flashes) {
+      if (f.active) continue;
+      f.active = true;
+      f.life = duration;
+      f.maxLife = duration;
+      f.startScale = startScale;
+      f.endScale = endScale;
+      f.material.color.setHex(color);
+      f.material.opacity = 0.78;
+      f.mesh.position.set(x, y, z);
+      f.mesh.scale.set(startScale, startScale, 1);
+      f.mesh.visible = true;
+      break;
+    }
+  }
+
+  private spawnGhost(x: number, y: number, z: number, facingAngle: number): void {
+    for (const g of this.ghosts) {
+      if (g.active) continue;
+      g.active = true;
+      g.life = 0.24;
+      g.maxLife = 0.24;
+      g.material.opacity = 0.45;
+      g.mesh.position.set(x, y, z);
+      g.mesh.rotation.y = facingAngle;
+      g.mesh.scale.set(1, 1, 1);
+      g.mesh.visible = true;
+      break;
     }
   }
 
@@ -885,6 +1069,8 @@ export class VfxPool {
     this.telegraphLaneGeo.dispose();
     this.pickupCoreGeo.dispose();
     this.pickupRingGeo.dispose();
+    this.haloPlaneGeo.dispose();
+    this.ghostGeo.dispose();
     this.orbitGuideRing.geometry.dispose();
     this.playerShieldRing.geometry.dispose();
     this.playerOverdriveRing.geometry.dispose();
@@ -919,6 +1105,12 @@ export class VfxPool {
     this.skyLanceBeamGeo.dispose();
     for (const b of this.beams) {
       b.material.dispose();
+    }
+    for (const f of this.flashes) {
+      f.material.dispose();
+    }
+    for (const g of this.ghosts) {
+      g.material.dispose();
     }
   }
 }

@@ -24,7 +24,15 @@ interface DustMote {
 interface BoostPadVisual {
   group: THREE.Group;
   coreMesh: THREE.Mesh;
+  haloRing: THREE.Mesh;
   glowMesh: THREE.Mesh;
+}
+
+interface ConduitPulse {
+  mesh: THREE.Mesh;
+  axis: 'x' | 'z';
+  sign: 1 | -1;
+  phase: number;
 }
 
 export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandle {
@@ -78,6 +86,25 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     group.add(strip);
   }
 
+  // Traveling conduit pulse beads (gates -> central reactor)
+  const pulseBeadGeo = track(new THREE.BoxGeometry(0.28, 0.06, 0.62));
+  const conduitPulses: ConduitPulse[] = [];
+  const pulseConfigs: Array<{ axis: 'x' | 'z'; sign: 1 | -1; boss: boolean; phase: number }> = [
+    { axis: 'z', sign: -1, boss: true, phase: 0 },
+    { axis: 'z', sign: 1, boss: false, phase: 0.25 },
+    { axis: 'x', sign: -1, boss: false, phase: 0.5 },
+    { axis: 'x', sign: 1, boss: false, phase: 0.75 }
+  ];
+  for (const pc of pulseConfigs) {
+    const bead = new THREE.Mesh(
+      pulseBeadGeo,
+      pc.boss ? materials.orangeEmissive : materials.cyanEmissive
+    );
+    if (pc.axis === 'x') bead.rotation.y = Math.PI / 2;
+    group.add(bead);
+    conduitPulses.push({ mesh: bead, axis: pc.axis, sign: pc.sign, phase: pc.phase });
+  }
+
   // Center reactor landmark (flush/low-relief octagonal pad, non-blocking)
   const reactorGroup = new THREE.Group();
   const padGeo = track(new THREE.CylinderGeometry(3.4, 3.7, 0.08, 8));
@@ -86,18 +113,34 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   padMesh.receiveShadow = true;
   reactorGroup.add(padMesh);
 
+  const outerRingGeo = track(new THREE.RingGeometry(2.72, 2.98, 8));
+  const outerRing = new THREE.Mesh(outerRingGeo, materials.cyanEmissive);
+  outerRing.rotation.x = -Math.PI / 2;
+  outerRing.position.y = 0.092;
+  reactorGroup.add(outerRing);
+
   const innerRingGeo = track(new THREE.RingGeometry(1.75, 2.15, 8));
   const innerRing = new THREE.Mesh(innerRingGeo, materials.cyanSoftEmissive);
   innerRing.rotation.x = -Math.PI / 2;
-  innerRing.position.y = 0.095;
+  innerRing.position.y = 0.096;
   reactorGroup.add(innerRing);
+
+  // 8 radial cooling vent spokes on the octagonal reactor pad
+  const spokeGeo = track(new THREE.BoxGeometry(0.14, 0.03, 1.3));
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    const spoke = new THREE.Mesh(spokeGeo, materials.cyanSoftEmissive);
+    spoke.position.set(Math.sin(angle) * 2.55, 0.085, Math.cos(angle) * 2.55);
+    spoke.rotation.y = angle;
+    reactorGroup.add(spoke);
+  }
 
   const coreDiscGeo = track(new THREE.CylinderGeometry(0.95, 1.1, 0.11, 8));
   const coreDisc = new THREE.Mesh(coreDiscGeo, materials.cyanEmissive);
   coreDisc.position.y = 0.06;
   reactorGroup.add(coreDisc);
 
-  const reactorGlowGeo = track(new THREE.PlaneGeometry(7.2, 7.2));
+  const reactorGlowGeo = track(new THREE.PlaneGeometry(8.2, 8.2));
   const reactorGlow = new THREE.Mesh(reactorGlowGeo, materials.glowCyanMat);
   reactorGlow.rotation.x = -Math.PI / 2;
   reactorGlow.position.y = 0.11;
@@ -107,8 +150,9 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   // 4 Interactive Diagonal Boost Pads
   const boostPadVisuals: BoostPadVisual[] = [];
   const boostFrameGeo = track(new THREE.CylinderGeometry(1.35, 1.48, 0.07, 8));
-  const boostCoreGeo = track(new THREE.CylinderGeometry(0.86, 0.94, 0.09, 6));
-  const boostGlowGeo = track(new THREE.PlaneGeometry(3.6, 3.6));
+  const boostCoreGeo = track(new THREE.CylinderGeometry(0.82, 0.9, 0.09, 6));
+  const boostHaloGeo = track(new THREE.RingGeometry(1.06, 1.24, 6));
+  const boostGlowGeo = track(new THREE.PlaneGeometry(3.8, 3.8));
   const boostReadyMat = new THREE.MeshBasicMaterial({
     color: PALETTE.xpTeal,
     transparent: true,
@@ -133,27 +177,41 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     core.position.y = 0.05;
     padGrp.add(core);
 
+    const haloRing = new THREE.Mesh(boostHaloGeo, materials.cyanEmissive);
+    haloRing.rotation.x = -Math.PI / 2;
+    haloRing.position.y = 0.08;
+    padGrp.add(haloRing);
+
     const glow = new THREE.Mesh(boostGlowGeo, materials.glowTealMat);
     glow.rotation.x = -Math.PI / 2;
     glow.position.y = 0.09;
     padGrp.add(glow);
 
     group.add(padGrp);
-    boostPadVisuals.push({ group: padGrp, coreMesh: core, glowMesh: glow });
+    boostPadVisuals.push({ group: padGrp, coreMesh: core, haloRing, glowMesh: glow });
   }
 
-  // Continuous cyan safety perimeter curb + neon rail
+  // Continuous cyan safety perimeter curb + neon rail + holographic energy barrier
   const curbGeoH = track(new THREE.BoxGeometry(ARENA_CONFIG.size + 1.2, 0.55, 0.8));
   const railGeoH = track(new THREE.BoxGeometry(ARENA_CONFIG.size + 0.6, 0.14, 0.24));
+  const barrierGeoH = track(new THREE.PlaneGeometry(ARENA_CONFIG.size + 0.4, 0.52));
   const curbGeoV = track(new THREE.BoxGeometry(0.8, 0.55, ARENA_CONFIG.size + 1.2));
   const railGeoV = track(new THREE.BoxGeometry(0.24, 0.14, ARENA_CONFIG.size + 0.6));
+  const barrierGeoV = track(new THREE.PlaneGeometry(ARENA_CONFIG.size + 0.4, 0.52));
 
   const half = ARENA_CONFIG.halfExtent + 0.15;
-  const wallPositions: Array<{ geo: THREE.BufferGeometry; railGeo: THREE.BufferGeometry; x: number; z: number }> = [
-    { geo: curbGeoH, railGeo: railGeoH, x: 0, z: -half },
-    { geo: curbGeoH, railGeo: railGeoH, x: 0, z: half },
-    { geo: curbGeoV, railGeo: railGeoV, x: -half, z: 0 },
-    { geo: curbGeoV, railGeo: railGeoV, x: half, z: 0 }
+  const wallPositions: Array<{
+    geo: THREE.BufferGeometry;
+    railGeo: THREE.BufferGeometry;
+    barrierGeo: THREE.BufferGeometry;
+    barrierRotY: number;
+    x: number;
+    z: number;
+  }> = [
+    { geo: curbGeoH, railGeo: railGeoH, barrierGeo: barrierGeoH, barrierRotY: 0, x: 0, z: -half },
+    { geo: curbGeoH, railGeo: railGeoH, barrierGeo: barrierGeoH, barrierRotY: 0, x: 0, z: half },
+    { geo: curbGeoV, railGeo: railGeoV, barrierGeo: barrierGeoV, barrierRotY: Math.PI / 2, x: -half, z: 0 },
+    { geo: curbGeoV, railGeo: railGeoV, barrierGeo: barrierGeoV, barrierRotY: Math.PI / 2, x: half, z: 0 }
   ];
 
   for (const w of wallPositions) {
@@ -166,12 +224,19 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     const rail = new THREE.Mesh(w.railGeo, materials.cyanEmissive);
     rail.position.set(w.x, 0.58, w.z);
     group.add(rail);
+
+    const barrier = new THREE.Mesh(w.barrierGeo, materials.hologramBarrierMat);
+    barrier.position.set(w.x, 0.9, w.z);
+    barrier.rotation.y = w.barrierRotY;
+    group.add(barrier);
   }
 
-  // 4 Corner industrial pylons with restrained cyan/violet vertical strips + ground glow
+  // 4 Corner industrial pylons with restrained cyan/violet vertical strips, crowns & ground glows
   const pylonBodyGeo = track(new THREE.BoxGeometry(2.2, 4.4, 2.2));
   const pylonCapGeo = track(new THREE.CylinderGeometry(1.1, 1.5, 0.7, 4));
   const pylonStripGeo = track(new THREE.BoxGeometry(0.24, 3.2, 2.34));
+  const pylonCrownGeo = track(new THREE.TorusGeometry(1.35, 0.08, 4, 8));
+  const pylonGlowGeo = track(new THREE.PlaneGeometry(6.5, 6.5));
   const cornerDist = ARENA_CONFIG.halfExtent + 0.4;
 
   const corners: Array<[number, number]> = [
@@ -182,6 +247,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   ];
 
   corners.forEach(([cx, cz], idx) => {
+    const isCyan = idx % 2 === 0;
     const pylon = new THREE.Group();
     pylon.position.set(cx, 0, cz);
 
@@ -197,10 +263,26 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
 
     const strip = new THREE.Mesh(
       pylonStripGeo,
-      idx % 2 === 0 ? materials.cyanEmissive : materials.violetEmissive
+      isCyan ? materials.cyanEmissive : materials.violetEmissive
     );
     strip.position.y = 2.2;
     pylon.add(strip);
+
+    const crown = new THREE.Mesh(
+      pylonCrownGeo,
+      isCyan ? materials.cyanEmissive : materials.violetEmissive
+    );
+    crown.rotation.x = Math.PI / 2;
+    crown.position.y = 4.42;
+    pylon.add(crown);
+
+    const pGlow = new THREE.Mesh(
+      pylonGlowGeo,
+      isCyan ? materials.glowCyanMat : materials.glowVioletMat
+    );
+    pGlow.rotation.x = -Math.PI / 2;
+    pGlow.position.y = 0.08;
+    pylon.add(pGlow);
 
     group.add(pylon);
   });
@@ -261,10 +343,12 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     group.add(vent);
   }
 
-  // Distant low-poly cyberpunk skyline ring
+  // Distant low-poly cyberpunk skyline ring with glowing windows & antenna spires
   const rng = new SeededRng(42069);
   const towerGeo = track(new THREE.BoxGeometry(1, 1, 1));
   const trimGeo = track(new THREE.BoxGeometry(1, 1, 1));
+  const crownGeo = track(new THREE.BoxGeometry(0.68, 0.14, 0.68));
+  const spireGeo = track(new THREE.CylinderGeometry(0.05, 0.12, 3.2, 4));
   const buildingCount = 34;
 
   for (let i = 0; i < buildingCount; i++) {
@@ -274,7 +358,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     const depth = rng.range(3.2, 6.2);
     const height = rng.range(10, 26);
 
-    const tower = new THREE.Mesh(towerGeo, materials.skylineHull);
+    const tower = new THREE.Mesh(towerGeo, materials.skylineWindowMat);
     tower.scale.set(width, height, depth);
     tower.position.set(
       Math.cos(angle) * radius,
@@ -283,21 +367,34 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     );
     group.add(tower);
 
+    const matCycle =
+      i % 6 === 0
+        ? materials.magentaEmissive
+        : i % 4 === 0
+          ? materials.orangeEmissive
+          : materials.cyanSoftEmissive;
+
     if (i % 2 === 0) {
-      const matCycle =
-        i % 6 === 0
-          ? materials.magentaEmissive
-          : i % 4 === 0
-            ? materials.orangeEmissive
-            : materials.cyanSoftEmissive;
       const trim = new THREE.Mesh(trimGeo, matCycle);
-      trim.scale.set(width * 0.14, height * 0.65, depth + 0.12);
+      trim.scale.set(width * 0.14, height * 0.65, depth + 0.14);
       trim.position.set(
         tower.position.x,
         tower.position.y + height * 0.1,
         tower.position.z
       );
       group.add(trim);
+    }
+
+    if (i % 3 === 0) {
+      const topY = tower.position.y + height * 0.5;
+      const crown = new THREE.Mesh(crownGeo, materials.skylineHull);
+      crown.scale.set(width, 1, depth);
+      crown.position.set(tower.position.x, topY + 0.35, tower.position.z);
+      group.add(crown);
+
+      const spire = new THREE.Mesh(spireGeo, matCycle);
+      spire.position.set(tower.position.x, topY + 2.0, tower.position.z);
+      group.add(spire);
     }
   }
 
@@ -339,8 +436,19 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     update: (elapsedSeconds: number, quality: GraphicsQuality) => {
       const pulse = 1 + Math.sin(elapsedSeconds * 2.6) * 0.08;
       coreDisc.scale.set(pulse, 1, pulse);
-      reactorGlow.scale.set(pulse * 1.04, pulse * 1.04, 1);
-      innerRing.rotation.z = elapsedSeconds * 0.35;
+      reactorGlow.scale.set(pulse * 1.06, pulse * 1.06, 1);
+      innerRing.rotation.z = elapsedSeconds * 0.4;
+      outerRing.rotation.z = -elapsedSeconds * 0.25;
+
+      for (const cp of conduitPulses) {
+        const t = (elapsedSeconds * 0.45 + cp.phase) % 1;
+        const coord = (16.0 - t * 11.2) * cp.sign;
+        if (cp.axis === 'z') {
+          cp.mesh.position.set(0, 0.045, coord);
+        } else {
+          cp.mesh.position.set(coord, 0.045, 0);
+        }
+      }
 
       dustGroup.visible = quality === 'high';
       if (dustGroup.visible) {
@@ -362,10 +470,12 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
         vis.group.visible = true;
         const ready = pad.cooldownTimer <= 0;
         vis.coreMesh.material = ready ? boostReadyMat : boostCooldownMat;
+        vis.haloRing.visible = ready;
         vis.glowMesh.visible = ready;
         if (ready) {
           const s = 1 + Math.sin(elapsedSeconds * 5 + i) * 0.1;
           vis.coreMesh.rotation.y = elapsedSeconds * 1.8;
+          vis.haloRing.rotation.z = -elapsedSeconds * 1.2;
           vis.glowMesh.scale.set(s, s, 1);
         }
       }

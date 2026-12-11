@@ -39,6 +39,8 @@ export class SceneManager {
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly dirLight: THREE.DirectionalLight;
+  private readonly playerLight: THREE.PointLight;
+  private readonly envRenderTarget: THREE.WebGLRenderTarget | null = null;
   private readonly materials: MaterialBank;
   private readonly arena: ArenaVisualHandle;
   private readonly meshFactory: CharacterMeshFactory;
@@ -46,7 +48,7 @@ export class SceneManager {
 
   private readonly playerVisual: AnimatedEntityMesh;
   private readonly enemyVisuals = new Map<number, AnimatedEntityMesh>();
-  private readonly xpVisuals = new Map<number, THREE.Mesh>();
+  private readonly xpVisuals = new Map<number, THREE.Object3D>();
   private bossVisual: AnimatedEntityMesh | null = null;
 
   private readonly camTarget = new THREE.Vector3(0, 0.5, 0);
@@ -78,14 +80,14 @@ export class SceneManager {
 
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 160);
 
-    // Mobile-friendly lighting rig: ambient + hemisphere + 1 key directional
-    const ambient = new THREE.AmbientLight(0x28385c, 0.65);
+    // Mobile-friendly lighting rig: ambient + hemisphere + key directional + magenta rim + player cyan glow
+    const ambient = new THREE.AmbientLight(0x28385c, 0.58);
     this.scene.add(ambient);
 
-    const hemi = new THREE.HemisphereLight(PALETTE.skyHemi, PALETTE.groundHemi, 1.45);
+    const hemi = new THREE.HemisphereLight(PALETTE.skyHemi, PALETTE.groundHemi, 1.35);
     this.scene.add(hemi);
 
-    this.dirLight = new THREE.DirectionalLight(PALETTE.dirLight, 1.35);
+    this.dirLight = new THREE.DirectionalLight(PALETTE.dirLight, 1.32);
     this.dirLight.position.set(14, 28, 12);
     this.dirLight.castShadow = quality === 'high';
     this.dirLight.shadow.mapSize.set(1024, 1024);
@@ -98,6 +100,20 @@ export class SceneManager {
     this.dirLight.shadow.camera.bottom = -d;
     this.scene.add(this.dirLight);
 
+    const rimLight = new THREE.DirectionalLight(0xb967ff, 0.95);
+    rimLight.position.set(-18, 16, -16);
+    this.scene.add(rimLight);
+
+    this.playerLight = new THREE.PointLight(PALETTE.primaryCyan, 3.4, 10.5, 2.0);
+    this.playerLight.position.set(0, 2.1, 3.2);
+    this.playerLight.visible = quality === 'high';
+    this.scene.add(this.playerLight);
+
+    this.envRenderTarget = this.buildProceduralEnvironment();
+    if (this.envRenderTarget && quality === 'high') {
+      this.scene.environment = this.envRenderTarget.texture;
+    }
+
     this.materials = createMaterialBank();
     this.arena = buildNeonFoundryArena(this.materials);
     this.scene.add(this.arena.group);
@@ -106,12 +122,50 @@ export class SceneManager {
     this.playerVisual = this.meshFactory.createPlayer();
     this.scene.add(this.playerVisual.group);
 
-    this.vfx = new VfxPool();
+    this.vfx = new VfxPool(this.materials);
     this.vfx.setQuality(quality);
     this.scene.add(this.vfx.group);
 
     this.resize();
     window.addEventListener('resize', this.resize);
+  }
+
+  private buildProceduralEnvironment(): THREE.WebGLRenderTarget | null {
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(PALETTE.abyssVoid);
+
+      const panelGeo = new THREE.PlaneGeometry(14, 6);
+      const cyanPanelMat = new THREE.MeshBasicMaterial({ color: 0x00b8d4, side: THREE.DoubleSide });
+      const magentaPanelMat = new THREE.MeshBasicMaterial({ color: 0xb81d98, side: THREE.DoubleSide });
+      const violetPanelMat = new THREE.MeshBasicMaterial({ color: 0x6741d9, side: THREE.DoubleSide });
+
+      const topCyan = new THREE.Mesh(panelGeo, cyanPanelMat);
+      topCyan.position.set(0, 12, -10);
+      topCyan.lookAt(0, 0, 0);
+      envScene.add(topCyan);
+
+      const leftMagenta = new THREE.Mesh(panelGeo, magentaPanelMat);
+      leftMagenta.position.set(-12, 8, 2);
+      leftMagenta.lookAt(0, 0, 0);
+      envScene.add(leftMagenta);
+
+      const rightViolet = new THREE.Mesh(panelGeo, violetPanelMat);
+      rightViolet.position.set(12, 8, 6);
+      rightViolet.lookAt(0, 0, 0);
+      envScene.add(rightViolet);
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      panelGeo.dispose();
+      cyanPanelMat.dispose();
+      magentaPanelMat.dispose();
+      violetPanelMat.dispose();
+      pmrem.dispose();
+      return rt;
+    } catch {
+      return null;
+    }
   }
 
   public static isWebGLAvailable(): boolean {
@@ -130,6 +184,9 @@ export class SceneManager {
     this.quality = quality;
     this.renderer.shadowMap.enabled = quality === 'high';
     this.dirLight.castShadow = quality === 'high';
+    this.playerLight.visible = quality === 'high';
+    this.scene.environment =
+      quality === 'high' && this.envRenderTarget ? this.envRenderTarget.texture : null;
     this.vfx.setQuality(quality);
     this.resize();
   }
@@ -275,11 +332,30 @@ export class SceneManager {
 
     const totalY = player.y + bob;
     this.playerVisual.group.position.set(player.x, totalY, player.z);
+    this.playerVisual.group.rotation.x =
+      player.dashTimer > 0
+        ? 0.24
+        : player.y > 0.1
+          ? -Math.min(0.18, Math.max(-0.14, player.vy * 0.02))
+          : Math.min(0.14, speed * 0.022);
+    if (this.playerVisual.thrusterMesh) {
+      const surge =
+        player.dashTimer > 0 || player.boostTimer > 0 || player.y > 0.1
+          ? 1.65
+          : speed > 0.3
+            ? 1.15 + Math.sin(elapsed * 18) * 0.12
+            : 0.78;
+      this.playerVisual.thrusterMesh.scale.set(1, surge, 1);
+    }
     if (this.playerVisual.groundGlow) {
       this.playerVisual.groundGlow.position.y = 0.03 - totalY;
       const gScale = Math.max(1.05, 2.0 - player.y * 0.22);
       this.playerVisual.groundGlow.scale.set(gScale, gScale, 1);
     }
+
+    this.playerLight.position.set(player.x, totalY + 2.0, player.z);
+    this.playerLight.intensity =
+      player.dashTimer > 0 || player.overdriveTimer > 0 || player.boostTimer > 0 ? 4.8 : 3.4;
 
     const flash = player.hitFlashTimer > 0;
     this.applyHitFlash(this.playerVisual, flash);
@@ -311,9 +387,14 @@ export class SceneManager {
         vis.groundGlow.position.y = (0.04 - totalY) / scale;
       }
 
-      if (enemy.archetype === 'sentry' && vis.coreMesh) {
-        vis.coreMesh.material =
-          enemy.windupTimer > 0 ? this.materials.orangeEmissive : this.materials.magentaEmissive;
+      if (enemy.archetype === 'sentry') {
+        if (vis.coreMesh) {
+          vis.coreMesh.material =
+            enemy.windupTimer > 0 ? this.materials.orangeEmissive : this.materials.magentaEmissive;
+        }
+        if (vis.spinMesh) {
+          vis.spinMesh.rotation.z = elapsed * 2.2 + enemy.phaseOffset;
+        }
       }
 
       if (enemy.archetype === 'scrapper' && vis.leftLimb && vis.rightLimb) {
@@ -358,6 +439,9 @@ export class SceneManager {
       this.bossVisual.coreMesh.rotation.y = elapsed * 3.5;
       this.bossVisual.coreMesh.material =
         boss.phaseState === 'WINDUP' ? this.materials.redEmissive : this.materials.orangeEmissive;
+    }
+    if (this.bossVisual.spinMesh) {
+      this.bossVisual.spinMesh.rotation.z = -elapsed * 1.8;
     }
 
     this.applyHitFlash(this.bossVisual, boss.hitFlashTimer > 0);
@@ -407,6 +491,7 @@ export class SceneManager {
     this.meshFactory.dispose();
     this.vfx.dispose();
     this.materials.dispose();
+    this.envRenderTarget?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
