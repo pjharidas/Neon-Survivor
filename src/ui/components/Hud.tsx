@@ -321,7 +321,7 @@ export const Hud: React.FC<HudProps> = ({
               maxWidth: 330
             }}
           >
-            GRAB CYAN XP TO UNLOCK UPGRADES · COLLECT GREEN HEALTH PODS BEFORE ENEMY FIRE DESTROYS THEM
+            GRAB CYAN XP TO LEVEL UP · HEALTH PODS DROP WHEN HP DEPLETES — WATCH FOR ENEMY FIRE
           </div>
         )}
 

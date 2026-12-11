@@ -13,9 +13,9 @@ describe('Full Game Loop Integration', () => {
 
     sim.startNewRun(1111);
     expect(sim.state).toBe('PLAYING');
-    // Immediate opening pack of 4 Scrappers and 3 scattered health drops
+    // Immediate opening pack of 4 Scrappers, and 0 health drops at full HP
     expect(sim.enemies.length).toBe(4);
-    expect(sim.arenaPickups.filter((p) => p.kind === 'repair').length).toBe(3);
+    expect(sim.arenaPickups.filter((p) => p.kind === 'repair').length).toBe(0);
 
     for (let i = 0; i < 160; i++) {
       sim.step(0.05, { moveX: 1, moveZ: -1, dashPressed: false });
@@ -41,15 +41,15 @@ describe('Full Game Loop Integration', () => {
     expect(sim.boss).toBeNull();
   });
 
-  it('triggers Overdrive on 15 kills and spawns an Elite every 18 kills', () => {
+  it('triggers Overdrive on 20 kills and spawns an Elite every 18 kills', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(2525)
     });
     sim.startNewRun(2525);
     sim.enemies = [];
 
-    // Spawn 18 weak enemies clustered in Nova Burst range and detonate
-    for (let i = 0; i < 18; i++) {
+    // Spawn 20 weak enemies clustered in Nova Burst range and detonate
+    for (let i = 0; i < 20; i++) {
       sim.enemies.push({
         id: 500 + i,
         archetype: 'scrapper',
@@ -84,7 +84,7 @@ describe('Full Game Loop Integration', () => {
     sim.weapons.novaBurst.cooldownTimer = 0;
     const events = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
 
-    expect(sim.kills).toBe(18);
+    expect(sim.kills).toBe(20);
     expect(sim.player.overdriveTimer).toBeGreaterThan(0);
     expect(events.some((e) => e.type === 'combo_overdrive')).toBe(true);
     expect(events.some((e) => e.type === 'elite_spawn')).toBe(true);

@@ -13,14 +13,14 @@
 
 ## Player Baseline (`src/data/config.ts`)
 - **Max Health:** 100
-- **Aegis Energy Shield:** 25 base max shield; absorbs hits before HP and recharges automatically over time (`6.0/s` after `4.0s` delay)
+- **Aegis Energy Shield:** 15 base max shield; absorbs hits before HP and recharges automatically over time (`4.5/s` after `5.0s` delay)
 - **Move Speed:** 5.4 u/s
 - **Base Damage Multiplier:** 1.0 | **Crit Chance:** 15% (`1.75×` damage)
 - **Pickup / Magnet Radius:** 2.0 u
 - **Dash:** 1.5 s cooldown, 0.2 s duration, 16.5 u/s burst speed, invulnerable + radial kinetic shockwave
 - **Hit Invulnerability:** 0.45 s after taking damage
 - **Starting Weapon:** Pulse Bolt (Level 1)
-- **Scattered Arena Drops & Elites:** 3 initial scattered **Health Pods** (`+25 HP` & `+5 Max HP`) + periodic spawns; **hostile enemy/boss bullets destroy scattered drops on impact**. Kill streaks trigger **Overdrive** (`+35%` fire rate every 15 kills), and **Elites** spawn every 18 kills dropping XP + Magnet/Overdrive/Health pickups.
+- **Conditional Health Pods & Elites:** **Health Pods** (`+25 HP` & `+5 Max HP`) deploy across the arena only when HP drops `<= 75%` (max 2 on map, 18s respawn cooldown); **hostile enemy/boss bullets destroy scattered drops on impact**. Kill streaks trigger **Overdrive** (`+35%` fire rate every 20 kills), and **Elites** spawn every 18 kills dropping XP + Magnet/Overdrive pickups.
 
 ## Enemy Roster (`src/data/enemies.ts`)
 | Archetype | Unlock Time | HP | Speed | Contact / Attack Damage | Behaviour |

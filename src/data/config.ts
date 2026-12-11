@@ -8,9 +8,9 @@ export const ARENA_CONFIG = {
 
 export const PLAYER_CONFIG = {
   maxHp: 100,
-  baseMaxShield: 25,
-  baseShieldRechargeRate: 6.0,
-  baseShieldRechargeDelay: 4.0,
+  baseMaxShield: 15,
+  baseShieldRechargeRate: 4.5,
+  baseShieldRechargeDelay: 5.0,
   moveSpeed: 5.4,
   hitRadius: 0.55,
   pickupRadius: 2.0,
@@ -34,15 +34,16 @@ export const SIMULATION_CONFIG = {
   bossSpawnTimeSeconds: 420,
   targetRunSeconds: 480,
   comboDecaySeconds: 3.5,
-  overdriveKillInterval: 15,
-  overdriveDurationSeconds: 4.5,
+  overdriveKillInterval: 20,
+  overdriveDurationSeconds: 4.0,
   overdriveAttackRateMultiplier: 1.35,
   eliteKillInterval: 18,
   periodicPickupIntervalSeconds: 40,
   pickupLifetimeSeconds: 28,
-  initialHealthDropCount: 3,
-  maxHealthDropsOnMap: 4,
-  healthDropRespawnSeconds: 20
+  initialHealthDropCount: 0,
+  maxHealthDropsOnMap: 2,
+  healthDropRespawnSeconds: 18,
+  healthDropHpThresholdRatio: 0.75
 } as const;
 
 export const SCORE_CONFIG = {

@@ -31,8 +31,8 @@ export const DEFAULT_WAVE_SCHEDULE: readonly WavePhase[] = [
     endSeconds: 85,
     spawnInterval: 0.95,
     batchSize: 2,
-    hpScale: 1.05,
-    damageScale: 1.0,
+    hpScale: 1.15,
+    damageScale: 1.05,
     weights: { scrapper: 0.68, needle: 0.32 }
   },
   {
@@ -42,8 +42,8 @@ export const DEFAULT_WAVE_SCHEDULE: readonly WavePhase[] = [
     endSeconds: 145,
     spawnInterval: 0.9,
     batchSize: 3,
-    hpScale: 1.12,
-    damageScale: 1.05,
+    hpScale: 1.3,
+    damageScale: 1.12,
     weights: { scrapper: 0.52, needle: 0.26, sentry: 0.22 }
   },
   {
@@ -53,8 +53,8 @@ export const DEFAULT_WAVE_SCHEDULE: readonly WavePhase[] = [
     endSeconds: 230,
     spawnInterval: 0.85,
     batchSize: 3,
-    hpScale: 1.2,
-    damageScale: 1.1,
+    hpScale: 1.5,
+    damageScale: 1.2,
     weights: { scrapper: 0.42, needle: 0.25, sentry: 0.19, bulwark: 0.14 }
   },
   {
@@ -64,8 +64,8 @@ export const DEFAULT_WAVE_SCHEDULE: readonly WavePhase[] = [
     endSeconds: 330,
     spawnInterval: 0.75,
     batchSize: 4,
-    hpScale: 1.32,
-    damageScale: 1.15,
+    hpScale: 1.72,
+    damageScale: 1.3,
     weights: { scrapper: 0.36, needle: 0.27, sentry: 0.2, bulwark: 0.17 }
   },
   {
@@ -75,8 +75,8 @@ export const DEFAULT_WAVE_SCHEDULE: readonly WavePhase[] = [
     endSeconds: 420,
     spawnInterval: 0.68,
     batchSize: 4,
-    hpScale: 1.42,
-    damageScale: 1.2,
+    hpScale: 1.95,
+    damageScale: 1.4,
     weights: { scrapper: 0.32, needle: 0.27, sentry: 0.22, bulwark: 0.19 }
   },
   {
@@ -86,8 +86,8 @@ export const DEFAULT_WAVE_SCHEDULE: readonly WavePhase[] = [
     endSeconds: 99999,
     spawnInterval: 6.5,
     batchSize: 1,
-    hpScale: 1.35,
-    damageScale: 1.15,
+    hpScale: 1.65,
+    damageScale: 1.25,
     weights: { scrapper: 0.65, needle: 0.35 }
   }
 ];

@@ -120,19 +120,19 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
     sim.startNewRun(303);
     sim.enemies = [];
 
-    // Initial shield absorbs 15 dmg cleanly without touching HP
+    // Initial shield (15) absorbs 10 dmg cleanly without touching HP
     const events: ReturnType<GameSimulation['flushEvents']> = [];
-    expect(sim.player.shield).toBe(25);
-    applyDamageToPlayer(sim.player, 15, events);
-    expect(sim.player.shield).toBe(10);
+    expect(sim.player.shield).toBe(15);
+    applyDamageToPlayer(sim.player, 10, events);
+    expect(sim.player.shield).toBe(5);
     expect(sim.player.hp).toBe(100);
 
     // Wait out recharge delay + recharge window
     sim.player.invulnerableTimer = 0;
-    for (let i = 0; i < 160; i++) {
+    for (let i = 0; i < 180; i++) {
       sim.step(0.05, { moveX: 0, moveZ: 0, dashPressed: false });
     }
-    expect(sim.player.shield).toBe(25);
+    expect(sim.player.shield).toBe(15);
 
     // Dash i-frames block damage
     sim.step(0.02, { moveX: 1, moveZ: 0, dashPressed: true });
@@ -155,15 +155,19 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
     expect(sim.player.hp).toBe(0);
   });
 
-  it('scatters health drops around the map and lets enemy bullets (but not player bolts) destroy them', () => {
+  it('spawns scattered health drops only when HP depletes and lets enemy bullets destroy them', () => {
     const sim = new GameSimulation(createDefaultPersistentData(), {
       rng: new SeededRng(350)
     });
     sim.startNewRun(350);
 
-    // Initial scattered health drops exist on run start
-    const initialRepairs = sim.arenaPickups.filter((p) => p.kind === 'repair');
-    expect(initialRepairs.length).toBeGreaterThanOrEqual(3);
+    // At 100% HP, zero health drops exist
+    expect(sim.arenaPickups.filter((p) => p.kind === 'repair').length).toBe(0);
+
+    // Once HP drops <= 75%, a scattered health pod deploys automatically
+    sim.player.hp = 70;
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.arenaPickups.filter((p) => p.kind === 'repair').length).toBe(1);
 
     // Collecting a health drop boosts Max HP +5 and heals +25 HP
     sim.player.hp = 60;

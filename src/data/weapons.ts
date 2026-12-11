@@ -1,10 +1,10 @@
 export const WEAPON_DEFAULTS = {
   pulseBolt: {
-    damage: 20,
-    interval: 0.52,
+    damage: 18,
+    interval: 0.62,
     minInterval: 0.14,
-    range: 12.5,
-    projectileSpeed: 16.0,
+    range: 12.0,
+    projectileSpeed: 15.5,
     projectileRadius: 0.26,
     projectileCount: 1,
     pierce: 0,

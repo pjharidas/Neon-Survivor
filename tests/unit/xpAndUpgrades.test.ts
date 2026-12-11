@@ -19,7 +19,7 @@ describe('XP, Magnet Vacuum, and All 18 Upgrades', () => {
       id: 1,
       x: sim.player.x,
       z: sim.player.z,
-      value: 90,
+      value: 110,
       bobOffset: 0,
       magnetized: true
     });
@@ -124,8 +124,8 @@ describe('XP, Magnet Vacuum, and All 18 Upgrades', () => {
 
     // 3 Recharge-Over-Time upgrades
     expect(applyUpgrade('aegis_capacitor', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
-    expect(sim.player.maxShield).toBe(50);
-    expect(sim.player.shield).toBe(50);
+    expect(sim.player.maxShield).toBe(40);
+    expect(sim.player.shield).toBe(40);
 
     expect(applyUpgrade('nano_regenerator', sim.player, sim.weapons, sim.upgradeStacks)).toBe(true);
     expect(sim.player.hpRegenPerSec).toBeCloseTo(2.5, 2);
@@ -144,6 +144,6 @@ describe('XP, Magnet Vacuum, and All 18 Upgrades', () => {
     expect(frags[0]!.magnetized).toBe(true);
     sim.player.xp = 0;
     updateXpPickups(0.02, sim.player, frags, []);
-    expect(sim.player.xp).toBe(1); // 13 xp - 12 xp threshold at level 1 = 1 remainder
+    expect(sim.player.xp).toBe(13); // 13 xp (< 28 threshold at level 1)
   });
 });

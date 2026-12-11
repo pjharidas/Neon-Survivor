@@ -80,7 +80,7 @@ export class GameSimulation {
   private nextEliteAtKills = SIMULATION_CONFIG.eliteKillInterval;
   private nextOverdriveAtKills = SIMULATION_CONFIG.overdriveKillInterval;
   private nextPeriodicPickupTime = SIMULATION_CONFIG.periodicPickupIntervalSeconds;
-  private nextHealthDropTime = SIMULATION_CONFIG.healthDropRespawnSeconds;
+  private healthDropCooldownTimer = 0;
   private alertBanner: string | null = null;
   private alertBannerTimer = 0;
 
@@ -148,16 +148,11 @@ export class GameSimulation {
     this.nextEliteAtKills = SIMULATION_CONFIG.eliteKillInterval;
     this.nextOverdriveAtKills = SIMULATION_CONFIG.overdriveKillInterval;
     this.nextPeriodicPickupTime = SIMULATION_CONFIG.periodicPickupIntervalSeconds;
-    this.nextHealthDropTime = SIMULATION_CONFIG.healthDropRespawnSeconds;
+    this.healthDropCooldownTimer = 0;
     this.alertBanner = null;
     this.alertBannerTimer = 0;
 
     this.fsm.transition('PLAYING');
-
-    // Scatter initial health-increase drops around the arena
-    for (let i = 0; i < SIMULATION_CONFIG.initialHealthDropCount; i++) {
-      this.spawnScatteredHealthDrop();
-    }
 
     // Immediate opening squad so combat engages within seconds
     for (let i = 0; i < 4; i++) {
@@ -263,11 +258,18 @@ export class GameSimulation {
       );
     }
 
-    if (this.elapsedSeconds >= this.nextHealthDropTime) {
-      this.nextHealthDropTime += SIMULATION_CONFIG.healthDropRespawnSeconds;
+    // Spawn scattered Health Pods only when player health starts to deplete (<= 75% HP)
+    this.healthDropCooldownTimer = Math.max(0, this.healthDropCooldownTimer - dt);
+    const hpRatio = this.player.hp / Math.max(1, this.player.maxHp);
+    if (
+      hpRatio <= SIMULATION_CONFIG.healthDropHpThresholdRatio &&
+      this.healthDropCooldownTimer <= 0
+    ) {
       const healthDropCount = this.arenaPickups.filter((p) => p.kind === 'repair').length;
       if (healthDropCount < SIMULATION_CONFIG.maxHealthDropsOnMap) {
         this.spawnScatteredHealthDrop();
+        this.healthDropCooldownTimer = SIMULATION_CONFIG.healthDropRespawnSeconds;
+        this.setAlertBanner('HEALTH POD DEPLOYED');
       }
     }
 
@@ -616,7 +618,12 @@ export class GameSimulation {
   }
 
   private spawnRandomArenaPickup(x: number, z: number): void {
-    const kinds: readonly ArenaPickupKind[] = ['magnet', 'overdrive', 'repair'];
+    const lowHp =
+      this.player.hp / Math.max(1, this.player.maxHp) <=
+      SIMULATION_CONFIG.healthDropHpThresholdRatio;
+    const kinds: readonly ArenaPickupKind[] = lowHp
+      ? ['magnet', 'overdrive', 'repair']
+      : ['magnet', 'overdrive'];
     const kind = kinds[this.rng.int(0, kinds.length)] ?? 'magnet';
     const limit = ARENA_CONFIG.playableHalfExtent - 1.2;
     this.arenaPickups.push({

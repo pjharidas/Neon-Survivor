@@ -3,7 +3,7 @@ import type { PlayerState, SimEvent, XpFragment } from '../core/types';
 
 export function xpRequiredForLevel(level: number): number {
   const lvl = Math.max(1, Math.floor(level));
-  return Math.round(12 + (lvl - 1) * 12 + Math.pow(lvl - 1, 1.42) * 5);
+  return Math.round(28 + (lvl - 1) * 24 + Math.pow(lvl - 1, 1.55) * 10);
 }
 
 export interface XpUpdateResult {

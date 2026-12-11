@@ -93,7 +93,7 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
 
     // Grant XP via test bridge to exercise Level-Up modal & upgrade selection
     await page.evaluate(() => {
-      window.__NEON_SURVIVOR_TEST__?.grantXp(25);
+      window.__NEON_SURVIVOR_TEST__?.grantXp(35);
     });
     await expect(page.getByTestId('level-up-modal')).toBeVisible();
     await page.screenshot({ path: 'artifacts/screenshots/03-level-up.png' });
