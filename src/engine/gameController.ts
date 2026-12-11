@@ -40,6 +40,8 @@ export class GameController {
   private hudTimer = 0;
   private menuClock = 0;
   private capListenersCleanup: (() => void) | null = null;
+  private upgradeHoldSlot: number | null = null;
+  private upgradeHoldRatio = 0;
 
   public constructor() {
     this.persistentData = this.persistence.load();
@@ -57,10 +59,7 @@ export class GameController {
       this.overlay = new CombatOverlay2D(overlayCanvas);
     }
     this.input.attach();
-    this.input.setCallbacks(
-      () => this.togglePause(),
-      (idx) => this.chooseUpgrade(idx)
-    );
+    this.input.setCallbacks(() => this.togglePause());
 
     this.setupLifecycleListeners();
     this.installTestBridge();
@@ -98,13 +97,19 @@ export class GameController {
   }
 
   public getSnapshot(): HudSnapshot {
-    return this.simulation.getHudSnapshot();
+    return {
+      ...this.simulation.getHudSnapshot(),
+      upgradeHoldSlot: this.upgradeHoldSlot,
+      upgradeHoldRatio: this.upgradeHoldRatio
+    };
   }
 
   public startRun(): void {
     this.audio.unlock();
     this.scene?.clearDynamicEntities();
     this.overlay?.clear();
+    this.upgradeHoldSlot = null;
+    this.upgradeHoldRatio = 0;
     this.simulation.startNewRun();
     this.audio.setMusicMode('gameplay');
     this.publishSnapshot();
@@ -138,6 +143,8 @@ export class GameController {
     this.simulation.returnToMainMenu();
     this.scene?.clearDynamicEntities();
     this.overlay?.clear();
+    this.upgradeHoldSlot = null;
+    this.upgradeHoldRatio = 0;
     this.audio.setMusicMode('menu');
     this.publishSnapshot();
   }
@@ -145,6 +152,8 @@ export class GameController {
   public chooseUpgrade(index: number): void {
     if (this.simulation.chooseUpgrade(index)) {
       this.audio.unlock();
+      this.upgradeHoldSlot = null;
+      this.upgradeHoldRatio = 0;
       this.publishSnapshot();
     }
   }
@@ -200,15 +209,30 @@ export class GameController {
     const dt = Math.min(SIMULATION_CONFIG.maxDeltaSeconds, rawDt);
 
     const prevState = this.simulation.state;
+    const prevHoldSlot = this.upgradeHoldSlot;
     let events: ReturnType<GameSimulation['step']> = [];
 
     if (prevState === 'PLAYING') {
+      const hold = this.input.updateUpgradeHold(
+        dt,
+        this.simulation.pendingChoices.length > 0,
+        SIMULATION_CONFIG.upgradeHoldDurationSeconds
+      );
+      if (hold.completedIndex !== null) {
+        this.chooseUpgrade(hold.completedIndex);
+      } else {
+        this.upgradeHoldSlot = hold.slot;
+        this.upgradeHoldRatio = hold.ratio;
+      }
+
       const inputState = this.input.consumeInput();
       events = this.simulation.step(dt, inputState, (summary) =>
         this.handleRunFinished(summary)
       );
       this.audio.handleEvents(events);
     } else if (prevState === 'MAIN_MENU') {
+      this.upgradeHoldSlot = null;
+      this.upgradeHoldRatio = 0;
       this.menuClock += dt;
     }
 
@@ -246,10 +270,14 @@ export class GameController {
 
     this.hudTimer += dt;
     const immediateEvent = events.some(
-      (e) => e.type === 'level_up' || e.type === 'jump_unlocked'
+      (e) =>
+        e.type === 'level_up' ||
+        e.type === 'jump_unlocked' ||
+        e.type === 'upgrade_expired'
     );
     if (
       prevState !== nextState ||
+      prevHoldSlot !== this.upgradeHoldSlot ||
       immediateEvent ||
       this.hudTimer >= SIMULATION_CONFIG.hudSnapshotIntervalSeconds
     ) {
@@ -276,7 +304,11 @@ export class GameController {
   }
 
   private publishSnapshot(): void {
-    const snap = this.simulation.getHudSnapshot();
+    const snap: HudSnapshot = {
+      ...this.simulation.getHudSnapshot(),
+      upgradeHoldSlot: this.upgradeHoldSlot,
+      upgradeHoldRatio: this.upgradeHoldRatio
+    };
     for (const listener of this.listeners) {
       listener(snap);
     }

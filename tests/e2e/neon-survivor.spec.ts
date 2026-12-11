@@ -78,7 +78,7 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
     });
     await page.waitForTimeout(150);
     if (await page.getByTestId('level-up-modal').isVisible()) {
-      await page.getByTestId('upgrade-card-0').click();
+      await page.getByTestId('upgrade-card-0').tap();
     }
     await page.screenshot({ path: 'artifacts/screenshots/02-gameplay-combat.png' });
 
@@ -91,18 +91,33 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
     await page.getByTestId('resume-button').click();
     await expect(page.getByTestId('pause-modal')).toBeHidden();
 
-    // Grant XP via test bridge to exercise LIVE non-pausing Upgrade Dock & selection
+    // Grant XP via test bridge: mouse click is ignored, hold 'Digit1' selects while timer runs
     await page.evaluate(() => {
       window.__NEON_SURVIVOR_TEST__?.grantXp(35);
     });
     await expect(page.getByTestId('level-up-modal')).toBeVisible();
+    await expect(page.getByTestId('upgrade-timer-bar')).toBeVisible();
     await expect(page.getByTestId('hud-combo-pill')).toHaveCount(0);
+    await page.getByTestId('upgrade-card-0').click();
+    await expect(page.getByTestId('level-up-modal')).toBeVisible();
     const liveBefore = await page.getByTestId('hud-timer').textContent();
     await page.waitForTimeout(1150);
     const liveAfter = await page.getByTestId('hud-timer').textContent();
     expect(liveAfter).not.toBe(liveBefore);
     await page.screenshot({ path: 'artifacts/screenshots/03-level-up.png' });
-    await page.getByTestId('upgrade-card-0').click();
+    await page.keyboard.down('Digit1');
+    await page.waitForTimeout(700);
+    await page.keyboard.up('Digit1');
+    await expect(page.getByTestId('level-up-modal')).toBeHidden();
+
+    // Unpicked live upgrades expire after 5 seconds with no reward
+    await page.evaluate(() => {
+      window.__NEON_SURVIVOR_TEST__?.grantXp(80);
+    });
+    await expect(page.getByTestId('level-up-modal')).toBeVisible();
+    await page.evaluate(() => {
+      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(5.2, 0.05);
+    });
     await expect(page.getByTestId('level-up-modal')).toBeHidden();
 
     // Accelerated Boss Encounter fixture (clearly labeled as accelerated test fixture)

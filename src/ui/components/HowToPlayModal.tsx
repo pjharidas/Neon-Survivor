@@ -21,8 +21,9 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 9, fontSize: 13.5, color: '#D6E4FA', lineHeight: 1.42 }}>
           <div>
-            <strong style={{ color: 'var(--cyan)' }}>LIVE UPGRADES:</strong> Upgrades appear live
-            without pausing combat. Dodge incoming fire and tap a card (or press 1–3).
+            <strong style={{ color: 'var(--cyan)' }}>LIVE UPGRADES (5s):</strong> Upgrades appear
+            live for 5 seconds without pausing. Press &amp; hold 1, 2, or 3 on keyboard (or tap on
+            touch) before time runs out!
           </div>
           <div>
             <strong style={{ color: '#8B5CF6' }}>JUMP & THRUSTERS:</strong> Unlocks at Level 3 (or

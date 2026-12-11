@@ -74,6 +74,7 @@ export class GameSimulation {
   public upgradeStacks: Partial<Record<UpgradeId, number>> = {};
   public pendingLevelUps = 0;
   public pendingChoices: UpgradeChoiceView[] = [];
+  public upgradeChoiceTimer = 0;
   public runSummary: RunSummary | null = null;
 
   private lastPulseTargetId: number | null = null;
@@ -153,6 +154,7 @@ export class GameSimulation {
     this.upgradeStacks = {};
     this.pendingLevelUps = 0;
     this.pendingChoices = [];
+    this.upgradeChoiceTimer = 0;
     this.runSummary = null;
     this.lastPulseTargetId = null;
     this.events.length = 0;
@@ -203,6 +205,7 @@ export class GameSimulation {
       this.boss = null;
       this.pendingChoices = [];
       this.pendingLevelUps = 0;
+      this.upgradeChoiceTimer = 0;
       this.alertBanner = null;
       this.fsm.transition('MAIN_MENU');
     }
@@ -226,9 +229,13 @@ export class GameSimulation {
       );
       if (this.pendingChoices.length === 0) {
         this.pendingLevelUps = 0;
+        this.upgradeChoiceTimer = 0;
+      } else {
+        this.upgradeChoiceTimer = SIMULATION_CONFIG.upgradeChoiceDurationSeconds;
       }
     } else {
       this.pendingChoices = [];
+      this.upgradeChoiceTimer = 0;
     }
 
     if (this.fsm.state === 'LEVEL_UP') {
@@ -362,8 +369,10 @@ export class GameSimulation {
         );
         if (choices.length > 0) {
           this.pendingChoices = choices;
+          this.upgradeChoiceTimer = SIMULATION_CONFIG.upgradeChoiceDurationSeconds;
         } else {
           this.pendingLevelUps = 0;
+          this.upgradeChoiceTimer = 0;
         }
       }
     }
@@ -452,6 +461,10 @@ export class GameSimulation {
       activeWeapons,
       pendingChoices: [...this.pendingChoices],
       pendingLevelUps: this.pendingLevelUps,
+      upgradeTimeRemaining: this.upgradeChoiceTimer,
+      upgradeDuration: SIMULATION_CONFIG.upgradeChoiceDurationSeconds,
+      upgradeHoldSlot: null,
+      upgradeHoldRatio: 0,
       bossWarningActive: this.waveDirector.isWarningActive(this.elapsedSeconds),
       boss:
         this.boss && this.boss.active
@@ -548,6 +561,34 @@ export class GameSimulation {
     }
     if (this.player.boostTimer > 0) {
       this.player.boostTimer = Math.max(0, this.player.boostTimer - dt);
+    }
+    if (this.pendingChoices.length > 0) {
+      this.upgradeChoiceTimer = Math.max(0, this.upgradeChoiceTimer - dt);
+      if (this.upgradeChoiceTimer <= 0) {
+        this.pendingLevelUps = Math.max(0, this.pendingLevelUps - 1);
+        this.events.push({ type: 'upgrade_expired' });
+        if (this.pendingLevelUps > 0) {
+          const nextChoices = rollUpgradeChoices(
+            this.rng,
+            this.upgradeStacks,
+            this.weapons,
+            this.player,
+            3
+          );
+          if (nextChoices.length > 0) {
+            this.pendingChoices = nextChoices;
+            this.upgradeChoiceTimer = SIMULATION_CONFIG.upgradeChoiceDurationSeconds;
+          } else {
+            this.pendingChoices = [];
+            this.pendingLevelUps = 0;
+            this.upgradeChoiceTimer = 0;
+          }
+        } else {
+          this.pendingChoices = [];
+          this.upgradeChoiceTimer = 0;
+          this.setAlertBanner('UPGRADE EXPIRED');
+        }
+      }
     }
     if (this.alertBannerTimer > 0) {
       this.alertBannerTimer = Math.max(0, this.alertBannerTimer - dt);

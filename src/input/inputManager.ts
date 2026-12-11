@@ -5,6 +5,12 @@ export interface InputState {
   jumpPressed: boolean;
 }
 
+export interface UpgradeHoldState {
+  slot: number | null;
+  ratio: number;
+  completedIndex: number | null;
+}
+
 export class InputManager {
   private readonly pressedKeys = new Set<string>();
   private joyX = 0;
@@ -13,42 +19,69 @@ export class InputManager {
   private jumpQueued = false;
   private pauseHandler: (() => void) | null = null;
   private upgradePickHandler: ((index: number) => void) | null = null;
+  private heldUpgradeSlot: number | null = null;
+  private heldUpgradeElapsed = 0;
+  private upgradeHoldConsumed = false;
 
-  private readonly onKeyDown = (e: KeyboardEvent): void => {
-    const code = e.code;
+  private mapUpgradeSlot(code: string): number | null {
+    if (code === 'Digit1' || code === 'Numpad1') return 0;
+    if (code === 'Digit2' || code === 'Numpad2') return 1;
+    if (code === 'Digit3' || code === 'Numpad3') return 2;
+    return null;
+  }
+
+  public pressKey(code: string): boolean {
     this.pressedKeys.add(code);
 
     if (code === 'Space') {
       this.dashQueued = true;
-    } else if (
-      code === 'Tab' ||
-      code === 'ShiftLeft' ||
-      code === 'ShiftRight' ||
-      code === 'KeyJ'
-    ) {
-      if (code === 'Tab') {
-        e.preventDefault();
-      }
+      return false;
+    }
+    if (code === 'Tab' || code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyJ') {
       this.jumpQueued = true;
-    } else if (code === 'Escape') {
+      return code === 'Tab';
+    }
+    if (code === 'Escape') {
       this.pauseHandler?.();
-    } else if (code === 'Digit1') {
-      this.upgradePickHandler?.(0);
-    } else if (code === 'Digit2') {
-      this.upgradePickHandler?.(1);
-    } else if (code === 'Digit3') {
-      this.upgradePickHandler?.(2);
+      return false;
+    }
+
+    const slot = this.mapUpgradeSlot(code);
+    if (slot !== null && slot !== this.heldUpgradeSlot) {
+      this.heldUpgradeSlot = slot;
+      this.heldUpgradeElapsed = 0;
+      this.upgradeHoldConsumed = false;
+    }
+    return false;
+  }
+
+  public releaseKey(code: string): void {
+    this.pressedKeys.delete(code);
+    const slot = this.mapUpgradeSlot(code);
+    if (slot !== null && slot === this.heldUpgradeSlot) {
+      this.heldUpgradeSlot = null;
+      this.heldUpgradeElapsed = 0;
+      this.upgradeHoldConsumed = false;
+    }
+  }
+
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (this.pressKey(e.code)) {
+      e.preventDefault();
     }
   };
 
   private readonly onKeyUp = (e: KeyboardEvent): void => {
-    this.pressedKeys.delete(e.code);
+    this.releaseKey(e.code);
   };
 
   private readonly onBlur = (): void => {
     this.pressedKeys.clear();
     this.joyX = 0;
     this.joyZ = 0;
+    this.heldUpgradeSlot = null;
+    this.heldUpgradeElapsed = 0;
+    this.upgradeHoldConsumed = false;
   };
 
   public attach(): void {
@@ -68,14 +101,46 @@ export class InputManager {
     this.joyZ = 0;
     this.dashQueued = false;
     this.jumpQueued = false;
+    this.heldUpgradeSlot = null;
+    this.heldUpgradeElapsed = 0;
+    this.upgradeHoldConsumed = false;
   }
 
   public setCallbacks(
     onPauseToggle: () => void,
-    onUpgradePick: (index: number) => void
+    onUpgradePick?: (index: number) => void
   ): void {
     this.pauseHandler = onPauseToggle;
-    this.upgradePickHandler = onUpgradePick;
+    this.upgradePickHandler = onUpgradePick ?? null;
+  }
+
+  public updateUpgradeHold(
+    dt: number,
+    hasPendingChoices: boolean,
+    holdDuration: number
+  ): UpgradeHoldState {
+    if (!hasPendingChoices || this.heldUpgradeSlot === null || this.upgradeHoldConsumed) {
+      if (!hasPendingChoices) {
+        this.heldUpgradeElapsed = 0;
+        this.upgradeHoldConsumed = false;
+      }
+      return { slot: null, ratio: 0, completedIndex: null };
+    }
+
+    this.heldUpgradeElapsed += Math.max(0, dt);
+    if (this.heldUpgradeElapsed >= holdDuration) {
+      const picked = this.heldUpgradeSlot;
+      this.upgradeHoldConsumed = true;
+      this.heldUpgradeElapsed = 0;
+      this.upgradePickHandler?.(picked);
+      return { slot: picked, ratio: 1, completedIndex: picked };
+    }
+
+    return {
+      slot: this.heldUpgradeSlot,
+      ratio: Math.min(1, this.heldUpgradeElapsed / holdDuration),
+      completedIndex: null
+    };
   }
 
   public setJoystickVector(x: number, z: number): void {

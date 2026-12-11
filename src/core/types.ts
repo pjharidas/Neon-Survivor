@@ -285,6 +285,7 @@ export type SimEvent =
   | { type: 'player_dash'; x: number; z: number }
   | { type: 'emergency_shield'; x: number; z: number }
   | { type: 'level_up'; level: number }
+  | { type: 'upgrade_expired' }
   | { type: 'boss_warning' }
   | { type: 'boss_spawn'; x: number; z: number }
   | { type: 'boss_attack'; attack: BossAttackType; x: number; z: number }
@@ -358,6 +359,10 @@ export interface HudSnapshot {
   activeWeapons: WeaponId[];
   pendingChoices: UpgradeChoiceView[];
   pendingLevelUps: number;
+  upgradeTimeRemaining: number;
+  upgradeDuration: number;
+  upgradeHoldSlot: number | null;
+  upgradeHoldRatio: number;
   bossWarningActive: boolean;
   boss: {
     active: boolean;

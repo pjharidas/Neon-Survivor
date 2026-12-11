@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultPersistentData } from '../../src/core/persistence';
 import { SeededRng } from '../../src/core/rng';
 import { UPGRADE_POOL } from '../../src/data/upgrades';
+import { SIMULATION_CONFIG } from '../../src/data/config';
+import { InputManager } from '../../src/input/inputManager';
 import { GameSimulation } from '../../src/gameplay/simulation';
 import { applyUpgrade, rollUpgradeChoices } from '../../src/systems/upgradeSystem';
 import { magnetizeAllXp, updateXpPickups, xpRequiredForLevel } from '../../src/systems/xpSystem';
@@ -169,5 +171,62 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     sim.player.xp = 0;
     updateXpPickups(0.02, sim.player, frags, []);
     expect(sim.player.xp).toBe(13); // 13 xp (< 28 threshold at level 1)
+  });
+
+  it('expires unpicked live upgrades after 5 seconds with no reward', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(912)
+    });
+    sim.startNewRun(912);
+    sim.enemies = [];
+
+    sim.xpFragments.push({
+      id: 10,
+      x: sim.player.x,
+      z: sim.player.z,
+      value: 35,
+      bobOffset: 0,
+      magnetized: true
+    });
+    sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(sim.pendingChoices.length).toBe(3);
+    expect(sim.upgradeChoiceTimer).toBeCloseTo(SIMULATION_CONFIG.upgradeChoiceDurationSeconds, 1);
+
+    let sawExpired = false;
+    for (let i = 0; i < 110; i++) {
+      const evs = sim.step(0.05, { moveX: 0, moveZ: 0, dashPressed: false });
+      if (evs.some((e) => e.type === 'upgrade_expired')) {
+        sawExpired = true;
+      }
+    }
+
+    expect(sawExpired).toBe(true);
+    expect(sim.pendingChoices.length).toBe(0);
+    expect(sim.pendingLevelUps).toBe(0);
+    expect(Object.keys(sim.upgradeStacks).length).toBe(0);
+  });
+
+  it('requires holding 1, 2, or 3 for full hold duration before selecting an upgrade', () => {
+    const input = new InputManager();
+    const picked: number[] = [];
+    input.setCallbacks(
+      () => {},
+      (idx) => picked.push(idx)
+    );
+
+    // Quick press + release should not trigger
+    input.pressKey('Digit1');
+    const partial = input.updateUpgradeHold(0.25, true, SIMULATION_CONFIG.upgradeHoldDurationSeconds);
+    expect(partial.slot).toBe(0);
+    expect(partial.completedIndex).toBeNull();
+    input.releaseKey('Digit1');
+    expect(picked.length).toBe(0);
+
+    // Releasing resets progress; holding >= 0.55s picks slot 1 ('Digit2')
+    input.pressKey('Digit2');
+    input.updateUpgradeHold(0.3, true, SIMULATION_CONFIG.upgradeHoldDurationSeconds);
+    const completed = input.updateUpgradeHold(0.3, true, SIMULATION_CONFIG.upgradeHoldDurationSeconds);
+    expect(completed.completedIndex).toBe(1);
+    expect(picked).toEqual([1]);
   });
 });

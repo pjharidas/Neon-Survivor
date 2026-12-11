@@ -69,6 +69,10 @@ export const App: React.FC = () => {
         <LevelUpModal
           level={snapshot.level}
           pendingCount={snapshot.pendingLevelUps}
+          timeRemaining={snapshot.upgradeTimeRemaining}
+          duration={snapshot.upgradeDuration}
+          holdSlot={snapshot.upgradeHoldSlot}
+          holdRatio={snapshot.upgradeHoldRatio}
           choices={snapshot.pendingChoices}
           onChoose={(idx) => controller.chooseUpgrade(idx)}
         />

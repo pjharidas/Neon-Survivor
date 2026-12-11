@@ -150,6 +150,9 @@ export class AudioManager {
           this.playChord([523.25, 659.25, 783.99, 1046.5], 0.24, 'triangle', 0.26);
           this.triggerHaptic(ImpactStyle.Medium);
           break;
+        case 'upgrade_expired':
+          this.playTone(260, 120, 0.16, 'triangle', 0.18);
+          break;
         case 'player_hit':
           this.playTone(170, 62, 0.22, 'sawtooth', 0.34);
           this.triggerHaptic(ImpactStyle.Heavy);
