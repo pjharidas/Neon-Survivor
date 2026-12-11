@@ -836,6 +836,14 @@ export class VfxPool {
         case 'player_land':
           this.spawnRing(ev.x, ev.z, PALETTE.xpTeal, 0.4, 1.8, 0.22);
           break;
+        case 'upgrade_selected':
+          break;
+        case 'hero_evolved':
+          this.spawnRing(ev.x, ev.z, PALETTE.primaryCyan, 0.6, 4.8, 0.45);
+          this.spawnRing(ev.x, ev.z, PALETTE.secondaryMagenta, 0.4, 3.8, 0.52);
+          this.spawnFlash(ev.x, 0.2, ev.z, PALETTE.primaryCyan, 1.2, 5.2, 0.36);
+          this.spawnBurst(ev.x, 1.0, ev.z, Math.round(16 * burstScale), 6.2, 0.42, 'cyan');
+          break;
         case 'sky_lance_fire':
           this.spawnBeam(ev.fromX, 1.15, ev.fromZ, ev.toX, ev.toY + 0.9, ev.toZ, PALETTE.primaryCyan);
           this.spawnBurst(ev.toX, ev.toY + 0.9, ev.toZ, Math.round(10 * burstScale), 5.6, 0.28, 'cyan');

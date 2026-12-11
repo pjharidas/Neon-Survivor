@@ -8,6 +8,13 @@ export interface MaterialBank {
   charcoalArmor: THREE.MeshStandardMaterial;
   darkArmor: THREE.MeshStandardMaterial;
   slateArmor: THREE.MeshStandardMaterial;
+  heroJacket: THREE.MeshStandardMaterial;
+  heroSkin: THREE.MeshStandardMaterial;
+  heroBlush: THREE.MeshStandardMaterial;
+  heroHair: THREE.MeshStandardMaterial;
+  villainArmor: THREE.MeshStandardMaterial;
+  villainSpikes: THREE.MeshStandardMaterial;
+  villainEye: THREE.MeshStandardMaterial;
   skylineHull: THREE.MeshStandardMaterial;
   skylineWindowMat: THREE.MeshStandardMaterial;
   hologramBarrierMat: THREE.MeshBasicMaterial;
@@ -232,6 +239,57 @@ export function createMaterialBank(): MaterialBank {
     flatShading: true
   });
 
+  const heroJacket = new THREE.MeshStandardMaterial({
+    color: 0xdbeafe,
+    roughness: 0.42,
+    metalness: 0.22,
+    flatShading: true
+  });
+
+  const heroSkin = new THREE.MeshStandardMaterial({
+    color: 0xf3c3a1,
+    roughness: 0.62,
+    metalness: 0.05,
+    flatShading: true
+  });
+
+  const heroBlush = new THREE.MeshStandardMaterial({
+    color: 0xff8fab,
+    emissive: 0xff6b9d,
+    emissiveIntensity: 0.55,
+    roughness: 0.5,
+    flatShading: true
+  });
+
+  const heroHair = new THREE.MeshStandardMaterial({
+    color: 0x263352,
+    roughness: 0.55,
+    metalness: 0.18,
+    flatShading: true
+  });
+
+  const villainArmor = new THREE.MeshStandardMaterial({
+    color: 0x1b1426,
+    roughness: 0.42,
+    metalness: 0.62,
+    flatShading: true
+  });
+
+  const villainSpikes = new THREE.MeshStandardMaterial({
+    color: 0x422540,
+    roughness: 0.36,
+    metalness: 0.72,
+    flatShading: true
+  });
+
+  const villainEye = new THREE.MeshStandardMaterial({
+    color: 0xff1e42,
+    emissive: 0xff1e42,
+    emissiveIntensity: 1.45,
+    roughness: 0.2,
+    flatShading: true
+  });
+
   const skylineHull = new THREE.MeshStandardMaterial({
     color: PALETTE.deepNavy,
     roughness: 0.88,
@@ -357,6 +415,13 @@ export function createMaterialBank(): MaterialBank {
     charcoalArmor,
     darkArmor,
     slateArmor,
+    heroJacket,
+    heroSkin,
+    heroBlush,
+    heroHair,
+    villainArmor,
+    villainSpikes,
+    villainEye,
     skylineHull,
     skylineWindowMat,
     hologramBarrierMat,
@@ -383,6 +448,13 @@ export function createMaterialBank(): MaterialBank {
     charcoalArmor,
     darkArmor,
     slateArmor,
+    heroJacket,
+    heroSkin,
+    heroBlush,
+    heroHair,
+    villainArmor,
+    villainSpikes,
+    villainEye,
     skylineHull,
     skylineWindowMat,
     hologramBarrierMat,

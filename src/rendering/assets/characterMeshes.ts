@@ -9,6 +9,13 @@ export interface AnimatedEntityMesh {
   coreMesh?: THREE.Mesh;
   thrusterMesh?: THREE.Object3D;
   spinMesh?: THREE.Object3D;
+  headGroup?: THREE.Group;
+  stage0Group?: THREE.Group;
+  stage1Group?: THREE.Group;
+  stage2Group?: THREE.Group;
+  stage3Group?: THREE.Group;
+  leftWing?: THREE.Object3D;
+  rightWing?: THREE.Object3D;
   leftLimb?: THREE.Object3D;
   rightLimb?: THREE.Object3D;
   groundGlow?: THREE.Mesh;
@@ -45,26 +52,43 @@ export class CharacterMeshFactory {
   }
 
   private playerGeos?: {
-    hood: THREE.BufferGeometry;
-    visor: THREE.BufferGeometry;
+    head: THREE.BufferGeometry;
+    hairCap: THREE.BufferGeometry;
+    hairBang: THREE.BufferGeometry;
+    eye: THREE.BufferGeometry;
+    blush: THREE.BufferGeometry;
+    beanie: THREE.BufferGeometry;
+    antennaStalk: THREE.BufferGeometry;
+    antennaBob: THREE.BufferGeometry;
+    scarf: THREE.BufferGeometry;
     torso: THREE.BufferGeometry;
     core: THREE.BufferGeometry;
     pauldron: THREE.BufferGeometry;
     coat: THREE.BufferGeometry;
     arm: THREE.BufferGeometry;
+    hand: THREE.BufferGeometry;
     leg: THREE.BufferGeometry;
     bootTrim: THREE.BufferGeometry;
+    visor: THREE.BufferGeometry;
+    wingBlade: THREE.BufferGeometry;
+    crownHorn: THREE.BufferGeometry;
+    haloRing: THREE.BufferGeometry;
   };
 
   private scrapperGeos?: {
     body: THREE.BufferGeometry;
     eye: THREE.BufferGeometry;
+    brow: THREE.BufferGeometry;
+    fang: THREE.BufferGeometry;
+    spine: THREE.BufferGeometry;
     claw: THREE.BufferGeometry;
   };
 
   private needleGeos?: {
     hull: THREE.BufferGeometry;
     fin: THREE.BufferGeometry;
+    mandible: THREE.BufferGeometry;
+    stinger: THREE.BufferGeometry;
     core: THREE.BufferGeometry;
   };
 
@@ -73,6 +97,8 @@ export class CharacterMeshFactory {
     ring: THREE.BufferGeometry;
     pod: THREE.BufferGeometry;
     emitter: THREE.BufferGeometry;
+    spike: THREE.BufferGeometry;
+    talon: THREE.BufferGeometry;
     tether: THREE.BufferGeometry;
   };
 
@@ -80,6 +106,9 @@ export class CharacterMeshFactory {
     torso: THREE.BufferGeometry;
     shield: THREE.BufferGeometry;
     pauldron: THREE.BufferGeometry;
+    horn: THREE.BufferGeometry;
+    spike: THREE.BufferGeometry;
+    eye: THREE.BufferGeometry;
     core: THREE.BufferGeometry;
     vent: THREE.BufferGeometry;
   };
@@ -89,6 +118,8 @@ export class CharacterMeshFactory {
     head: THREE.BufferGeometry;
     shoulder: THREE.BufferGeometry;
     stack: THREE.BufferGeometry;
+    horn: THREE.BufferGeometry;
+    jaw: THREE.BufferGeometry;
     core: THREE.BufferGeometry;
     arm: THREE.BufferGeometry;
     leg: THREE.BufferGeometry;
@@ -99,15 +130,27 @@ export class CharacterMeshFactory {
   public createPlayer(): AnimatedEntityMesh {
     if (!this.playerGeos) {
       this.playerGeos = {
-        hood: this.track(new THREE.ConeGeometry(0.32, 0.48, 6)),
-        visor: this.track(new THREE.BoxGeometry(0.38, 0.11, 0.25)),
-        torso: this.track(new THREE.CylinderGeometry(0.28, 0.34, 0.72, 6)),
-        core: this.track(new THREE.OctahedronGeometry(0.16, 0)),
-        pauldron: this.track(new THREE.BoxGeometry(0.24, 0.14, 0.32)),
-        coat: this.track(new THREE.CylinderGeometry(0.35, 0.48, 0.56, 6, 1, false)),
-        arm: this.track(new THREE.BoxGeometry(0.16, 0.52, 0.18)),
-        leg: this.track(new THREE.BoxGeometry(0.18, 0.56, 0.2)),
-        bootTrim: this.track(new THREE.BoxGeometry(0.21, 0.1, 0.24))
+        head: this.track(new THREE.IcosahedronGeometry(0.26, 1)),
+        hairCap: this.track(new THREE.CylinderGeometry(0.27, 0.29, 0.19, 8)),
+        hairBang: this.track(new THREE.BoxGeometry(0.38, 0.1, 0.14)),
+        eye: this.track(new THREE.BoxGeometry(0.08, 0.09, 0.06)),
+        blush: this.track(new THREE.BoxGeometry(0.09, 0.05, 0.05)),
+        beanie: this.track(new THREE.ConeGeometry(0.32, 0.28, 8)),
+        antennaStalk: this.track(new THREE.CylinderGeometry(0.025, 0.025, 0.26, 6)),
+        antennaBob: this.track(new THREE.OctahedronGeometry(0.085, 0)),
+        scarf: this.track(new THREE.BoxGeometry(0.36, 0.1, 0.56)),
+        torso: this.track(new THREE.CylinderGeometry(0.28, 0.34, 0.68, 6)),
+        core: this.track(new THREE.OctahedronGeometry(0.15, 0)),
+        pauldron: this.track(new THREE.BoxGeometry(0.26, 0.14, 0.34)),
+        coat: this.track(new THREE.CylinderGeometry(0.34, 0.46, 0.52, 6, 1, false)),
+        arm: this.track(new THREE.BoxGeometry(0.15, 0.46, 0.16)),
+        hand: this.track(new THREE.BoxGeometry(0.13, 0.13, 0.13)),
+        leg: this.track(new THREE.BoxGeometry(0.17, 0.52, 0.18)),
+        bootTrim: this.track(new THREE.BoxGeometry(0.2, 0.1, 0.24)),
+        visor: this.track(new THREE.BoxGeometry(0.42, 0.11, 0.24)),
+        wingBlade: this.track(new THREE.BoxGeometry(0.75, 0.06, 0.18)),
+        crownHorn: this.track(new THREE.ConeGeometry(0.07, 0.34, 4)),
+        haloRing: this.track(new THREE.TorusGeometry(0.56, 0.04, 4, 12))
       };
     }
 
@@ -116,7 +159,7 @@ export class CharacterMeshFactory {
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
 
-    const groundGlow = this.addGroundGlow(group, 2.3, this.materials.glowCyanMat);
+    const groundGlow = this.addGroundGlow(group, 2.5, this.materials.glowCyanMat);
 
     const addPart = (
       geo: THREE.BufferGeometry,
@@ -138,54 +181,121 @@ export class CharacterMeshFactory {
       return mesh;
     };
 
+    // Legs & glowing cyan boots
     const leftLegPivot = new THREE.Group();
-    leftLegPivot.position.set(-0.14, 0.56, 0);
-    addPart(g.leg, this.materials.darkArmor, [0, -0.28, 0], undefined, leftLegPivot);
-    addPart(g.bootTrim, this.materials.cyanEmissive, [0, -0.51, 0.02], undefined, leftLegPivot, false);
+    leftLegPivot.position.set(-0.14, 0.54, 0);
+    addPart(g.leg, this.materials.darkArmor, [0, -0.25, 0], undefined, leftLegPivot);
+    addPart(g.bootTrim, this.materials.cyanEmissive, [0, -0.49, 0.02], undefined, leftLegPivot, false);
     group.add(leftLegPivot);
 
     const rightLegPivot = new THREE.Group();
-    rightLegPivot.position.set(0.14, 0.56, 0);
-    addPart(g.leg, this.materials.darkArmor, [0, -0.28, 0], undefined, rightLegPivot);
-    addPart(g.bootTrim, this.materials.cyanEmissive, [0, -0.51, 0.02], undefined, rightLegPivot, false);
+    rightLegPivot.position.set(0.14, 0.54, 0);
+    addPart(g.leg, this.materials.darkArmor, [0, -0.25, 0], undefined, rightLegPivot);
+    addPart(g.bootTrim, this.materials.cyanEmissive, [0, -0.49, 0.02], undefined, rightLegPivot, false);
     group.add(rightLegPivot);
 
-    addPart(g.coat, this.materials.charcoalArmor, [0, 0.72, 0]);
-    addPart(g.torso, this.materials.charcoalArmor, [0, 1.15, 0]);
-
-    // Angular cybernetic shoulder pauldrons with cyan trims & dorsal thruster jets
-    addPart(g.pauldron, this.materials.darkArmor, [-0.36, 1.44, 0], [0, 0, 0.18]);
-    addPart(g.pauldron, this.materials.darkArmor, [0.36, 1.44, 0], [0, 0, -0.18]);
-    addPart(g.bootTrim, this.materials.cyanEmissive, [-0.38, 1.52, 0.02], [0, 0, 0.18], group, false);
-    addPart(g.bootTrim, this.materials.cyanEmissive, [0.38, 1.52, 0.02], [0, 0, -0.18], group, false);
-    // Coat-tail side neon trim strips
-    addPart(g.bootTrim, this.materials.cyanSoftEmissive, [-0.38, 0.64, -0.1], [0, 0, 0.12], group, false);
-    addPart(g.bootTrim, this.materials.cyanSoftEmissive, [0.38, 0.64, -0.1], [0, 0, -0.12], group, false);
+    // Humanized bright cool silver-white jacket & coat (high contrast vs dark villains)
+    addPart(g.coat, this.materials.heroJacket, [0, 0.72, 0]);
+    addPart(g.torso, this.materials.heroJacket, [0, 1.12, 0]);
 
     const coreMesh = addPart(
       g.core,
       this.materials.cyanEmissive,
-      [0, 1.24, 0.28],
+      [0, 1.18, 0.27],
       undefined,
       group,
       false
     );
-    // Dorsal cyan thruster flame jet
+
     const thrusterMesh = addPart(
       g.bootTrim,
       this.materials.cyanEmissive,
-      [0, 1.32, -0.26],
+      [0, 1.24, -0.26],
       undefined,
       group,
       false
     );
-    thrusterMesh.scale.set(1.2, 1.0, 1.2);
+    thrusterMesh.scale.set(1.1, 1.0, 1.1);
 
-    addPart(g.arm, this.materials.darkArmor, [-0.39, 1.12, 0.05], [0.2, 0, 0.16]);
-    addPart(g.arm, this.materials.darkArmor, [0.39, 1.12, 0.05], [-0.2, 0, -0.16]);
+    // Humanized arms & warm skin hands
+    addPart(g.arm, this.materials.heroJacket, [-0.37, 1.12, 0.04], [0.18, 0, 0.16]);
+    addPart(g.hand, this.materials.heroSkin, [-0.41, 0.86, 0.11]);
+    addPart(g.arm, this.materials.heroJacket, [0.37, 1.12, 0.04], [-0.18, 0, -0.16]);
+    addPart(g.hand, this.materials.heroSkin, [0.41, 0.86, -0.02]);
 
-    addPart(g.hood, this.materials.charcoalArmor, [0, 1.68, -0.02]);
-    addPart(g.visor, this.materials.cyanEmissive, [0, 1.6, 0.21], [0.15, 0, 0], group, false);
+    // Humanized head group (scaled chibi -> heroic by SyncPlayer)
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.62, 0.02);
+    group.add(headGroup);
+
+    addPart(g.head, this.materials.heroSkin, [0, 0, 0], undefined, headGroup);
+    addPart(g.hairCap, this.materials.heroHair, [0, 0.12, -0.02], undefined, headGroup);
+    addPart(g.hairBang, this.materials.heroHair, [0, 0.14, 0.18], [0.22, 0, 0], headGroup);
+    // Expressive bright cyan friendly eyes
+    addPart(g.eye, this.materials.cyanEmissive, [-0.1, 0.01, 0.23], undefined, headGroup, false);
+    addPart(g.eye, this.materials.cyanEmissive, [0.1, 0.01, 0.23], undefined, headGroup, false);
+
+    // Stage 0 (Cute Rookie): rosy cheek blushes + oversized beanie + bouncy cyan antenna
+    const stage0Group = new THREE.Group();
+    headGroup.add(stage0Group);
+    // Put blushes and beanie cleanly inside stage0Group using head-relative offsets OR reparent into headGroup?
+    // Wait: keep stage0Group synced cleanly! Put head cute hat on stage0Group at base head height, OR attach stage0Head inside headGroup and body parts on stage0Group.
+    // Let's keep all head-attached cute parts directly inside headGroup or sync head scale uniformly:
+    // Actually, placing `cuteTop` inside `headGroup`? No, if stage0Group is ONLY visible at stage === 0 when headGroup scale is fixed 1.26, offsets at `y = 1.62 + offset * 1.26` stay exact OR even cleaner: scale `stage0Head` or let headGroup stay simple and keep cute beanie/blushes inside `stage0Group` positioned around `1.62 * ...`? Let's put stage0 accessories directly at headGroup coordinates by grouping inside `headGroup`? No: keep `stage0HeadGroup` inside `headGroup` AND toggle `stage0Group.visible` & `stage0HeadGroup.visible` — OR just keep `stage0Group` inside `headGroup` for headwear, and backpack in `stage1Group`/torso!
+    // Wait: `stage0Group` in `headGroup` means beanie, antenna, bobble, and cheek blushes automatically match `headGroup.scale` at every height! Let's do that for `stage0Group` (headwear + blushes) and keep `stage1Group`, `stage2Group`, `stage3Group` for torso/armor/wings, plus add visor/crown directly cleanly!
+    const leftBlush = new THREE.Mesh(g.blush, this.materials.heroBlush);
+    leftBlush.position.set(-0.15, -0.06, 0.22);
+    stage0Group.add(leftBlush);
+    const rightBlush = new THREE.Mesh(g.blush, this.materials.heroBlush);
+    rightBlush.position.set(0.15, -0.06, 0.22);
+    stage0Group.add(rightBlush);
+
+    addPart(g.beanie, this.materials.cyanSoftEmissive, [0, 0.24, -0.02], [-0.14, 0, 0], stage0Group, false);
+    addPart(g.antennaStalk, this.materials.heroJacket, [0, 0.38, -0.04], undefined, stage0Group, false);
+    addPart(g.antennaBob, this.materials.cyanEmissive, [0, 0.52, -0.04], undefined, stage0Group, false);
+
+    // Stage 1 (Striker): Cyber Scarf + Shoulder Guards + Forearm Bracers
+    const stage1Group = new THREE.Group();
+    stage1Group.visible = false;
+    group.add(stage1Group);
+    addPart(g.scarf, this.materials.cyanSoftEmissive, [0, 1.38, -0.18], [-0.38, 0, 0], stage1Group, false);
+    addPart(g.pauldron, this.materials.charcoalArmor, [-0.38, 1.44, 0], [0, 0, 0.18], stage1Group);
+    addPart(g.pauldron, this.materials.charcoalArmor, [0.38, 1.44, 0], [0, 0, -0.18], stage1Group);
+    addPart(g.bootTrim, this.materials.cyanEmissive, [-0.42, 1.0, 0.08], [0.2, 0, 0.16], stage1Group, false);
+    addPart(g.bootTrim, this.materials.cyanEmissive, [0.42, 1.0, 0.08], [-0.2, 0, -0.16], stage1Group, false);
+
+    // Stage 2 (Cyber Knight): Sleek Battle V-Visor + Glowing Pauldron Trims + Twin Jetpack Fins
+    const stage2Group = new THREE.Group();
+    stage2Group.visible = false;
+    group.add(stage2Group);
+    addPart(g.visor, this.materials.cyanEmissive, [0, 1.63, 0.19], [0.12, 0, 0], stage2Group, false);
+    addPart(g.bootTrim, this.materials.cyanEmissive, [-0.4, 1.52, 0.02], [0, 0, 0.18], stage2Group, false);
+    addPart(g.bootTrim, this.materials.cyanEmissive, [0.4, 1.52, 0.02], [0, 0, -0.18], stage2Group, false);
+    addPart(g.bootTrim, this.materials.cyanSoftEmissive, [-0.4, 0.64, -0.1], [0, 0, 0.14], stage2Group, false);
+    addPart(g.bootTrim, this.materials.cyanSoftEmissive, [0.4, 0.64, -0.1], [0, 0, -0.14], stage2Group, false);
+
+    // Stage 3 (Apex Overlord): Articulated Cyan/Magenta Energy Wings + Cyber Crown + Dorsal Halo
+    const stage3Group = new THREE.Group();
+    stage3Group.visible = false;
+    group.add(stage3Group);
+
+    const leftWing = new THREE.Group();
+    leftWing.position.set(-0.22, 1.32, -0.22);
+    stage3Group.add(leftWing);
+    addPart(g.wingBlade, this.materials.cyanEmissive, [-0.45, 0.24, -0.08], [0, 0.25, 0.28], leftWing, false);
+    addPart(g.wingBlade, this.materials.magentaEmissive, [-0.38, 0.02, -0.06], [0, 0.2, 0.05], leftWing, false);
+    addPart(g.wingBlade, this.materials.cyanSoftEmissive, [-0.3, -0.18, -0.04], [0, 0.15, -0.2], leftWing, false);
+
+    const rightWing = new THREE.Group();
+    rightWing.position.set(0.22, 1.32, -0.22);
+    stage3Group.add(rightWing);
+    addPart(g.wingBlade, this.materials.cyanEmissive, [0.45, 0.24, -0.08], [0, -0.25, -0.28], rightWing, false);
+    addPart(g.wingBlade, this.materials.magentaEmissive, [0.38, 0.02, -0.06], [0, -0.2, -0.05], rightWing, false);
+    addPart(g.wingBlade, this.materials.cyanSoftEmissive, [0.3, -0.18, -0.04], [0, -0.15, 0.2], rightWing, false);
+
+    addPart(g.crownHorn, this.materials.cyanEmissive, [-0.18, 1.92, 0.02], [0, 0, 0.24], stage3Group, false);
+    addPart(g.crownHorn, this.materials.cyanEmissive, [0.18, 1.92, 0.02], [0, 0, -0.24], stage3Group, false);
+    addPart(g.haloRing, this.materials.magentaEmissive, [0, 1.54, -0.34], [0.15, 0, 0], stage3Group, false);
 
     return {
       group,
@@ -193,6 +303,13 @@ export class CharacterMeshFactory {
       originalMaterials,
       coreMesh,
       thrusterMesh,
+      headGroup,
+      stage0Group,
+      stage1Group,
+      stage2Group,
+      stage3Group,
+      leftWing,
+      rightWing,
       leftLimb: leftLegPivot,
       rightLimb: rightLegPivot,
       groundGlow
@@ -215,9 +332,12 @@ export class CharacterMeshFactory {
   private createScrapper(): AnimatedEntityMesh {
     if (!this.scrapperGeos) {
       this.scrapperGeos = {
-        body: this.track(new THREE.DodecahedronGeometry(0.42, 0)),
-        eye: this.track(new THREE.OctahedronGeometry(0.16, 0)),
-        claw: this.track(new THREE.ConeGeometry(0.14, 0.44, 4))
+        body: this.track(new THREE.DodecahedronGeometry(0.44, 0)),
+        eye: this.track(new THREE.BoxGeometry(0.14, 0.07, 0.08)),
+        brow: this.track(new THREE.BoxGeometry(0.48, 0.1, 0.2)),
+        fang: this.track(new THREE.ConeGeometry(0.06, 0.2, 4)),
+        spine: this.track(new THREE.ConeGeometry(0.11, 0.36, 4)),
+        claw: this.track(new THREE.ConeGeometry(0.15, 0.56, 4))
       };
     }
     const g = this.scrapperGeos;
@@ -225,51 +345,78 @@ export class CharacterMeshFactory {
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
 
-    const groundGlow = this.addGroundGlow(group, 1.75, this.materials.glowMagentaMat);
+    const groundGlow = this.addGroundGlow(group, 1.85, this.materials.glowMagentaMat);
 
-    const body = new THREE.Mesh(g.body, this.materials.charcoalArmor);
-    body.position.set(0, 0.46, 0);
-    body.scale.set(1.15, 0.9, 1.0);
+    const body = new THREE.Mesh(g.body, this.materials.villainArmor);
+    body.position.set(0, 0.48, 0);
+    body.scale.set(1.18, 0.92, 1.04);
     body.castShadow = true;
     group.add(body);
     bodyMeshes.push(body);
-    originalMaterials.push(this.materials.charcoalArmor);
+    originalMaterials.push(this.materials.villainArmor);
 
-    const eye = new THREE.Mesh(g.eye, this.materials.magentaEmissive);
-    eye.position.set(0, 0.52, 0.38);
-    group.add(eye);
+    // Angry slanted brow + twin glaring crimson eyes + jagged predator fangs
+    const brow = new THREE.Mesh(g.brow, this.materials.villainSpikes);
+    brow.position.set(0, 0.68, 0.36);
+    brow.rotation.x = 0.35;
+    group.add(brow);
 
-    const leftClaw = new THREE.Mesh(g.claw, this.materials.darkArmor);
-    leftClaw.position.set(-0.46, 0.44, 0.24);
-    leftClaw.rotation.set(Math.PI / 2.2, 0, 0.25);
+    const leftEye = new THREE.Mesh(g.eye, this.materials.villainEye);
+    leftEye.position.set(-0.14, 0.56, 0.4);
+    leftEye.rotation.z = -0.32;
+    group.add(leftEye);
+
+    const rightEye = new THREE.Mesh(g.eye, this.materials.villainEye);
+    rightEye.position.set(0.14, 0.56, 0.4);
+    rightEye.rotation.z = 0.32;
+    group.add(rightEye);
+
+    for (const fx of [-0.14, 0, 0.14]) {
+      const fang = new THREE.Mesh(g.fang, this.materials.villainSpikes);
+      fang.position.set(fx, 0.36, 0.42);
+      fang.rotation.x = Math.PI * 0.85;
+      group.add(fang);
+    }
+
+    // 3 jagged dorsal back spikes
+    for (let s = 0; s < 3; s++) {
+      const spine = new THREE.Mesh(g.spine, this.materials.villainSpikes);
+      spine.position.set(0, 0.82 - s * 0.14, -0.08 - s * 0.18);
+      spine.rotation.x = -0.38 - s * 0.2;
+      group.add(spine);
+    }
+
+    const leftClaw = new THREE.Mesh(g.claw, this.materials.villainArmor);
+    leftClaw.position.set(-0.48, 0.44, 0.26);
+    leftClaw.rotation.set(Math.PI / 2.1, 0, 0.28);
     leftClaw.castShadow = true;
     group.add(leftClaw);
     bodyMeshes.push(leftClaw);
-    originalMaterials.push(this.materials.darkArmor);
+    originalMaterials.push(this.materials.villainArmor);
 
-    const rightClaw = new THREE.Mesh(g.claw, this.materials.darkArmor);
-    rightClaw.position.set(0.46, 0.44, 0.24);
-    rightClaw.rotation.set(Math.PI / 2.2, 0, -0.25);
+    const rightClaw = new THREE.Mesh(g.claw, this.materials.villainArmor);
+    rightClaw.position.set(0.48, 0.44, 0.26);
+    rightClaw.rotation.set(Math.PI / 2.1, 0, -0.28);
     rightClaw.castShadow = true;
     group.add(rightClaw);
     bodyMeshes.push(rightClaw);
-    originalMaterials.push(this.materials.darkArmor);
+    originalMaterials.push(this.materials.villainArmor);
 
-    const leftTip = new THREE.Mesh(g.eye, this.materials.magentaEmissive);
-    leftTip.position.set(-0.52, 0.42, 0.45);
-    leftTip.scale.set(0.45, 0.45, 0.75);
+    const leftTip = new THREE.Mesh(g.fang, this.materials.magentaEmissive);
+    leftTip.position.set(-0.56, 0.42, 0.52);
+    leftTip.rotation.x = Math.PI / 2;
     group.add(leftTip);
 
-    const rightTip = new THREE.Mesh(g.eye, this.materials.magentaEmissive);
-    rightTip.position.set(0.52, 0.42, 0.45);
-    rightTip.scale.set(0.45, 0.45, 0.75);
+    const rightTip = new THREE.Mesh(g.fang, this.materials.magentaEmissive);
+    rightTip.position.set(0.56, 0.42, 0.52);
+    rightTip.rotation.x = Math.PI / 2;
     group.add(rightTip);
 
     return {
       group,
       bodyMeshes,
       originalMaterials,
-      coreMesh: eye,
+      coreMesh: leftEye,
       leftLimb: leftClaw,
       rightLimb: rightClaw,
       groundGlow
@@ -279,9 +426,11 @@ export class CharacterMeshFactory {
   private createNeedle(): AnimatedEntityMesh {
     if (!this.needleGeos) {
       this.needleGeos = {
-        hull: this.track(new THREE.ConeGeometry(0.32, 1.05, 4)),
-        fin: this.track(new THREE.BoxGeometry(0.75, 0.08, 0.28)),
-        core: this.track(new THREE.BoxGeometry(0.14, 0.14, 0.55))
+        hull: this.track(new THREE.ConeGeometry(0.32, 1.12, 4)),
+        fin: this.track(new THREE.BoxGeometry(0.95, 0.07, 0.26)),
+        mandible: this.track(new THREE.ConeGeometry(0.06, 0.36, 4)),
+        stinger: this.track(new THREE.ConeGeometry(0.08, 0.48, 4)),
+        core: this.track(new THREE.BoxGeometry(0.14, 0.14, 0.52))
       };
     }
     const g = this.needleGeos;
@@ -289,27 +438,57 @@ export class CharacterMeshFactory {
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
 
-    const groundGlow = this.addGroundGlow(group, 1.65, this.materials.glowVioletMat);
+    const groundGlow = this.addGroundGlow(group, 1.75, this.materials.glowVioletMat);
 
-    const hull = new THREE.Mesh(g.hull, this.materials.slateArmor);
+    const hull = new THREE.Mesh(g.hull, this.materials.villainArmor);
     hull.position.set(0, 0.55, 0.05);
     hull.rotation.x = Math.PI / 2;
     hull.castShadow = true;
     group.add(hull);
     bodyMeshes.push(hull);
-    originalMaterials.push(this.materials.slateArmor);
+    originalMaterials.push(this.materials.villainArmor);
 
-    const fin = new THREE.Mesh(g.fin, this.materials.violetEmissive);
+    // Swept jagged razor wings + angry glowing violet edge
+    const fin = new THREE.Mesh(g.fin, this.materials.villainSpikes);
     fin.position.set(0, 0.56, -0.18);
     group.add(fin);
 
-    const noseTrim = new THREE.Mesh(g.core, this.materials.cyanEmissive);
-    noseTrim.position.set(0, 0.55, 0.52);
-    noseTrim.scale.set(0.55, 0.55, 0.45);
-    group.add(noseTrim);
+    // Angry crimson predator eyes + twin curved forward mandibles
+    const lEye = new THREE.Mesh(g.core, this.materials.villainEye);
+    lEye.position.set(-0.11, 0.64, 0.22);
+    lEye.scale.set(0.7, 0.4, 0.35);
+    lEye.rotation.z = -0.35;
+    group.add(lEye);
+
+    const rEye = new THREE.Mesh(g.core, this.materials.villainEye);
+    rEye.position.set(0.11, 0.64, 0.22);
+    rEye.scale.set(0.7, 0.4, 0.35);
+    rEye.rotation.z = 0.35;
+    group.add(rEye);
+
+    const lMandible = new THREE.Mesh(g.mandible, this.materials.villainSpikes);
+    lMandible.position.set(-0.18, 0.5, 0.55);
+    lMandible.rotation.set(Math.PI / 2, 0, -0.25);
+    group.add(lMandible);
+
+    const rMandible = new THREE.Mesh(g.mandible, this.materials.villainSpikes);
+    rMandible.position.set(0.18, 0.5, 0.55);
+    rMandible.rotation.set(Math.PI / 2, 0, 0.25);
+    group.add(rMandible);
+
+    // Curved overhead scorpion stinger tail with crimson tip
+    const stingerBase = new THREE.Mesh(g.stinger, this.materials.villainSpikes);
+    stingerBase.position.set(0, 0.88, -0.35);
+    stingerBase.rotation.x = 0.6;
+    group.add(stingerBase);
+
+    const stingerTip = new THREE.Mesh(g.mandible, this.materials.villainEye);
+    stingerTip.position.set(0, 1.06, -0.16);
+    stingerTip.rotation.x = Math.PI * 0.65;
+    group.add(stingerTip);
 
     const core = new THREE.Mesh(g.core, this.materials.violetEmissive);
-    core.position.set(0, 0.65, 0);
+    core.position.set(0, 0.65, -0.06);
     group.add(core);
 
     return { group, bodyMeshes, originalMaterials, coreMesh: core, groundGlow };
@@ -318,10 +497,12 @@ export class CharacterMeshFactory {
   private createSentry(): AnimatedEntityMesh {
     if (!this.sentryGeos) {
       this.sentryGeos = {
-        hull: this.track(new THREE.OctahedronGeometry(0.46, 0)),
-        ring: this.track(new THREE.TorusGeometry(0.54, 0.06, 4, 8)),
-        pod: this.track(new THREE.CylinderGeometry(0.11, 0.14, 0.48, 6)),
-        emitter: this.track(new THREE.OctahedronGeometry(0.19, 0)),
+        hull: this.track(new THREE.OctahedronGeometry(0.48, 0)),
+        ring: this.track(new THREE.TorusGeometry(0.58, 0.06, 4, 8)),
+        pod: this.track(new THREE.CylinderGeometry(0.12, 0.15, 0.52, 6)),
+        emitter: this.track(new THREE.OctahedronGeometry(0.22, 0)),
+        spike: this.track(new THREE.ConeGeometry(0.09, 0.42, 4)),
+        talon: this.track(new THREE.ConeGeometry(0.07, 0.38, 4)),
         tether: this.track(new THREE.CylinderGeometry(0.02, 0.04, 4.4, 4))
       };
     }
@@ -330,44 +511,62 @@ export class CharacterMeshFactory {
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
 
-    const groundGlow = this.addGroundGlow(group, 2.4, this.materials.glowMagentaMat);
+    const groundGlow = this.addGroundGlow(group, 2.5, this.materials.glowMagentaMat);
     const tether = new THREE.Mesh(g.tether, this.materials.violetEmissive);
     tether.position.set(0, -1.6, 0);
     group.add(tether);
 
-    const hull = new THREE.Mesh(g.hull, this.materials.darkArmor);
+    const hull = new THREE.Mesh(g.hull, this.materials.villainArmor);
     hull.position.set(0, 0.95, 0);
     hull.castShadow = true;
     group.add(hull);
     bodyMeshes.push(hull);
-    originalMaterials.push(this.materials.darkArmor);
+    originalMaterials.push(this.materials.villainArmor);
+
+    // 6-spike jagged dread crown around upper dome
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const sp = new THREE.Mesh(g.spike, this.materials.villainSpikes);
+      sp.position.set(Math.cos(a) * 0.34, 1.32, Math.sin(a) * 0.34);
+      sp.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45);
+      group.add(sp);
+    }
+
+    // 3 hanging predator talons below
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const tal = new THREE.Mesh(g.talon, this.materials.villainSpikes);
+      tal.position.set(Math.cos(a) * 0.28, 0.5, Math.sin(a) * 0.28);
+      tal.rotation.x = Math.PI;
+      group.add(tal);
+    }
 
     const ring = new THREE.Mesh(g.ring, this.materials.magentaEmissive);
     ring.position.set(0, 0.95, 0);
     ring.rotation.x = Math.PI / 2;
     group.add(ring);
 
-    const leftPod = new THREE.Mesh(g.pod, this.materials.charcoalArmor);
-    leftPod.position.set(-0.56, 0.92, 0.14);
+    const leftPod = new THREE.Mesh(g.pod, this.materials.villainSpikes);
+    leftPod.position.set(-0.58, 0.92, 0.16);
     leftPod.rotation.x = Math.PI / 2;
     group.add(leftPod);
     bodyMeshes.push(leftPod);
-    originalMaterials.push(this.materials.charcoalArmor);
+    originalMaterials.push(this.materials.villainSpikes);
 
-    const rightPod = new THREE.Mesh(g.pod, this.materials.charcoalArmor);
-    rightPod.position.set(0.56, 0.92, 0.14);
+    const rightPod = new THREE.Mesh(g.pod, this.materials.villainSpikes);
+    rightPod.position.set(0.58, 0.92, 0.16);
     rightPod.rotation.x = Math.PI / 2;
     group.add(rightPod);
     bodyMeshes.push(rightPod);
-    originalMaterials.push(this.materials.charcoalArmor);
+    originalMaterials.push(this.materials.villainSpikes);
 
-    const emitter = new THREE.Mesh(g.emitter, this.materials.magentaEmissive);
-    emitter.position.set(0, 0.95, 0.42);
+    const emitter = new THREE.Mesh(g.emitter, this.materials.villainEye);
+    emitter.position.set(0, 0.95, 0.45);
     group.add(emitter);
 
-    const underCore = new THREE.Mesh(g.emitter, this.materials.violetEmissive);
+    const underCore = new THREE.Mesh(g.emitter, this.materials.magentaEmissive);
     underCore.position.set(0, 0.56, 0);
-    underCore.scale.set(0.9, 1.3, 0.9);
+    underCore.scale.set(0.85, 1.25, 0.85);
     group.add(underCore);
 
     return { group, bodyMeshes, originalMaterials, coreMesh: emitter, spinMesh: ring, groundGlow };
@@ -376,10 +575,13 @@ export class CharacterMeshFactory {
   private createBulwark(): AnimatedEntityMesh {
     if (!this.bulwarkGeos) {
       this.bulwarkGeos = {
-        torso: this.track(new THREE.BoxGeometry(1.15, 1.35, 0.95)),
-        shield: this.track(new THREE.BoxGeometry(1.38, 1.45, 0.24)),
-        pauldron: this.track(new THREE.BoxGeometry(0.45, 0.55, 0.72)),
-        core: this.track(new THREE.OctahedronGeometry(0.26, 0)),
+        torso: this.track(new THREE.BoxGeometry(1.18, 1.38, 0.98)),
+        shield: this.track(new THREE.BoxGeometry(1.42, 1.48, 0.24)),
+        pauldron: this.track(new THREE.BoxGeometry(0.46, 0.58, 0.74)),
+        horn: this.track(new THREE.ConeGeometry(0.14, 0.68, 5)),
+        spike: this.track(new THREE.ConeGeometry(0.08, 0.34, 4)),
+        eye: this.track(new THREE.BoxGeometry(0.18, 0.08, 0.1)),
+        core: this.track(new THREE.OctahedronGeometry(0.28, 0)),
         vent: this.track(new THREE.CylinderGeometry(0.18, 0.22, 0.55, 6))
       };
     }
@@ -388,49 +590,74 @@ export class CharacterMeshFactory {
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
 
-    const groundGlow = this.addGroundGlow(group, 2.9, this.materials.glowOrangeMat);
+    const groundGlow = this.addGroundGlow(group, 3.0, this.materials.glowOrangeMat);
 
-    const torso = new THREE.Mesh(g.torso, this.materials.charcoalArmor);
+    const torso = new THREE.Mesh(g.torso, this.materials.villainArmor);
     torso.position.set(0, 0.92, 0);
     torso.castShadow = true;
     group.add(torso);
     bodyMeshes.push(torso);
-    originalMaterials.push(this.materials.charcoalArmor);
+    originalMaterials.push(this.materials.villainArmor);
 
-    const shield = new THREE.Mesh(g.shield, this.materials.darkArmor);
-    shield.position.set(0, 0.92, 0.55);
+    const shield = new THREE.Mesh(g.shield, this.materials.villainSpikes);
+    shield.position.set(0, 0.92, 0.56);
     shield.castShadow = true;
     group.add(shield);
     bodyMeshes.push(shield);
-    originalMaterials.push(this.materials.darkArmor);
+    originalMaterials.push(this.materials.villainSpikes);
 
-    const leftPauldron = new THREE.Mesh(g.pauldron, this.materials.violetEmissive);
-    leftPauldron.position.set(-0.74, 1.42, 0);
+    // Battering-ram spikes on front of riot shield
+    for (const sx of [-0.42, 0, 0.42]) {
+      const sp = new THREE.Mesh(g.spike, this.materials.villainArmor);
+      sp.position.set(sx, 0.72, 0.8);
+      sp.rotation.x = Math.PI / 2;
+      group.add(sp);
+    }
+
+    const leftPauldron = new THREE.Mesh(g.pauldron, this.materials.villainSpikes);
+    leftPauldron.position.set(-0.76, 1.42, 0);
     group.add(leftPauldron);
 
-    const rightPauldron = new THREE.Mesh(g.pauldron, this.materials.violetEmissive);
-    rightPauldron.position.set(0.74, 1.42, 0);
+    const rightPauldron = new THREE.Mesh(g.pauldron, this.materials.villainSpikes);
+    rightPauldron.position.set(0.76, 1.42, 0);
     group.add(rightPauldron);
+
+    // Twin curved demonic horns jutting forward/upward
+    const leftHorn = new THREE.Mesh(g.horn, this.materials.villainSpikes);
+    leftHorn.position.set(-0.56, 1.92, 0.14);
+    leftHorn.rotation.set(0.45, 0, 0.35);
+    group.add(leftHorn);
+
+    const rightHorn = new THREE.Mesh(g.horn, this.materials.villainSpikes);
+    rightHorn.position.set(0.56, 1.92, 0.14);
+    rightHorn.rotation.set(0.45, 0, -0.35);
+    group.add(rightHorn);
+
+    // Glaring crimson eyes on skull-mask visor
+    const lEye = new THREE.Mesh(g.eye, this.materials.villainEye);
+    lEye.position.set(-0.22, 1.54, 0.56);
+    lEye.rotation.z = -0.24;
+    group.add(lEye);
+
+    const rEye = new THREE.Mesh(g.eye, this.materials.villainEye);
+    rEye.position.set(0.22, 1.54, 0.56);
+    rEye.rotation.z = 0.24;
+    group.add(rEye);
 
     // Volatile dorsal reactor vents telegraph explosive death hazard
     const leftVent = new THREE.Mesh(g.vent, this.materials.orangeEmissive);
-    leftVent.position.set(-0.36, 1.65, -0.32);
+    leftVent.position.set(-0.36, 1.68, -0.34);
     leftVent.rotation.x = -0.25;
     group.add(leftVent);
 
     const rightVent = new THREE.Mesh(g.vent, this.materials.orangeEmissive);
-    rightVent.position.set(0.36, 1.65, -0.32);
+    rightVent.position.set(0.36, 1.68, -0.34);
     rightVent.rotation.x = -0.25;
     group.add(rightVent);
 
     const core = new THREE.Mesh(g.core, this.materials.orangeEmissive);
-    core.position.set(0, 1.05, 0.72);
+    core.position.set(0, 1.05, 0.76);
     group.add(core);
-
-    const shieldVisor = new THREE.Mesh(g.pauldron, this.materials.violetEmissive);
-    shieldVisor.position.set(0, 1.48, 0.62);
-    shieldVisor.scale.set(2.2, 0.28, 0.28);
-    group.add(shieldVisor);
 
     return { group, bodyMeshes, originalMaterials, coreMesh: core, groundGlow };
   }
@@ -438,13 +665,15 @@ export class CharacterMeshFactory {
   public createReactorWarden(): AnimatedEntityMesh {
     if (!this.bossGeos) {
       this.bossGeos = {
-        torso: this.track(new THREE.BoxGeometry(2.1, 2.1, 1.5)),
-        head: this.track(new THREE.CylinderGeometry(0.55, 0.72, 0.75, 6)),
-        shoulder: this.track(new THREE.BoxGeometry(0.95, 1.1, 1.35)),
-        stack: this.track(new THREE.CylinderGeometry(0.28, 0.36, 1.5, 6)),
-        core: this.track(new THREE.OctahedronGeometry(0.52, 0)),
-        arm: this.track(new THREE.BoxGeometry(0.62, 1.65, 0.68)),
-        leg: this.track(new THREE.BoxGeometry(0.68, 1.35, 0.76))
+        torso: this.track(new THREE.BoxGeometry(2.15, 2.15, 1.54)),
+        head: this.track(new THREE.CylinderGeometry(0.56, 0.74, 0.78, 6)),
+        shoulder: this.track(new THREE.BoxGeometry(0.98, 1.12, 1.38)),
+        stack: this.track(new THREE.CylinderGeometry(0.28, 0.36, 1.55, 6)),
+        horn: this.track(new THREE.ConeGeometry(0.22, 1.25, 5)),
+        jaw: this.track(new THREE.BoxGeometry(0.68, 0.16, 0.42)),
+        core: this.track(new THREE.OctahedronGeometry(0.54, 0)),
+        arm: this.track(new THREE.BoxGeometry(0.64, 1.68, 0.7)),
+        leg: this.track(new THREE.BoxGeometry(0.7, 1.38, 0.78))
       };
     }
     const g = this.bossGeos;
@@ -452,7 +681,7 @@ export class CharacterMeshFactory {
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
 
-    const groundGlow = this.addGroundGlow(group, 5.4, this.materials.glowOrangeMat);
+    const groundGlow = this.addGroundGlow(group, 5.6, this.materials.glowOrangeMat);
 
     const addPart = (
       geo: THREE.BufferGeometry,
@@ -473,21 +702,29 @@ export class CharacterMeshFactory {
       return m;
     };
 
-    addPart(g.leg, this.materials.darkArmor, [-0.62, 0.68, 0]);
-    addPart(g.leg, this.materials.darkArmor, [0.62, 0.68, 0]);
-    addPart(g.torso, this.materials.charcoalArmor, [0, 2.25, 0]);
-    addPart(g.head, this.materials.darkArmor, [0, 3.65, 0.1]);
+    addPart(g.leg, this.materials.villainArmor, [-0.62, 0.68, 0]);
+    addPart(g.leg, this.materials.villainArmor, [0.62, 0.68, 0]);
+    addPart(g.torso, this.materials.villainArmor, [0, 2.25, 0]);
+    addPart(g.head, this.materials.villainSpikes, [0, 3.65, 0.1]);
 
-    addPart(g.shoulder, this.materials.darkArmor, [-1.48, 2.95, 0]);
-    addPart(g.shoulder, this.materials.darkArmor, [1.48, 2.95, 0]);
+    // Massive tyrant crown horns + glaring crimson eyes + armored jaw grille
+    addPart(g.horn, this.materials.villainSpikes, [-0.55, 4.35, 0.16], [0.4, 0, 0.36]);
+    addPart(g.horn, this.materials.villainSpikes, [0.55, 4.35, 0.16], [0.4, 0, -0.36]);
+    const bossEyeL = addPart(g.jaw, this.materials.villainEye, [-0.24, 3.74, 0.62], [0, 0, -0.22], false);
+    bossEyeL.scale.set(0.36, 0.6, 0.35);
+    const bossEyeR = addPart(g.jaw, this.materials.villainEye, [0.24, 3.74, 0.62], [0, 0, 0.22], false);
+    bossEyeR.scale.set(0.36, 0.6, 0.35);
+    addPart(g.jaw, this.materials.redEmissive, [0, 3.42, 0.6], undefined, false);
+
+    addPart(g.shoulder, this.materials.villainSpikes, [-1.48, 2.95, 0]);
+    addPart(g.shoulder, this.materials.villainSpikes, [1.48, 2.95, 0]);
     addPart(g.stack, this.materials.orangeEmissive, [-1.25, 3.85, -0.35], [0, 0, 0.32], false);
     addPart(g.stack, this.materials.orangeEmissive, [1.25, 3.85, -0.35], [0, 0, -0.32], false);
 
-    const leftArm = addPart(g.arm, this.materials.charcoalArmor, [-1.65, 1.85, 0.15]);
-    const rightArm = addPart(g.arm, this.materials.charcoalArmor, [1.65, 1.85, 0.15]);
+    const leftArm = addPart(g.arm, this.materials.villainArmor, [-1.65, 1.85, 0.15]);
+    const rightArm = addPart(g.arm, this.materials.villainArmor, [1.65, 1.85, 0.15]);
 
     const core = addPart(g.core, this.materials.orangeEmissive, [0, 2.32, 0.85], undefined, false);
-
     const shoulderRing = addPart(g.core, this.materials.orangeEmissive, [0, 2.32, 0.85], undefined, false);
     shoulderRing.scale.set(1.45, 1.45, 0.35);
 

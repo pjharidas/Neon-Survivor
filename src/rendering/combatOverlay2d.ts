@@ -125,6 +125,24 @@ export class CombatOverlay2D {
             maxLife: 0.75
           });
           break;
+        case 'hero_evolved':
+          this.items.push({
+            worldX: ev.x,
+            worldY: 2.6,
+            worldZ: ev.z,
+            text:
+              ev.stage === 3
+                ? 'APEX OVERLORD!'
+                : ev.stage === 2
+                  ? 'CYBER KNIGHT!'
+                  : 'STRIKER EVOLVED!',
+            color: ev.stage === 3 ? '#FF2BD6' : '#00F0FF',
+            scale: 1.32,
+            vy: 1.15,
+            life: 1.25,
+            maxLife: 1.25
+          });
+          break;
         case 'volatile_armed':
           this.items.push({
             worldX: ev.x,

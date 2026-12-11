@@ -217,6 +217,9 @@ export class GameSimulation {
     if (!chosen) return false;
 
     applyUpgrade(chosen.id, this.player, this.weapons, this.upgradeStacks);
+    this.player.upgradesTaken += 1;
+    this.events.push({ type: 'upgrade_selected', upgradeId: chosen.id });
+    this.checkHeroEvolution();
     this.pendingLevelUps = Math.max(0, this.pendingLevelUps - 1);
 
     if (this.pendingLevelUps > 0) {
@@ -232,6 +235,7 @@ export class GameSimulation {
         this.upgradeChoiceTimer = 0;
       } else {
         this.upgradeChoiceTimer = SIMULATION_CONFIG.upgradeChoiceDurationSeconds;
+        this.events.push({ type: 'upgrade_box_appear', level: this.player.level });
       }
     } else {
       this.pendingChoices = [];
@@ -358,6 +362,7 @@ export class GameSimulation {
 
     const xpResult = updateXpPickups(dt, this.player, this.xpFragments, this.events);
     if (xpResult.leveledUpCount > 0) {
+      this.checkHeroEvolution();
       this.pendingLevelUps += xpResult.leveledUpCount;
       if (this.pendingChoices.length === 0) {
         const choices = rollUpgradeChoices(
@@ -370,6 +375,7 @@ export class GameSimulation {
         if (choices.length > 0) {
           this.pendingChoices = choices;
           this.upgradeChoiceTimer = SIMULATION_CONFIG.upgradeChoiceDurationSeconds;
+          this.events.push({ type: 'upgrade_box_appear', level: this.player.level });
         } else {
           this.pendingLevelUps = 0;
           this.upgradeChoiceTimer = 0;
@@ -578,6 +584,7 @@ export class GameSimulation {
           if (nextChoices.length > 0) {
             this.pendingChoices = nextChoices;
             this.upgradeChoiceTimer = SIMULATION_CONFIG.upgradeChoiceDurationSeconds;
+            this.events.push({ type: 'upgrade_box_appear', level: this.player.level });
           } else {
             this.pendingChoices = [];
             this.pendingLevelUps = 0;
@@ -917,6 +924,27 @@ export class GameSimulation {
     this.alertBannerTimer = 2.4;
   }
 
+  private checkHeroEvolution(): void {
+    const power = Math.max(0, this.player.level - 1) + this.player.upgradesTaken;
+    const nextStage = power >= 9 ? 3 : power >= 5 ? 2 : power >= 2 ? 1 : 0;
+    if (nextStage > this.player.evolutionStage) {
+      this.player.evolutionStage = nextStage;
+      this.events.push({
+        type: 'hero_evolved',
+        stage: nextStage,
+        x: this.player.x,
+        z: this.player.z
+      });
+      const label =
+        nextStage === 3
+          ? 'HERO EVOLVED // APEX OVERLORD'
+          : nextStage === 2
+            ? 'HERO EVOLVED // CYBER KNIGHT'
+            : 'HERO EVOLVED // STRIKER';
+      this.setAlertBanner(label);
+    }
+  }
+
   private fireEmergencyShieldBlast(): void {
     triggerRadialBlast(this.player.x, this.player.z, 6.0, 60, 6.5, {
       player: this.player,
@@ -1112,6 +1140,8 @@ export class GameSimulation {
       invulnerableTimer: 0,
       hitFlashTimer: 0,
       overdriveTimer: 0,
+      upgradesTaken: 0,
+      evolutionStage: 0,
       emergencyShieldAvailable: false,
       emergencyShieldUsed: false
     };

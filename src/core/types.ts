@@ -132,6 +132,8 @@ export interface PlayerState {
   invulnerableTimer: number;
   hitFlashTimer: number;
   overdriveTimer: number;
+  upgradesTaken: number;
+  evolutionStage: number;
   emergencyShieldAvailable: boolean;
   emergencyShieldUsed: boolean;
 }
@@ -285,6 +287,9 @@ export type SimEvent =
   | { type: 'player_dash'; x: number; z: number }
   | { type: 'emergency_shield'; x: number; z: number }
   | { type: 'level_up'; level: number }
+  | { type: 'upgrade_box_appear'; level: number }
+  | { type: 'upgrade_selected'; upgradeId: UpgradeId }
+  | { type: 'hero_evolved'; stage: number; x: number; z: number }
   | { type: 'upgrade_expired' }
   | { type: 'boss_warning' }
   | { type: 'boss_spawn'; x: number; z: number }

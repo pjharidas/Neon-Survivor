@@ -2,7 +2,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { SIMULATION_CONFIG } from '../data/config';
 import { PersistenceService } from '../core/persistence';
-import type { GameSettings, HudSnapshot, PersistentData, RunSummary } from '../core/types';
+import type { GameSettings, HudSnapshot, PersistentData, RunSummary, SimEvent } from '../core/types';
 import { GameSimulation } from '../gameplay/simulation';
 import { InputManager } from '../input/inputManager';
 import { SceneManager } from '../rendering/sceneManager';
@@ -42,6 +42,7 @@ export class GameController {
   private capListenersCleanup: (() => void) | null = null;
   private upgradeHoldSlot: number | null = null;
   private upgradeHoldRatio = 0;
+  private readonly pendingVisualEvents: SimEvent[] = [];
 
   public constructor() {
     this.persistentData = this.persistence.load();
@@ -110,6 +111,7 @@ export class GameController {
     this.overlay?.clear();
     this.upgradeHoldSlot = null;
     this.upgradeHoldRatio = 0;
+    this.pendingVisualEvents.length = 0;
     this.simulation.startNewRun();
     this.audio.setMusicMode('gameplay');
     this.publishSnapshot();
@@ -152,6 +154,10 @@ export class GameController {
   public chooseUpgrade(index: number): void {
     if (this.simulation.chooseUpgrade(index)) {
       this.audio.unlock();
+      const events = this.simulation.flushEvents();
+      this.audio.handleEvents(events);
+      this.overlay?.consumeEvents(events);
+      this.pendingVisualEvents.push(...events);
       this.upgradeHoldSlot = null;
       this.upgradeHoldRatio = 0;
       this.publishSnapshot();
@@ -221,6 +227,10 @@ export class GameController {
       if (hold.completedIndex !== null) {
         this.chooseUpgrade(hold.completedIndex);
       } else {
+        if (hold.slot !== null && prevHoldSlot !== hold.slot) {
+          this.audio.unlock();
+          this.audio.playHoldTick(hold.slot);
+        }
         this.upgradeHoldSlot = hold.slot;
         this.upgradeHoldRatio = hold.ratio;
       }
@@ -238,6 +248,10 @@ export class GameController {
 
     const nextState = this.simulation.state;
     const isMenu = nextState === 'MAIN_MENU';
+    const renderEvents =
+      this.pendingVisualEvents.length > 0
+        ? [...this.pendingVisualEvents.splice(0), ...events]
+        : events;
     this.scene?.renderFrame(
       {
         elapsedSeconds: isMenu ? this.menuClock : this.simulation.elapsedSeconds,
@@ -251,7 +265,7 @@ export class GameController {
         volatileExplosions: this.simulation.volatileExplosions,
         boostPads: this.simulation.boostPads,
         boss: this.simulation.boss,
-        events
+        events: renderEvents
       },
       dt
     );

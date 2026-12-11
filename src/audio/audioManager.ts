@@ -150,6 +150,18 @@ export class AudioManager {
           this.playChord([523.25, 659.25, 783.99, 1046.5], 0.24, 'triangle', 0.26);
           this.triggerHaptic(ImpactStyle.Medium);
           break;
+        case 'upgrade_box_appear':
+          this.playArpeggio([587.33, 880, 1174.66, 1567.98], 0.055, 'triangle', 0.28);
+          this.triggerHaptic(ImpactStyle.Light);
+          break;
+        case 'upgrade_selected':
+          this.playArpeggio([659.25, 987.77, 1318.5], 0.04, 'sine', 0.25);
+          this.triggerHaptic(ImpactStyle.Light);
+          break;
+        case 'hero_evolved':
+          this.playArpeggio([440, 554.37, 659.25, 880, 1108.73, 1318.5], 0.055, 'triangle', 0.3);
+          this.triggerHaptic(ImpactStyle.Medium);
+          break;
         case 'upgrade_expired':
           this.playTone(260, 120, 0.16, 'triangle', 0.18);
           break;
@@ -189,6 +201,11 @@ export class AudioManager {
           break;
       }
     }
+  }
+
+  public playHoldTick(slot: number): void {
+    const base = 520 + slot * 90;
+    this.playTone(base, base + 110, 0.055, 'sine', 0.14);
   }
 
   public dispose(): void {
@@ -293,6 +310,36 @@ export class AudioManager {
       gain.connect(this.ctx.destination);
       osc.start(now);
       osc.stop(now + duration + 0.02);
+    } catch {
+      // Safe no-op fallback
+    }
+  }
+
+  private playArpeggio(
+    freqs: number[],
+    stepSeconds: number,
+    type: OscillatorType,
+    relativeGain: number
+  ): void {
+    const vol = this.effectiveSfxVolume();
+    if (!this.ctx || this.ctx.state !== 'running' || vol <= 0.001) return;
+    try {
+      const baseTime = this.ctx.currentTime;
+      freqs.forEach((f, idx) => {
+        if (!this.ctx) return;
+        const start = baseTime + idx * stepSeconds;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(vol * relativeGain, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.18);
+      });
     } catch {
       // Safe no-op fallback
     }

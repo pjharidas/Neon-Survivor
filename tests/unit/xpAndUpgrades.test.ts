@@ -229,4 +229,37 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
     expect(completed.completedIndex).toBe(1);
     expect(picked).toEqual([1]);
   });
+
+  it('emits upgrade_box_appear, upgrade_selected, and hero_evolved stages 0->1->2->3', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(990)
+    });
+    sim.startNewRun(990);
+    sim.enemies = [];
+    expect(sim.player.evolutionStage).toBe(0);
+
+    // Trigger enough XP for multiple levels & pick upgrades to evolve hero across stages 1, 2, 3
+    sim.xpFragments.push({
+      id: 99,
+      x: sim.player.x,
+      z: sim.player.z,
+      value: 650,
+      bobOffset: 0,
+      magnetized: true
+    });
+    const ev1 = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(ev1.some((e) => e.type === 'upgrade_box_appear')).toBe(true);
+
+    const stagesSeen = new Set<number>();
+    while (sim.pendingChoices.length > 0) {
+      expect(sim.chooseUpgrade(0)).toBe(true);
+      const evs = sim.flushEvents();
+      if (evs.some((e) => e.type === 'hero_evolved')) {
+        stagesSeen.add(sim.player.evolutionStage);
+      }
+    }
+    expect(sim.player.upgradesTaken).toBeGreaterThanOrEqual(4);
+    expect(sim.player.evolutionStage).toBe(3);
+    expect(stagesSeen.size).toBeGreaterThanOrEqual(1);
+  });
 });

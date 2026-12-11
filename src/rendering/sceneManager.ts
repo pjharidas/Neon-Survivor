@@ -332,6 +332,28 @@ export class SceneManager {
 
     const totalY = player.y + bob;
     this.playerVisual.group.position.set(player.x, totalY, player.z);
+    const stage = player.evolutionStage;
+    const heroScale = stage >= 3 ? 1.12 : stage === 2 ? 1.06 : stage === 1 ? 1.0 : 0.94;
+    this.playerVisual.group.scale.set(heroScale, heroScale, heroScale);
+    if (this.playerVisual.headGroup) {
+      const headScale = stage === 0 ? 1.26 : stage === 1 ? 1.08 : 1.0;
+      this.playerVisual.headGroup.scale.set(headScale, headScale, headScale);
+      if (stage === 0) {
+        this.playerVisual.headGroup.rotation.z = Math.sin(elapsed * 5.2) * 0.08;
+      } else {
+        this.playerVisual.headGroup.rotation.z = 0;
+      }
+    }
+    if (this.playerVisual.stage0Group) this.playerVisual.stage0Group.visible = stage === 0;
+    if (this.playerVisual.stage1Group) this.playerVisual.stage1Group.visible = stage >= 1;
+    if (this.playerVisual.stage2Group) this.playerVisual.stage2Group.visible = stage >= 2;
+    if (this.playerVisual.stage3Group) this.playerVisual.stage3Group.visible = stage >= 3;
+    if (stage >= 3 && this.playerVisual.leftWing && this.playerVisual.rightWing) {
+      const flap = Math.sin(elapsed * 8) * 0.14;
+      this.playerVisual.leftWing.rotation.y = 0.15 + flap;
+      this.playerVisual.rightWing.rotation.y = -0.15 - flap;
+    }
+
     this.playerVisual.group.rotation.x =
       player.dashTimer > 0
         ? 0.24
@@ -348,7 +370,7 @@ export class SceneManager {
       this.playerVisual.thrusterMesh.scale.set(1, surge, 1);
     }
     if (this.playerVisual.groundGlow) {
-      this.playerVisual.groundGlow.position.y = 0.03 - totalY;
+      this.playerVisual.groundGlow.position.y = (0.03 - totalY) / heroScale;
       const gScale = Math.max(1.05, 2.0 - player.y * 0.22);
       this.playerVisual.groundGlow.scale.set(gScale, gScale, 1);
     }
