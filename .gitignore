@@ -12,3 +12,4 @@ android/build/
 android/local.properties
 .env
 .env.*
+artifacts/
