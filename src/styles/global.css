@@ -1388,3 +1388,18 @@ input[type='range'].cyber-range {
     padding: 3px;
   }
 }
+
+.hud-objective-run {
+  text-shadow: 0 0 10px rgba(52, 245, 154, 0.7);
+  animation: hudRunPulse 1.15s ease-in-out infinite;
+}
+
+@keyframes hudRunPulse {
+  0%, 100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.22);
+  }
+}

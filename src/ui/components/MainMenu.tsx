@@ -125,7 +125,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           style={{ width: '100%', minHeight: 48, fontSize: 18 }}
           onClick={onPlay}
         >
-          PLAY · ARENA {activeArena.number}
+          START RUN · ARENA {activeArena.number}
         </button>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>

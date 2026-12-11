@@ -9,6 +9,7 @@ import type {
   BoostPad,
   BossEntity,
   BossKind,
+  CorridorBarricade,
   CosmeticId,
   EnemyArchetype,
   EnemyEntity,
@@ -16,6 +17,7 @@ import type {
   MineEntity,
   PlayerState,
   ProjectileEntity,
+  SectorStagePhase,
   SimEvent,
   VolatileExplosion,
   WeaponLoadoutState,
@@ -33,6 +35,8 @@ export interface SceneRenderState {
   cityRestoration: number;
   batterySaver: boolean;
   arena: ArenaHazardState;
+  sectorPhase?: SectorStagePhase;
+  corridorBarricades?: readonly CorridorBarricade[];
   player: PlayerState;
   weapons: WeaponLoadoutState;
   enemies: readonly EnemyEntity[];
@@ -52,7 +56,9 @@ export class SceneManager {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
+  private readonly hemiLight: THREE.HemisphereLight;
   private readonly dirLight: THREE.DirectionalLight;
+  private readonly rimLight: THREE.DirectionalLight;
   private readonly playerLight: THREE.PointLight;
   private readonly envRenderTarget: THREE.WebGLRenderTarget | null = null;
   private readonly materials: MaterialBank;
@@ -124,8 +130,8 @@ export class SceneManager {
     const ambient = new THREE.AmbientLight(0x28385c, 0.58);
     this.scene.add(ambient);
 
-    const hemi = new THREE.HemisphereLight(PALETTE.skyHemi, PALETTE.groundHemi, 1.35);
-    this.scene.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight(PALETTE.skyHemi, PALETTE.groundHemi, 1.35);
+    this.scene.add(this.hemiLight);
 
     this.dirLight = new THREE.DirectionalLight(PALETTE.dirLight, 1.32);
     this.dirLight.position.set(14, 28, 12);
@@ -139,10 +145,11 @@ export class SceneManager {
     this.dirLight.shadow.camera.top = d;
     this.dirLight.shadow.camera.bottom = -d;
     this.scene.add(this.dirLight);
+    this.scene.add(this.dirLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0xb967ff, 0.95);
-    rimLight.position.set(-18, 16, -16);
-    this.scene.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight(0xb967ff, 0.95);
+    this.rimLight.position.set(-18, 16, -16);
+    this.scene.add(this.rimLight);
 
     this.playerLight = new THREE.PointLight(PALETTE.primaryCyan, 3.4, 10.5, 2.0);
     this.playerLight.position.set(0, 2.1, 3.2);
@@ -176,7 +183,10 @@ export class SceneManager {
     this.renderer.setClearColor(theme.voidHex, 1);
     this.scene.background = new THREE.Color(theme.voidHex);
     this.scene.fog = new THREE.FogExp2(theme.voidHex, theme.fogDensity);
+    this.hemiLight.color.setHex(theme.hemiSkyHex);
+    this.hemiLight.groundColor.setHex(theme.hemiGroundHex);
     this.dirLight.color.setHex(theme.keyLightHex);
+    this.rimLight.color.setHex(theme.rimLightHex);
     this.arena.setTheme(theme);
   }
 
@@ -358,6 +368,16 @@ export class SceneManager {
     );
     this.arena.syncBoostPads(state.boostPads, state.elapsedSeconds);
     this.arena.syncArenaHazards(state.arena, state.elapsedSeconds);
+    this.arena.syncGauntlet(
+      state.sectorPhase ?? 'arena_hold',
+      state.corridorBarricades ?? [],
+      state.elapsedSeconds
+    );
+    const lightFocusX = state.isMenuPreview ? 0 : state.player.x;
+    const lightFocusZ = state.isMenuPreview ? 0 : state.player.z;
+    this.dirLight.position.set(lightFocusX + 14, 28, lightFocusZ + 12);
+    this.dirLight.target.position.set(lightFocusX, 0, lightFocusZ);
+    this.dirLight.target.updateMatrixWorld();
     this.syncPlayer(state.player, state.elapsedSeconds, dt);
     this.syncEnemies(state.enemies, state.elapsedSeconds);
     this.syncBoss(state.boss, state.elapsedSeconds);
@@ -412,13 +432,18 @@ export class SceneManager {
     }
 
     const alpha = 1 - Math.exp(-8.5 * Math.max(0.001, dt));
+    const viewLevel = Math.max(0, Math.min(2, state.player.cameraViewLevel ?? 0));
     const focusX = state.player.x;
-    const focusZ = state.player.z;
+    const corridorLeadZ =
+      (state.sectorPhase === 'corridor_run' || state.sectorPhase === 'sector_exit') &&
+      viewLevel === 0
+        ? -2.6
+        : 0;
+    const focusZ = state.player.z + corridorLeadZ;
     this.camTarget.x += (focusX - this.camTarget.x) * alpha;
     this.camTarget.z += (focusZ - this.camTarget.z) * alpha;
 
     // Close Hero default camera -> smoothly elevates to Tactical Recon (1) -> Bird's-Eye View (2)
-    const viewLevel = Math.max(0, Math.min(2, state.player.cameraViewLevel ?? 0));
     let targetLookY = 0.9;
     if (viewLevel >= 2) {
       this.targetCamOffset.set(0, 27.5, 13.0);

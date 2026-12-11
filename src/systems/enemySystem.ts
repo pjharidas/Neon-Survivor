@@ -2,39 +2,51 @@ import { ARENA_CONFIG, PLAYER_CONFIG, SIMULATION_CONFIG } from '../data/config';
 import { ENEMY_DEFINITIONS } from '../data/enemies';
 import type { RngSource } from '../core/rng';
 import type {
+  CorridorBarricade,
   EnemyArchetype,
   EnemyEntity,
+  LevelBounds,
   MineEntity,
   PlayerState,
   ProjectileEntity,
+  SectorStagePhase,
   SimEvent
 } from '../core/types';
 import { applyDamageToPlayer } from './combatSystem';
+import {
+  clampToWalkableSpace,
+  GAUNTLET_LAYOUT,
+  resolveBarricadeCollision,
+  ZONE_A_BOUNDS
+} from './levelLayout';
 
 export function pickSafePerimeterPoint(
   rng: RngSource,
-  player: PlayerState
+  player: PlayerState,
+  bounds: LevelBounds = ZONE_A_BOUNDS
 ): { x: number; z: number } {
-  const edge = ARENA_CONFIG.playableHalfExtent - 0.3;
+  const minX = bounds.minX + 0.3;
+  const maxX = bounds.maxX - 0.3;
+  const minZ = bounds.minZ + 0.3;
+  const maxZ = bounds.maxZ - 0.3;
   const minDist = ARENA_CONFIG.safeSpawnDistanceFromPlayer;
 
   for (let attempt = 0; attempt < 16; attempt++) {
     const side = rng.int(0, 4);
-    const t = rng.range(-edge, edge);
     let x = 0;
     let z = 0;
     if (side === 0) {
-      x = t;
-      z = -edge;
+      x = rng.range(minX, maxX);
+      z = minZ;
     } else if (side === 1) {
-      x = t;
-      z = edge;
+      x = rng.range(minX, maxX);
+      z = maxZ;
     } else if (side === 2) {
-      x = -edge;
-      z = t;
+      x = minX;
+      z = rng.range(minZ, maxZ);
     } else {
-      x = edge;
-      z = t;
+      x = maxX;
+      z = rng.range(minZ, maxZ);
     }
 
     if (Math.hypot(x - player.x, z - player.z) >= minDist) {
@@ -42,17 +54,18 @@ export function pickSafePerimeterPoint(
     }
   }
 
-  const fx = player.x >= 0 ? -edge : edge;
-  const fz = player.z >= 0 ? -edge : edge;
+  const fx = player.x >= (minX + maxX) * 0.5 ? minX : maxX;
+  const fz = player.z >= bounds.centerZ ? minZ : maxZ;
   return { x: fx, z: fz };
 }
 
-export function spawnEnemy(
+export function spawnEnemyAt(
   enemies: EnemyEntity[],
   rng: RngSource,
   nextId: () => number,
   player: PlayerState,
   archetype: EnemyArchetype,
+  pos: { x: number; z: number },
   hpScale = 1,
   damageScale = 1,
   events?: SimEvent[],
@@ -64,7 +77,6 @@ export function spawnEnemy(
   }
 
   const def = ENEMY_DEFINITIONS[archetype];
-  const pos = pickSafePerimeterPoint(rng, player);
   const eliteHpMult = isElite ? 2.2 : 1.0;
   const eliteSpeedMult = isElite ? 1.2 : 1.0;
   const eliteRewardMult = isElite ? 3 : 1;
@@ -113,6 +125,67 @@ export function spawnEnemy(
   return entity;
 }
 
+export function spawnEnemy(
+  enemies: EnemyEntity[],
+  rng: RngSource,
+  nextId: () => number,
+  player: PlayerState,
+  archetype: EnemyArchetype,
+  hpScale = 1,
+  damageScale = 1,
+  events?: SimEvent[],
+  isElite = false,
+  speedScale = 1,
+  bounds: LevelBounds = ZONE_A_BOUNDS
+): EnemyEntity | null {
+  const pos = pickSafePerimeterPoint(rng, player, bounds);
+  return spawnEnemyAt(
+    enemies,
+    rng,
+    nextId,
+    player,
+    archetype,
+    pos,
+    hpScale,
+    damageScale,
+    events,
+    isElite,
+    speedScale
+  );
+}
+
+export function spawnCorridorAmbushEnemy(
+  enemies: EnemyEntity[],
+  rng: RngSource,
+  nextId: () => number,
+  player: PlayerState,
+  archetype: EnemyArchetype,
+  hpScale = 1,
+  damageScale = 1,
+  events?: SimEvent[],
+  isElite = false,
+  speedScale = 1
+): EnemyEntity | null {
+  const x = rng.range(-4.1, 4.1);
+  const z = Math.max(
+    GAUNTLET_LAYOUT.corridorMinZ + 2.0,
+    Math.min(GAUNTLET_LAYOUT.corridorMaxZ - 2.0, player.z - rng.range(9.5, 14.5))
+  );
+  return spawnEnemyAt(
+    enemies,
+    rng,
+    nextId,
+    player,
+    archetype,
+    { x, z },
+    hpScale,
+    damageScale,
+    events,
+    isElite,
+    speedScale
+  );
+}
+
 export function updateEnemies(
   dt: number,
   elapsedSeconds: number,
@@ -122,9 +195,10 @@ export function updateEnemies(
   events: SimEvent[],
   nextId: () => number,
   onEmergencyShieldBlast?: () => void,
-  mines?: MineEntity[]
+  mines?: MineEntity[],
+  sectorPhase: SectorStagePhase = 'arena_hold',
+  barricades?: readonly CorridorBarricade[]
 ): void {
-  const limit = ARENA_CONFIG.playableHalfExtent;
   const kbDecay = Math.exp(-8.5 * dt);
 
   // Update Aegis Node protective shield aura on nearby ground/aerial allies
@@ -299,8 +373,25 @@ export function updateEnemies(
       enemy.vz = 0;
     }
 
-    enemy.x = Math.max(-limit, Math.min(limit, enemy.x + (enemy.vx + enemy.knockbackX) * dt));
-    enemy.z = Math.max(-limit, Math.min(limit, enemy.z + (enemy.vz + enemy.knockbackZ) * dt));
+    const nextPos = clampToWalkableSpace(
+      enemy.x + (enemy.vx + enemy.knockbackX) * dt,
+      enemy.z + (enemy.vz + enemy.knockbackZ) * dt,
+      sectorPhase,
+      0
+    );
+    if (barricades && barricades.length > 0 && !enemy.isFlying) {
+      const resolved = resolveBarricadeCollision(
+        nextPos.x,
+        nextPos.z,
+        enemy.hitRadius,
+        barricades
+      );
+      enemy.x = resolved.x;
+      enemy.z = resolved.z;
+    } else {
+      enemy.x = nextPos.x;
+      enemy.z = nextPos.z;
+    }
     enemy.knockbackX *= kbDecay;
     enemy.knockbackZ *= kbDecay;
 

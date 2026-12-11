@@ -5,6 +5,7 @@ import type {
   ArenaHazardState,
   ArenaPhaseId,
   PlayerState,
+  SectorStagePhase,
   SimEvent
 } from '../core/types';
 import { applyDamageToPlayer } from './combatSystem';
@@ -108,7 +109,8 @@ export class ArenaDirector {
     player: PlayerState,
     events: SimEvent[],
     onPylonBlast: (x: number, z: number, radius: number, damage: number, knockback: number) => void,
-    onEmergencyShieldBlast?: () => void
+    onEmergencyShieldBlast?: () => void,
+    sectorPhase: SectorStagePhase = 'arena_hold'
   ): void {
     const nextPhase = this.resolvePhase(elapsedSeconds, finalBossActive);
     if (nextPhase.phase !== this.state.phase) {
@@ -122,8 +124,8 @@ export class ArenaDirector {
     }
 
     const phase = this.state.phase;
-    const isBoss = phase === 'boss_encounter';
-    this.state.northGateOpen = isBoss;
+    const isBoss = phase === 'boss_encounter' || sectorPhase === 'boss_fight' || sectorPhase === 'sector_exit';
+    this.state.northGateOpen = isBoss || sectorPhase === 'corridor_run';
     this.state.reactorRingEnergy =
       phase === 'boss_encounter'
         ? 1.0
@@ -190,8 +192,8 @@ export class ArenaDirector {
       }
     }
 
-    // Keep autonomous floor hazards clear during Final Boss so telegraphs stay unmistakable
-    if (isBoss) {
+    // Keep autonomous floor hazards clear during Corridor Run & Boss/Exit so runner & boss telegraphs stay unmistakable
+    if (isBoss || sectorPhase === 'corridor_run') {
       for (const lane of this.state.conduitLanes) {
         lane.state = 'inactive';
       }

@@ -1,4 +1,9 @@
-import type { ArenaId, BossKind } from '../core/types';
+import type {
+  ArenaId,
+  BossKind,
+  CorridorAmbush,
+  CorridorBarricade
+} from '../core/types';
 import type { WavePhase } from './waves';
 
 export interface ArenaHazardsConfig {
@@ -14,8 +19,18 @@ export interface ArenaHazardsConfig {
 export interface ArenaThemeConfig {
   voidHex: number;
   fogDensity: number;
+  floorBaseHex: number;
+  floorAltHex: number;
+  floorSeamHex: number;
+  structureHex: number;
+  skylineHex: number;
+  neonPrimaryHex: number;
+  neonSecondaryHex: number;
   accentHex: number;
   keyLightHex: number;
+  rimLightHex: number;
+  hemiSkyHex: number;
+  hemiGroundHex: number;
   dustCount: number;
 }
 
@@ -27,6 +42,13 @@ export interface ArenaDefinition {
   difficultyLabel: string;
   stars: number;
   summary: string;
+  arenaHoldSeconds: number;
+  corridorName: string;
+  bossChamberName: string;
+  corridorBarricades: readonly Omit<CorridorBarricade, 'id'>[];
+  corridorBoostPads: ReadonlyArray<readonly [number, number]>;
+  bossChamberBoostPads: ReadonlyArray<readonly [number, number]>;
+  corridorAmbushes: ReadonlyArray<Omit<CorridorAmbush, 'triggered'>>;
   bossKind: BossKind;
   bossName: string;
   bossSpawnSeconds: number;
@@ -56,7 +78,28 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     shortName: 'GATE',
     difficultyLabel: 'I · INITIATE',
     stars: 1,
-    summary: 'Break past the outer guard bots · Boss: Foundry Breaker',
+    summary: 'Break past outer guard bots, sprint the Skybridge, defeat Foundry Breaker',
+    arenaHoldSeconds: 45,
+    corridorName: 'SKYBRIDGE RUN',
+    bossChamberName: 'CRUSHER YARD',
+    corridorBarricades: [
+      { x: -2.2, z: -29, halfW: 1.45, halfD: 0.75 },
+      { x: 2.2, z: -43, halfW: 1.45, halfD: 0.75 },
+      { x: -1.8, z: -56, halfW: 1.45, halfD: 0.75 }
+    ],
+    corridorBoostPads: [
+      [2.5, -28],
+      [-2.5, -47]
+    ],
+    bossChamberBoostPads: [
+      [-9, -84],
+      [9, -84]
+    ],
+    corridorAmbushes: [
+      { id: 's9_amb1', triggerZ: -24, spawns: [{ archetype: 'scrapper', count: 4 }] },
+      { id: 's9_amb2', triggerZ: -39, spawns: [{ archetype: 'scrapper', count: 3 }, { archetype: 'needle', count: 2 }] },
+      { id: 's9_amb3', triggerZ: -54, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'scrapper', count: 3 }] }
+    ],
     bossKind: 'foundry_breaker',
     bossName: 'FOUNDRY BREAKER',
     bossSpawnSeconds: 105,
@@ -127,8 +170,18 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     theme: {
       voidHex: 0x070a12,
       fogDensity: 0.009,
+      floorBaseHex: 0x1c263b,
+      floorAltHex: 0x25334f,
+      floorSeamHex: 0x0d121f,
+      structureHex: 0x202b42,
+      skylineHex: 0x12192a,
+      neonPrimaryHex: 0x00f0ff,
+      neonSecondaryHex: 0x2cf2d6,
       accentHex: 0x00f0ff,
       keyLightHex: 0xcbe8ff,
+      rimLightHex: 0x8b5cf6,
+      hemiSkyHex: 0x3a5a96,
+      hemiGroundHex: 0x131a2c,
       dustCount: 16
     }
   },
@@ -141,6 +194,30 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     difficultyLabel: 'II · SURGE',
     stars: 2,
     summary: 'Live floor rails & air ships · Boss: Aerial Harvester',
+    arenaHoldSeconds: 52,
+    corridorName: 'CONDUIT GAUNTLET',
+    bossChamberName: 'SKY DECK',
+    corridorBarricades: [
+      { x: 2.1, z: -28, halfW: 1.5, halfD: 0.8 },
+      { x: -2.1, z: -39, halfW: 1.5, halfD: 0.8 },
+      { x: 0, z: -52, halfW: 1.85, halfD: 0.85 }
+    ],
+    corridorBoostPads: [
+      [-2.6, -27],
+      [2.6, -42],
+      [-2.6, -57]
+    ],
+    bossChamberBoostPads: [
+      [-9.5, -77],
+      [9.5, -77],
+      [-9.5, -91],
+      [9.5, -91]
+    ],
+    corridorAmbushes: [
+      { id: 'fc_amb1', triggerZ: -25, spawns: [{ archetype: 'needle', count: 3 }, { archetype: 'sentry', count: 1 }] },
+      { id: 'fc_amb2', triggerZ: -40, spawns: [{ archetype: 'aegis_node', count: 1 }, { archetype: 'scrapper', count: 4 }, { archetype: 'sentry', count: 1 }] },
+      { id: 'fc_amb3', triggerZ: -55, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'sentry', count: 2 }] }
+    ],
     bossKind: 'aerial_harvester',
     bossName: 'AERIAL HARVESTER',
     bossSpawnSeconds: 135,
@@ -217,10 +294,20 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
       }
     ],
     theme: {
-      voidHex: 0x0a0d18,
+      voidHex: 0x150b06,
       fogDensity: 0.0105,
-      accentHex: 0xffa94d,
-      keyLightHex: 0xffe4c4,
+      floorBaseHex: 0x33241d,
+      floorAltHex: 0x453025,
+      floorSeamHex: 0x180e0a,
+      structureHex: 0x3d291f,
+      skylineHex: 0x21140e,
+      neonPrimaryHex: 0xffb020,
+      neonSecondaryHex: 0xff6b1a,
+      accentHex: 0xffb020,
+      keyLightHex: 0xffddb0,
+      rimLightHex: 0xff6b1a,
+      hemiSkyHex: 0x8a522a,
+      hemiGroundHex: 0x26140c,
       dustCount: 36
     }
   },
@@ -233,6 +320,31 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     difficultyLabel: 'III · OVERLOAD',
     stars: 3,
     summary: 'Sweeper beams & mines · Final Boss: Warden-09',
+    arenaHoldSeconds: 58,
+    corridorName: 'REACTOR CAUSEWAY',
+    bossChamberName: 'WARDEN SANCTUM',
+    corridorBarricades: [
+      { x: -2.0, z: -27, halfW: 1.55, halfD: 0.85 },
+      { x: 2.0, z: -38, halfW: 1.55, halfD: 0.85 },
+      { x: -2.0, z: -49, halfW: 1.55, halfD: 0.85 },
+      { x: 2.0, z: -59, halfW: 1.55, halfD: 0.85 }
+    ],
+    corridorBoostPads: [
+      [2.5, -27],
+      [-2.5, -43],
+      [2.5, -58]
+    ],
+    bossChamberBoostPads: [
+      [-9.5, -77],
+      [9.5, -77],
+      [-9.5, -91],
+      [9.5, -91]
+    ],
+    corridorAmbushes: [
+      { id: 'rc_amb1', triggerZ: -25, spawns: [{ archetype: 'scrapper', count: 4 }, { archetype: 'mine_weaver', count: 1 }] },
+      { id: 'rc_amb2', triggerZ: -41, spawns: [{ archetype: 'bulwark', count: 1 }, { archetype: 'aegis_node', count: 1 }, { archetype: 'sentry', count: 2 }] },
+      { id: 'rc_amb3', triggerZ: -56, spawns: [{ archetype: 'needle', count: 3, isElite: false }, { archetype: 'bulwark', count: 1, isElite: true }] }
+    ],
     bossKind: 'reactor_warden',
     bossName: 'WARDEN-09',
     bossSpawnSeconds: 165,
@@ -317,10 +429,20 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
       }
     ],
     theme: {
-      voidHex: 0x0b0818,
+      voidHex: 0x0b0618,
       fogDensity: 0.0115,
-      accentHex: 0xff2bd6,
-      keyLightHex: 0xe6d4ff,
+      floorBaseHex: 0x21193d,
+      floorAltHex: 0x2e2354,
+      floorSeamHex: 0x100b24,
+      structureHex: 0x2a204d,
+      skylineHex: 0x160f30,
+      neonPrimaryHex: 0xff2bd6,
+      neonSecondaryHex: 0x34f59a,
+      accentHex: 0xc084fc,
+      keyLightHex: 0xead8ff,
+      rimLightHex: 0x34f59a,
+      hemiSkyHex: 0x6b3fa8,
+      hemiGroundHex: 0x1b1233,
       dustCount: 54
     }
   },
@@ -333,6 +455,31 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
     difficultyLabel: 'IV · NIGHTMARE',
     stars: 4,
     summary: 'Dual beams & heat zones · Overclocked Warden-09 · 1.6× Shards',
+    arenaHoldSeconds: 65,
+    corridorName: 'NIGHTMARE EXPRESSWAY',
+    bossChamberName: 'APEX CORE',
+    corridorBarricades: [
+      { x: 0, z: -28, halfW: 1.85, halfD: 0.85 },
+      { x: -2.3, z: -40, halfW: 1.5, halfD: 0.85 },
+      { x: 2.3, z: -51, halfW: 1.5, halfD: 0.85 },
+      { x: 0, z: -60, halfW: 1.85, halfD: 0.85 }
+    ],
+    corridorBoostPads: [
+      [-3.0, -28],
+      [3.0, -45],
+      [-3.0, -59]
+    ],
+    bossChamberBoostPads: [
+      [-9.5, -77],
+      [9.5, -77],
+      [-9.5, -91],
+      [9.5, -91]
+    ],
+    corridorAmbushes: [
+      { id: 'ab_amb1', triggerZ: -25, spawns: [{ archetype: 'needle', count: 4 }, { archetype: 'mine_weaver', count: 2 }] },
+      { id: 'ab_amb2', triggerZ: -41, spawns: [{ archetype: 'bulwark', count: 1, isElite: true }, { archetype: 'aegis_node', count: 2 }, { archetype: 'sentry', count: 2 }] },
+      { id: 'ab_amb3', triggerZ: -56, spawns: [{ archetype: 'bulwark', count: 2 }, { archetype: 'sentry', count: 3 }] }
+    ],
     bossKind: 'reactor_warden',
     bossName: 'WARDEN-09 APEX',
     bossSpawnSeconds: 195,
@@ -424,10 +571,20 @@ export const ARENA_DEFINITIONS: Record<ArenaId, ArenaDefinition> = {
       }
     ],
     theme: {
-      voidHex: 0x120612,
+      voidHex: 0x160409,
       fogDensity: 0.0125,
+      floorBaseHex: 0x29141c,
+      floorAltHex: 0x3a1c27,
+      floorSeamHex: 0x14070c,
+      structureHex: 0x331720,
+      skylineHex: 0x1d0a11,
+      neonPrimaryHex: 0xff2e4c,
+      neonSecondaryHex: 0xff6b1a,
       accentHex: 0xff2e4c,
-      keyLightHex: 0xffd0d6,
+      keyLightHex: 0xffd0d8,
+      rimLightHex: 0xff2e4c,
+      hemiSkyHex: 0x8c243a,
+      hemiGroundHex: 0x210910,
       dustCount: 70
     }
   }

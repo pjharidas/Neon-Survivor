@@ -24,6 +24,8 @@ export interface NeonSurvivorTestBridge {
   getSnapshot: () => HudSnapshot;
   advanceSimulation: (seconds: number, stepSize?: number) => void;
   setElapsedSeconds: (seconds: number) => void;
+  openCorridor: () => void;
+  enterBossChamber: () => void;
   triggerBoss: () => void;
   triggerMiniBoss: (kind: Exclude<BossKind, 'reactor_warden'>) => void;
   damageBoss: (amount: number) => void;
@@ -380,6 +382,7 @@ export class GameController {
         this.handleRunFinished(summary)
       );
       this.audio.handleEvents(events);
+      this.handleSectorEvents(events);
       if (this.simulation.state === 'PLAYING') {
         this.audio.setMusicMode(this.simulation.boss?.active ? 'boss' : 'gameplay');
       }
@@ -407,6 +410,8 @@ export class GameController {
         cityRestoration,
         batterySaver: this.persistentData.settings.batterySaver,
         arena: this.simulation.arenaDirector.state,
+        sectorPhase: this.simulation.sectorPhase,
+        corridorBarricades: this.simulation.corridorBarricades,
         player: this.simulation.player,
         weapons: this.simulation.weapons,
         enemies: this.simulation.enemies,
@@ -441,7 +446,9 @@ export class GameController {
         e.type === 'level_up' ||
         e.type === 'jump_unlocked' ||
         e.type === 'upgrade_expired' ||
-        e.type === 'story_cutscene'
+        e.type === 'story_cutscene' ||
+        e.type === 'sector_unlocked' ||
+        e.type === 'sector_changed'
     );
     if (
       prevState !== nextState ||
@@ -455,6 +462,26 @@ export class GameController {
 
     this.rafId = requestAnimationFrame(this.tick);
   };
+
+  private handleSectorEvents(events: readonly SimEvent[]): void {
+    for (const ev of events) {
+      if (ev.type === 'sector_unlocked') {
+        if (!this.persistentData.unlockedArenas.includes(ev.arenaId)) {
+          this.persistentData = {
+            ...this.persistentData,
+            unlockedArenas: [...this.persistentData.unlockedArenas, ev.arenaId]
+          };
+          this.persistence.save(this.persistentData);
+          this.simulation.updatePersistentData(this.persistentData);
+        }
+      } else if (ev.type === 'sector_changed') {
+        this.scene?.setArenaTheme(ev.arenaId);
+        this.scene?.clearDynamicEntities();
+        this.overlay?.clear();
+        this.audio.setMusicMode('gameplay');
+      }
+    }
+  }
 
   private handleRunFinished(summary: RunSummary): void {
     const mergedStories = new Set([
@@ -546,12 +573,21 @@ export class GameController {
             (summary) => this.handleRunFinished(summary)
           );
           this.audio.handleEvents(events);
+          this.handleSectorEvents(events);
           remaining -= step;
         }
         this.publishSnapshot();
       },
       setElapsedSeconds: (seconds: number) => {
         this.simulation.elapsedSeconds = seconds;
+        this.publishSnapshot();
+      },
+      openCorridor: () => {
+        this.simulation.openCorridorForTest();
+        this.publishSnapshot();
+      },
+      enterBossChamber: () => {
+        this.simulation.enterBossChamberForTest();
         this.publishSnapshot();
       },
       triggerBoss: () => {

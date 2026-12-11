@@ -1,5 +1,4 @@
 import {
-  ARENA_CONFIG,
   PLAYER_CONFIG,
   SCORE_CONFIG,
   SIMULATION_CONFIG
@@ -38,6 +37,8 @@ import type {
   BoostPad,
   BossEntity,
   BossKind,
+  CorridorAmbush,
+  CorridorBarricade,
   EnemyArchetype,
   EnemyEntity,
   GameSettings,
@@ -48,6 +49,7 @@ import type {
   PlayerState,
   ProjectileEntity,
   RunSummary,
+  SectorStagePhase,
   SimEvent,
   UpgradeChoiceView,
   UpgradeId,
@@ -58,7 +60,15 @@ import type {
 } from '../core/types';
 import { ArenaDirector } from '../systems/arenaDirector';
 import { triggerRadialBlast, updateCombat } from '../systems/combatSystem';
-import { spawnEnemy, updateEnemies } from '../systems/enemySystem';
+import { spawnCorridorAmbushEnemy, spawnEnemy, updateEnemies } from '../systems/enemySystem';
+import {
+  clampToWalkableSpace,
+  GAUNTLET_LAYOUT,
+  getActiveZoneBounds,
+  getGoalDistanceMeters,
+  getProjectileBounds,
+  resolveBarricadeCollision
+} from '../systems/levelLayout';
 import { applyUpgrade, rollUpgradeChoices, syncWeaponEvolutions } from '../systems/upgradeSystem';
 import {
   magnetizeAllXp,
@@ -95,6 +105,13 @@ export class GameSimulation {
   public kills = 0;
   public enemyScore = 0;
   public phaseLabel = 'WARM-UP';
+  public sectorPhase: SectorStagePhase = 'arena_hold';
+  public corridorBarricades: CorridorBarricade[] = [];
+  private corridorAmbushes: CorridorAmbush[] = [];
+  private sectorsClearedInRun = 0;
+  private sectorElapsedSeconds = 0;
+  private readonly useLegacyTimedBoss: boolean;
+  private legacyBossShortcut = false;
 
   public player: PlayerState;
   public weapons: WeaponLoadoutState;
@@ -131,8 +148,8 @@ export class GameSimulation {
   private persistentData: PersistentData;
   private readonly events: SimEvent[] = [];
 
-  private nextEliteAtKills = SIMULATION_CONFIG.eliteKillInterval;
-  private nextPeriodicPickupTime = SIMULATION_CONFIG.periodicPickupIntervalSeconds;
+  private nextEliteAtKills: number = SIMULATION_CONFIG.eliteKillInterval;
+  private nextPeriodicPickupTime: number = SIMULATION_CONFIG.periodicPickupIntervalSeconds;
   private healthDropCooldownTimer = 0;
   private alertBanner: string | null = null;
   private alertBannerTimer = 0;
@@ -140,6 +157,7 @@ export class GameSimulation {
   public constructor(persistentData: PersistentData, options: SimulationOptions = {}) {
     this.persistentData = persistentData;
     this.options = options;
+    this.useLegacyTimedBoss = options.bossSpawnSeconds !== undefined;
     this.rng = options.rng ?? new SeededRng(Date.now() & 0xffffffff);
     this.waveDirector = new WaveDirector(
       options.waveSchedule,
@@ -174,46 +192,16 @@ export class GameSimulation {
     const arena = getArenaDefinition(
       arenaIdOverride ?? this.options.arenaId ?? this.persistentData.selectedArena
     );
-    this.currentArena = arena;
-    this.activeBossSpawnSeconds = this.options.bossSpawnSeconds ?? arena.bossSpawnSeconds;
-
     this.rng = this.options.rng ?? new SeededRng(seed ?? Date.now() & 0xffffffff);
-    this.waveDirector = new WaveDirector(
-      this.options.waveSchedule ?? arena.waveSchedule,
-      this.activeBossSpawnSeconds,
-      this.options.bossWarningLeadSeconds
-    );
-
     this.nextEntityId = 1;
     this.elapsedSeconds = 0;
     this.kills = 0;
     this.enemyScore = 0;
-    this.phaseLabel = arena.waveSchedule[0]?.label ?? 'WAVE 1';
+    this.sectorsClearedInRun = 0;
     this.player = this.createInitialPlayer();
-    this.player.jumpUnlocked = arena.enableJump;
     this.weapons = this.createInitialWeapons();
-    this.weapons.skyLance.unlocked = arena.enableSkyLance;
-    this.arenaDirector.reset();
-    this.arenaDirector.configure(arena.hazards);
-    this.enemies = [];
-    this.projectiles = [];
-    this.xpFragments = [];
-    this.arenaPickups = [];
-    this.volatileExplosions = [];
-    this.mines = [];
-    this.boostPads = arena.boostPadPositions.map(([x, z]) => ({
-      id: this.nextEntityId++,
-      x,
-      z,
-      radius: PLAYER_CONFIG.boostPadRadius,
-      cooldownTimer: 0,
-      maxCooldown: PLAYER_CONFIG.boostPadCooldown
-    }));
-    this.boss = null;
-    this.bossDefeated = false;
     this.foundryBreakerDefeated = false;
     this.aerialHarvesterDefeated = false;
-    this.foundryBreakerSpawned = false;
     this.survived2mRewarded = false;
     this.criticalHpCutsceneTriggered = false;
     this.newlyDiscoveredStories = [];
@@ -238,14 +226,92 @@ export class GameSimulation {
     }
 
     this.nextEliteAtKills = SIMULATION_CONFIG.eliteKillInterval;
-    this.nextPeriodicPickupTime = SIMULATION_CONFIG.periodicPickupIntervalSeconds;
-    this.healthDropCooldownTimer = 0;
     this.activeCutsceneState = null;
     this.pendingRunFinishedCallback = undefined;
+
+    this.setupSector(arena, true);
+    this.fsm.transition('PLAYING');
+  }
+
+  private setupSector(arena: ArenaDefinition, isFreshRun: boolean): void {
+    this.currentArena = arena;
+    this.sectorPhase = 'arena_hold';
+    this.sectorElapsedSeconds = 0;
+    this.legacyBossShortcut = this.useLegacyTimedBoss;
+    this.activeBossSpawnSeconds =
+      isFreshRun && this.useLegacyTimedBoss
+        ? (this.options.bossSpawnSeconds ?? arena.bossSpawnSeconds)
+        : arena.arenaHoldSeconds;
+
+    const waveSchedule = isFreshRun
+      ? (this.options.waveSchedule ?? arena.waveSchedule)
+      : arena.waveSchedule;
+    const bossTimeForWave = this.useLegacyTimedBoss ? this.activeBossSpawnSeconds : 99999;
+    const warningForWave = this.useLegacyTimedBoss
+      ? this.options.bossWarningLeadSeconds
+      : SIMULATION_CONFIG.bossWarningSecondsBeforeSpawn;
+
+    this.waveDirector = new WaveDirector(waveSchedule, bossTimeForWave, warningForWave);
+    this.phaseLabel = waveSchedule[0]?.label ?? 'WAVE 1';
+
+    if (arena.enableJump) {
+      this.player.jumpUnlocked = true;
+    }
+    if (arena.enableSkyLance) {
+      this.weapons.skyLance.unlocked = true;
+    }
+
+    this.player.x = 0;
+    this.player.y = 0;
+    this.player.z = 3.2;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.player.vz = 0;
+    this.player.facingX = 0;
+    this.player.facingZ = -1;
+
+    this.arenaDirector.reset();
+    this.arenaDirector.configure(arena.hazards);
+    this.enemies = [];
+    this.projectiles = [];
+    this.xpFragments = [];
+    this.arenaPickups = [];
+    this.volatileExplosions = [];
+    this.mines = [];
+    const allPads = [
+      ...arena.boostPadPositions,
+      ...arena.corridorBoostPads,
+      ...arena.bossChamberBoostPads
+    ];
+    this.boostPads = allPads.map(([x, z]) => ({
+      id: this.nextEntityId++,
+      x,
+      z,
+      radius: PLAYER_CONFIG.boostPadRadius,
+      cooldownTimer: 0,
+      maxCooldown: PLAYER_CONFIG.boostPadCooldown
+    }));
+    this.corridorBarricades = arena.corridorBarricades.map((b) => ({
+      id: this.nextEntityId++,
+      x: b.x,
+      z: b.z,
+      halfW: b.halfW,
+      halfD: b.halfD
+    }));
+    this.corridorAmbushes = arena.corridorAmbushes.map((a) => ({
+      ...a,
+      triggered: false
+    }));
+
+    this.boss = null;
+    this.bossDefeated = false;
+    this.foundryBreakerSpawned = false;
+    this.nextPeriodicPickupTime =
+      this.elapsedSeconds + SIMULATION_CONFIG.periodicPickupIntervalSeconds;
+    this.healthDropCooldownTimer = 0;
     this.alertBanner = null;
     this.alertBannerTimer = 0;
 
-    this.fsm.transition('PLAYING');
     this.triggerCutsceneSequence(getArenaIntroSequence(arena.id));
 
     // Immediate opening squad so combat engages within seconds
@@ -261,6 +327,40 @@ export class GameSimulation {
         this.events
       );
     }
+  }
+
+  private transitionToNextSector(nextArenaId: ArenaId): void {
+    const nextArena = getArenaDefinition(nextArenaId);
+    const healAmount = Math.round(this.player.maxHp * 0.4);
+    this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmount);
+    this.player.shield = this.player.maxShield;
+    this.player.invulnerableTimer = Math.max(this.player.invulnerableTimer, 1.8);
+    this.player.dashCooldownTimer = 0;
+    this.player.dashTimer = 0;
+    this.player.hitFlashTimer = 0;
+
+    this.setupSector(nextArena, false);
+    this.events.push({ type: 'sector_changed', arenaId: nextArena.id });
+    this.setAlertBanner(`SECTOR ${nextArena.number} // ${nextArena.name.toUpperCase()}`);
+  }
+
+  public openCorridorGate(): void {
+    if (this.sectorPhase !== 'arena_hold') return;
+    this.sectorPhase = 'corridor_run';
+    this.arenaDirector.state.northGateOpen = true;
+    this.events.push({ type: 'boss_warning' });
+    this.setAlertBanner(`GATE 1 OPEN // SPRINT NORTH: ${this.currentArena.corridorName.toUpperCase()}`);
+    this.spawnRandomArenaPickup(0, -28);
+  }
+
+  public enterBossChamber(): void {
+    if (this.sectorPhase !== 'corridor_run') return;
+    this.sectorPhase = 'boss_fight';
+    this.arenaDirector.state.northGateOpen = false;
+    this.player.z = Math.min(this.player.z, GAUNTLET_LAYOUT.zoneCMaxZ - 1.0);
+    // Keep Chamber C clean from distant Zone A stragglers
+    this.enemies = this.enemies.filter((e) => e.z <= GAUNTLET_LAYOUT.gate2Z + 10);
+    this.triggerArenaBossSpawn(GAUNTLET_LAYOUT.zoneCCenterZ);
   }
 
   public pause(): boolean {
@@ -446,6 +546,7 @@ export class GameSimulation {
     }
 
     this.elapsedSeconds += dt;
+    this.sectorElapsedSeconds += dt;
     this.updateTimers(dt, freezeUpgradeTimer);
 
     if (
@@ -473,31 +574,91 @@ export class GameSimulation {
       this.survived2mRewarded = true;
     }
 
-    // Optional mini-boss ambush only in Nightmare Arena 4 (other arenas feature their own dedicated Boss)
+    // Campaign Runner Progression:
+    // 1) Hold Zone A -> Open North Blast Gate 1
     if (
-      this.currentArena.id === 'apex_blackout' &&
-      !this.foundryBreakerSpawned &&
-      this.elapsedSeconds >= 90 &&
-      !this.boss
+      !this.useLegacyTimedBoss &&
+      this.sectorPhase === 'arena_hold' &&
+      !this.boss &&
+      this.sectorElapsedSeconds >= this.currentArena.arenaHoldSeconds
     ) {
-      this.triggerMiniBossSpawn('foundry_breaker');
+      this.openCorridorGate();
     }
 
     const overloadSpeedScale =
       this.currentArena.enemySpeedScale *
       (this.persistentData.activeChallenge === 'overload' ? 1.25 : 1.0);
-    const phase = this.waveDirector.update(
-      dt,
-      this.elapsedSeconds,
-      this.rng,
-      () => this.nextEntityId++,
-      this.player,
-      this.enemies,
-      this.events,
-      () => this.triggerArenaBossSpawn(),
-      overloadSpeedScale
-    );
-    this.phaseLabel = phase.label;
+
+    // 2) Corridor Run -> Scripted ambush waves & entry into Boss Chamber C
+    if (this.sectorPhase === 'corridor_run') {
+      const wavePhase = this.waveDirector.getPhaseAt(this.sectorElapsedSeconds);
+      for (const ambush of this.corridorAmbushes) {
+        if (!ambush.triggered && this.player.z <= ambush.triggerZ) {
+          ambush.triggered = true;
+          this.setAlertBanner('CORRIDOR AMBUSH // PUSH NORTH');
+          for (const group of ambush.spawns) {
+            for (let i = 0; i < group.count; i++) {
+              spawnCorridorAmbushEnemy(
+                this.enemies,
+                this.rng,
+                () => this.nextEntityId++,
+                this.player,
+                group.archetype,
+                wavePhase.hpScale,
+                wavePhase.damageScale,
+                this.events,
+                Boolean(group.isElite),
+                overloadSpeedScale
+              );
+            }
+          }
+        }
+      }
+      if (this.player.z <= GAUNTLET_LAYOUT.bossTriggerZ) {
+        this.enterBossChamber();
+      }
+    }
+
+    // 3) Extraction Exit -> Seamless carry-over into Next Biome Sector
+    if (this.sectorPhase === 'sector_exit' && this.player.z <= GAUNTLET_LAYOUT.exitPortalTriggerZ) {
+      const nextArenaId = getNextArenaId(this.currentArena.id);
+      if (nextArenaId) {
+        this.transitionToNextSector(nextArenaId);
+        return this.flushEvents();
+      }
+    }
+
+    // Optional mini-boss ambush in Arena 4 Zone A hold
+    if (
+      this.currentArena.id === 'apex_blackout' &&
+      this.sectorPhase === 'arena_hold' &&
+      !this.foundryBreakerSpawned &&
+      this.sectorElapsedSeconds >= 40 &&
+      !this.boss
+    ) {
+      this.triggerMiniBossSpawn('foundry_breaker');
+    }
+
+    const activeBounds = getActiveZoneBounds(this.sectorPhase);
+    if (this.sectorPhase === 'arena_hold' || this.sectorPhase === 'boss_fight') {
+      const phase = this.waveDirector.update(
+        dt,
+        this.useLegacyTimedBoss ? this.elapsedSeconds : this.sectorElapsedSeconds,
+        this.rng,
+        () => this.nextEntityId++,
+        this.player,
+        this.enemies,
+        this.events,
+        () => this.triggerArenaBossSpawn(activeBounds.centerZ),
+        overloadSpeedScale,
+        activeBounds
+      );
+      this.phaseLabel = phase.label;
+    } else if (this.sectorPhase === 'corridor_run') {
+      this.phaseLabel = this.currentArena.corridorName.toUpperCase();
+    } else {
+      this.phaseLabel = 'EXTRACTION GATE';
+    }
 
     const finalBossActive = Boolean(this.boss && this.boss.active && !this.boss.isMiniBoss);
     this.arenaDirector.update(
@@ -516,15 +677,20 @@ export class GameSimulation {
           onEnemyKilled: (enemy) => this.handleEnemyKilled(enemy),
           onBossDefeated: () => this.handleBossDefeated(onRunFinished)
         }),
-      () => this.fireEmergencyShieldBlast()
+      () => this.fireEmergencyShieldBlast(),
+      this.sectorPhase
     );
 
     if (this.elapsedSeconds >= this.nextPeriodicPickupTime) {
       this.nextPeriodicPickupTime += SIMULATION_CONFIG.periodicPickupIntervalSeconds;
-      this.spawnRandomArenaPickup(
-        this.rng.range(-12, 12),
-        this.rng.range(-12, 12)
-      );
+      if (this.sectorPhase === 'corridor_run') {
+        this.spawnRandomArenaPickup(this.rng.range(-3.6, 3.6), this.player.z - 8);
+      } else {
+        this.spawnRandomArenaPickup(
+          this.rng.range(-12, 12),
+          activeBounds.centerZ + this.rng.range(-12, 12)
+        );
+      }
     }
 
     // Spawn scattered Health Pods only when player health starts to deplete (<= 75% HP) and not in No Backup mode
@@ -552,7 +718,9 @@ export class GameSimulation {
       this.events,
       () => this.nextEntityId++,
       () => this.fireEmergencyShieldBlast(),
-      this.mines
+      this.mines,
+      this.sectorPhase,
+      this.corridorBarricades
     );
 
     if (this.boss && this.boss.active) {
@@ -560,6 +728,7 @@ export class GameSimulation {
       updateBoss(dt, this.boss, this.player, this.projectiles, this.events, () => this.nextEntityId++, {
         rng: this.rng,
         enemies: this.enemies,
+        bounds: activeBounds,
         onEmergencyShieldBlast: () => this.fireEmergencyShieldBlast()
       });
       if (this.boss.kind === 'reactor_warden' && this.boss.phase > prevPhase) {
@@ -582,6 +751,8 @@ export class GameSimulation {
       projectiles: this.projectiles,
       arenaPickups: this.arenaPickups,
       coverPanels: this.arenaDirector.state.coverPanels,
+      barricades: this.corridorBarricades,
+      projectileBounds: getProjectileBounds(this.sectorPhase),
       events: this.events,
       rng: this.rng,
       nextId: () => this.nextEntityId++,
@@ -655,14 +826,17 @@ export class GameSimulation {
   private spawnHealthDropNearPlayer(): void {
     const angle = this.rng.range(0, Math.PI * 2);
     const dist = 5.5;
-    const limit = ARENA_CONFIG.playableHalfExtent - 1.5;
-    const x = Math.max(-limit, Math.min(limit, this.player.x + Math.cos(angle) * dist));
-    const z = Math.max(-limit, Math.min(limit, this.player.z + Math.sin(angle) * dist));
+    const pos = clampToWalkableSpace(
+      this.player.x + Math.cos(angle) * dist,
+      this.player.z + Math.sin(angle) * dist,
+      this.sectorPhase,
+      1.2
+    );
     this.arenaPickups.push({
       id: this.nextEntityId++,
       kind: 'repair',
-      x,
-      z,
+      x: pos.x,
+      z: pos.z,
       remainingLife: SIMULATION_CONFIG.pickupLifetimeSeconds,
       bobOffset: this.rng.range(0, Math.PI * 2)
     });
@@ -694,15 +868,29 @@ export class GameSimulation {
     if (this.weapons.arcOrbit.evolved) activeEvolutions.push('arcOrbit');
     if (this.weapons.novaBurst.evolved) activeEvolutions.push('novaBurst');
 
-    const bossWarningActive = this.waveDirector.isWarningActive(this.elapsedSeconds);
-    const remainingToBoss = Math.max(0, Math.ceil(this.activeBossSpawnSeconds - this.elapsedSeconds));
-    const countdownLabel = `${Math.floor(remainingToBoss / 60)}:${String(remainingToBoss % 60).padStart(2, '0')}`;
-    const arenaObjectiveText =
-      this.boss && this.boss.active
-        ? `DEFEAT ${this.boss.name}`
-        : bossWarningActive
-          ? `WARNING · ${this.currentArena.bossName} INBOUND`
-          : `SURVIVE ${countdownLabel} → ${this.currentArena.bossName}`;
+    const bossWarningActive = this.waveDirector.isWarningActive(
+      this.useLegacyTimedBoss ? this.elapsedSeconds : this.sectorElapsedSeconds
+    );
+    const remainingToTarget = this.useLegacyTimedBoss
+      ? Math.max(0, Math.ceil(this.activeBossSpawnSeconds - this.elapsedSeconds))
+      : Math.max(0, Math.ceil(this.currentArena.arenaHoldSeconds - this.sectorElapsedSeconds));
+    const countdownLabel = `${Math.floor(remainingToTarget / 60)}:${String(remainingToTarget % 60).padStart(2, '0')}`;
+    const distanceToGoalMeters = getGoalDistanceMeters(this.player.z, this.sectorPhase);
+
+    let arenaObjectiveText: string;
+    if (this.sectorPhase === 'corridor_run') {
+      arenaObjectiveText = `RUN NORTH · ${this.currentArena.corridorName.toUpperCase()} · ${distanceToGoalMeters}m`;
+    } else if (this.sectorPhase === 'sector_exit') {
+      arenaObjectiveText = `EXTRACTION GATE OPEN · ENTER PORTAL (${distanceToGoalMeters}m)`;
+    } else if (this.boss && this.boss.active) {
+      arenaObjectiveText = `DEFEAT ${this.boss.name}`;
+    } else if (this.useLegacyTimedBoss) {
+      arenaObjectiveText = bossWarningActive
+        ? `WARNING · ${this.currentArena.bossName} INBOUND`
+        : `SURVIVE ${countdownLabel} → ${this.currentArena.bossName}`;
+    } else {
+      arenaObjectiveText = `HOLD ARENA ${countdownLabel} → GATE 1`;
+    }
 
     return {
       state: this.fsm.state,
@@ -712,6 +900,8 @@ export class GameSimulation {
       arenaName: this.currentArena.name,
       arenaDifficultyLabel: this.currentArena.difficultyLabel,
       arenaObjectiveText,
+      sectorPhase: this.sectorPhase,
+      distanceToGoalMeters,
       selectedArena: this.persistentData.selectedArena,
       unlockedArenas: [...this.persistentData.unlockedArenas],
       arenaPhase: this.arenaDirector.state.phase,
@@ -798,8 +988,33 @@ export class GameSimulation {
       1,
       1,
       this.events,
-      isElite
+      isElite,
+      1,
+      getActiveZoneBounds(this.sectorPhase)
     );
+  }
+
+  public openCorridorForTest(): void {
+    if (this.fsm.state !== 'PLAYING') return;
+    this.dismissCutscene();
+    this.openCorridorGate();
+    this.player.x = 0;
+    this.player.z = GAUNTLET_LAYOUT.gate1Z - 2.0;
+    this.sectorElapsedSeconds = Math.max(
+      this.sectorElapsedSeconds,
+      this.currentArena.arenaHoldSeconds
+    );
+  }
+
+  public enterBossChamberForTest(): void {
+    if (this.fsm.state !== 'PLAYING') return;
+    this.dismissCutscene();
+    if (this.sectorPhase === 'arena_hold') {
+      this.openCorridorGate();
+    }
+    this.player.x = 0;
+    this.player.z = GAUNTLET_LAYOUT.bossTriggerZ - 1.0;
+    this.enterBossChamber();
   }
 
   public spawnArenaPickupForTest(kind: ArenaPickupKind, x: number, z: number): ArenaPickup {
@@ -833,10 +1048,10 @@ export class GameSimulation {
     }
   }
 
-  public triggerArenaBossSpawn(): void {
+  public triggerArenaBossSpawn(centerZ = 0): void {
     if (this.boss && !this.boss.isMiniBoss) return;
     if (this.currentArena.bossKind === 'foundry_breaker') {
-      const boss = createFoundryBreaker();
+      const boss = createFoundryBreaker(centerZ);
       boss.isMiniBoss = false;
       boss.maxHp = Math.round(boss.maxHp * this.currentArena.bossHpScale);
       boss.hp = boss.maxHp;
@@ -845,7 +1060,7 @@ export class GameSimulation {
       this.setAlertBanner('ARENA BOSS // FOUNDRY BREAKER');
       this.triggerCutsceneSequence(FOUNDRY_BREAKER_SPAWN_SEQUENCE);
     } else if (this.currentArena.bossKind === 'aerial_harvester') {
-      const boss = createAerialHarvester();
+      const boss = createAerialHarvester(centerZ);
       boss.isMiniBoss = false;
       boss.maxHp = Math.round(boss.maxHp * this.currentArena.bossHpScale);
       boss.hp = boss.maxHp;
@@ -857,7 +1072,7 @@ export class GameSimulation {
       this.setAlertBanner('ARENA BOSS // AERIAL HARVESTER');
       this.triggerCutsceneSequence(AERIAL_HARVESTER_SPAWN_SEQUENCE);
     } else {
-      const boss = createReactorWarden();
+      const boss = createReactorWarden(centerZ);
       boss.name = this.currentArena.bossName;
       boss.maxHp = Math.round(boss.maxHp * this.currentArena.bossHpScale);
       boss.hp = boss.maxHp;
@@ -869,7 +1084,14 @@ export class GameSimulation {
 
   public triggerBossSpawn(): void {
     if (this.boss && !this.boss.isMiniBoss) return;
-    this.boss = createReactorWarden();
+    this.legacyBossShortcut = true;
+    if (this.sectorPhase === 'corridor_run' || this.sectorPhase === 'sector_exit') {
+      this.sectorPhase = 'arena_hold';
+      this.player.x = 0;
+      this.player.z = 3.2;
+    }
+    const centerZ = this.sectorPhase === 'boss_fight' ? GAUNTLET_LAYOUT.zoneCCenterZ : 0;
+    this.boss = createReactorWarden(centerZ);
     this.events.push({ type: 'boss_spawn', x: this.boss.x, z: this.boss.z });
     this.triggerCutsceneSequence(BOSS_SPAWN_SEQUENCE);
   }
@@ -1106,9 +1328,20 @@ export class GameSimulation {
       p.vz = nz * effectiveSpeed;
     }
 
-    const limit = ARENA_CONFIG.playableHalfExtent;
-    p.x = Math.max(-limit, Math.min(limit, p.x + p.vx * dt));
-    p.z = Math.max(-limit, Math.min(limit, p.z + p.vz * dt));
+    const clamped = clampToWalkableSpace(
+      p.x + p.vx * dt,
+      p.z + p.vz * dt,
+      this.sectorPhase
+    );
+    const resolved = resolveBarricadeCollision(
+      clamped.x,
+      clamped.z,
+      0.55,
+      this.corridorBarricades
+    );
+    const finalPos = clampToWalkableSpace(resolved.x, resolved.z, this.sectorPhase);
+    p.x = finalPos.x;
+    p.z = finalPos.z;
   }
 
   private updateBoostPads(dt: number): void {
@@ -1345,12 +1578,13 @@ export class GameSimulation {
   }
 
   private spawnScatteredHealthDrop(): void {
+    const activeBounds = getActiveZoneBounds(this.sectorPhase);
     let x = 0;
-    let z = 0;
+    let z = activeBounds.centerZ;
     for (let i = 0; i < 12; i++) {
-      x = this.rng.range(-15.5, 15.5);
-      z = this.rng.range(-15.5, 15.5);
-      if (Math.hypot(x - this.player.x, z - this.player.z) >= 6.0) break;
+      x = this.rng.range(activeBounds.minX + 1.5, activeBounds.maxX - 1.5);
+      z = this.rng.range(activeBounds.minZ + 1.5, activeBounds.maxZ - 1.5);
+      if (Math.hypot(x - this.player.x, z - this.player.z) >= 5.0) break;
     }
     this.arenaPickups.push({
       id: this.nextEntityId++,
@@ -1371,12 +1605,12 @@ export class GameSimulation {
       ? ['magnet', 'overdrive', 'repair']
       : ['magnet', 'overdrive'];
     const kind = kinds[this.rng.int(0, kinds.length)] ?? 'magnet';
-    const limit = ARENA_CONFIG.playableHalfExtent - 1.2;
+    const clamped = clampToWalkableSpace(x, z, this.sectorPhase, 1.2);
     this.arenaPickups.push({
       id: this.nextEntityId++,
       kind,
-      x: Math.max(-limit, Math.min(limit, x)),
-      z: Math.max(-limit, Math.min(limit, z)),
+      x: clamped.x,
+      z: clamped.z,
       remainingLife: SIMULATION_CONFIG.pickupLifetimeSeconds,
       bobOffset: this.rng.range(0, Math.PI * 2)
     });
@@ -1451,7 +1685,9 @@ export class GameSimulation {
         phase.hpScale,
         phase.damageScale,
         this.events,
-        true
+        true,
+        1,
+        getActiveZoneBounds(this.sectorPhase)
       );
       this.setAlertBanner('ELITE HOSTILE INBOUND');
     }
@@ -1494,6 +1730,7 @@ export class GameSimulation {
       });
     }
 
+    const dropBounds = getActiveZoneBounds(this.sectorPhase);
     if (enemy.isElite) {
       for (let i = 0; i < 3; i++) {
         spawnXpFragment(
@@ -1501,7 +1738,8 @@ export class GameSimulation {
           () => this.nextEntityId++,
           enemy.x + this.rng.range(-0.8, 0.8),
           enemy.z + this.rng.range(-0.8, 0.8),
-          Math.max(4, Math.round(enemy.xpReward / 3))
+          Math.max(4, Math.round(enemy.xpReward / 3)),
+          dropBounds
         );
       }
       this.spawnRandomArenaPickup(enemy.x, enemy.z);
@@ -1511,7 +1749,8 @@ export class GameSimulation {
         () => this.nextEntityId++,
         enemy.x,
         enemy.z,
-        enemy.xpReward
+        enemy.xpReward,
+        dropBounds
       );
     }
   }
@@ -1531,13 +1770,15 @@ export class GameSimulation {
       }
       this.events.push({ type: 'miniboss_defeat', kind: mini.kind, x: mini.x, z: mini.z });
       this.enemyScore += 450;
+      const miniBounds = getActiveZoneBounds(this.sectorPhase);
       for (let i = 0; i < 4; i++) {
         spawnXpFragment(
           this.xpFragments,
           () => this.nextEntityId++,
           mini.x + this.rng.range(-1.2, 1.2),
           mini.z + this.rng.range(-1.2, 1.2),
-          12
+          12,
+          miniBounds
         );
       }
       this.spawnRandomArenaPickup(mini.x, mini.z);
@@ -1546,12 +1787,30 @@ export class GameSimulation {
 
     if (this.bossDefeated) return;
     this.bossDefeated = true;
+    this.sectorsClearedInRun += 1;
     const bx = this.boss?.x ?? 0;
     const bz = this.boss?.z ?? 0;
     this.boss = null;
     this.projectiles = [];
     this.enemies = [];
     this.events.push({ type: 'boss_defeat', x: bx, z: bz });
+
+    const nextCampaignSector =
+      !this.legacyBossShortcut &&
+      this.sectorPhase === 'boss_fight' &&
+      (this.currentArena.id === 'sector_9' || this.currentArena.id === 'foundry_conduits')
+        ? getNextArenaId(this.currentArena.id)
+        : null;
+
+    if (nextCampaignSector) {
+      this.sectorPhase = 'sector_exit';
+      this.arenaDirector.state.northGateOpen = true;
+      this.events.push({ type: 'sector_unlocked', arenaId: nextCampaignSector });
+      this.setAlertBanner('SECTOR CLEARED // ENTER NORTH EXTRACTION GATE');
+      this.spawnArenaPickupForTest('magnet', 0, GAUNTLET_LAYOUT.zoneCCenterZ - 8);
+      this.spawnArenaPickupForTest('repair', 3, GAUNTLET_LAYOUT.zoneCCenterZ - 6);
+      return;
+    }
 
     const finishCb = onRunFinished ?? this.pendingRunFinishedCallback;
     if (this.elapsedSeconds >= 10 && !this.persistentData.settings.skipCutscenes) {
@@ -1616,6 +1875,7 @@ export class GameSimulation {
       durationSeconds: this.elapsedSeconds,
       kills: this.kills,
       bossDefeated: this.bossDefeated,
+      sectorsCleared: this.sectorsClearedInRun,
       miniBossesDefeated:
         (this.foundryBreakerDefeated ? 1 : 0) + (this.aerialHarvesterDefeated ? 1 : 0),
       finalLevel: this.player.level,

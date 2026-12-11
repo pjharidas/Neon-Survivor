@@ -175,16 +175,24 @@ export const Hud: React.FC<HudProps> = ({
             </div>
             <div
               data-testid="hud-objective"
+              className={
+                snapshot.sectorPhase === 'corridor_run' || snapshot.sectorPhase === 'sector_exit'
+                  ? 'hud-objective-run'
+                  : undefined
+              }
               style={{
                 marginTop: 2,
                 fontSize: 10,
                 fontWeight: 800,
                 letterSpacing: '0.05em',
-                color: snapshot.bossWarningActive
-                  ? '#FF6B1A'
-                  : snapshot.boss?.active
-                    ? '#FFD166'
-                    : 'var(--cyan)'
+                color:
+                  snapshot.sectorPhase === 'corridor_run' || snapshot.sectorPhase === 'sector_exit'
+                    ? '#34F59A'
+                    : snapshot.bossWarningActive
+                      ? '#FF6B1A'
+                      : snapshot.boss?.active
+                        ? '#FFD166'
+                        : 'var(--cyan)'
               }}
             >
               {snapshot.arenaObjectiveText}

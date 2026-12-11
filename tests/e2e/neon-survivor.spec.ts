@@ -98,6 +98,15 @@ test.describe('Neon Survivor Landscape Mobile E2E', () => {
     }
     await page.screenshot({ path: 'artifacts/screenshots/02-gameplay-combat.png' });
 
+    // Campaign Runner: open Gate 1 & capture Corridor B Run view
+    await page.evaluate(() => {
+      window.__NEON_SURVIVOR_TEST__?.openCorridor();
+      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(1.4, 0.04);
+    });
+    await expect(page.getByTestId('hud-objective')).toContainText('RUN NORTH');
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: 'artifacts/screenshots/02b-corridor-run.png' });
+
     // Pause & Resume freeze check
     await page.getByTestId('pause-button').click();
     await expect(page.getByTestId('pause-modal')).toBeVisible();
@@ -153,6 +162,11 @@ test.describe('Neon Survivor Landscape Mobile E2E', () => {
       await page.getByTestId('cutscene-skip-button').click();
     }
     await expect(page.getByTestId('hud-arena-phase')).toContainText('ARENA 2');
+    await page.evaluate(() => {
+      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(1.0, 0.04);
+    });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: 'artifacts/screenshots/05b-arena2-forge.png' });
 
     await page.evaluate(() => {
       window.__NEON_SURVIVOR_TEST__?.damagePlayer(500);

@@ -1,5 +1,5 @@
-import { ARENA_CONFIG } from '../data/config';
-import type { PlayerState, SimEvent, XpFragment } from '../core/types';
+import type { LevelBounds, PlayerState, SimEvent, XpFragment } from '../core/types';
+import { ZONE_A_BOUNDS } from './levelLayout';
 
 export function xpRequiredForLevel(level: number): number {
   const lvl = Math.max(1, Math.floor(level));
@@ -15,11 +15,11 @@ export function spawnXpFragment(
   nextId: () => number,
   x: number,
   z: number,
-  value: number
+  value: number,
+  bounds: LevelBounds = ZONE_A_BOUNDS
 ): void {
-  const limit = ARENA_CONFIG.playableHalfExtent;
-  const clampedX = Math.max(-limit, Math.min(limit, x));
-  const clampedZ = Math.max(-limit, Math.min(limit, z));
+  const clampedX = Math.max(bounds.minX, Math.min(bounds.maxX, x));
+  const clampedZ = Math.max(bounds.minZ, Math.min(bounds.maxZ, z));
   fragments.push({
     id: nextId(),
     x: clampedX,

@@ -131,6 +131,31 @@ export type UpgradeRarity = 'common' | 'rare' | 'epic';
 
 export type ArenaId = 'sector_9' | 'foundry_conduits' | 'reactor_core' | 'apex_blackout';
 
+export type SectorStagePhase = 'arena_hold' | 'corridor_run' | 'boss_fight' | 'sector_exit';
+
+export interface CorridorBarricade {
+  id: number;
+  x: number;
+  z: number;
+  halfW: number;
+  halfD: number;
+}
+
+export interface CorridorAmbush {
+  id: string;
+  triggerZ: number;
+  triggered: boolean;
+  spawns: ReadonlyArray<{ archetype: EnemyArchetype; count: number; isElite?: boolean }>;
+}
+
+export interface LevelBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  centerZ: number;
+}
+
 export type UpgradeCategory = 'weapon' | 'overclock' | 'defense' | 'tactical';
 
 export type UpgradeId =
@@ -487,6 +512,8 @@ export type SimEvent =
   | { type: 'launch_pad_trigger'; x: number; z: number }
   | { type: 'weapon_evolved'; weapon: WeaponId; title: string; x: number; z: number }
   | { type: 'arena_phase_change'; phase: ArenaPhaseId; label: string }
+  | { type: 'sector_unlocked'; arenaId: ArenaId }
+  | { type: 'sector_changed'; arenaId: ArenaId }
   | { type: 'synergy_trigger'; name: string; x: number; z: number }
   | { type: 'victory' }
   | { type: 'game_over' };
@@ -545,6 +572,7 @@ export interface RunSummary {
   bossName: string;
   nextArenaId: ArenaId | null;
   newlyUnlockedArenaId: ArenaId | null;
+  sectorsCleared: number;
   durationSeconds: number;
   kills: number;
   bossDefeated: boolean;
@@ -567,6 +595,8 @@ export interface HudSnapshot {
   arenaName: string;
   arenaDifficultyLabel: string;
   arenaObjectiveText: string;
+  sectorPhase: SectorStagePhase;
+  distanceToGoalMeters: number | null;
   selectedArena: ArenaId;
   unlockedArenas: ArenaId[];
   arenaPhase: ArenaPhaseId;

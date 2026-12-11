@@ -5,12 +5,14 @@ import type {
   BossAttackType,
   BossEntity,
   EnemyEntity,
+  LevelBounds,
   PlayerState,
   ProjectileEntity,
   SimEvent
 } from '../core/types';
 import { applyDamageToPlayer } from './combatSystem';
 import { spawnEnemy } from './enemySystem';
+import { ZONE_A_BOUNDS } from './levelLayout';
 
 const WARDEN_P1_SEQ: readonly BossAttackType[] = ['volley', 'ground_pulse', 'charge'];
 const WARDEN_P2_SEQ: readonly BossAttackType[] = [
@@ -36,6 +38,7 @@ const HARVESTER_SEQ: readonly BossAttackType[] = [
 export interface BossUpdateOptions {
   rng?: RngSource;
   enemies?: EnemyEntity[];
+  bounds?: LevelBounds;
   onEmergencyShieldBlast?: () => void;
   onDefeated?: () => void;
 }
@@ -56,7 +59,7 @@ function pointToSegmentDist(
   return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
 }
 
-export function createReactorWarden(): BossEntity {
+export function createReactorWarden(centerZ = 0): BossEntity {
   return {
     kind: 'reactor_warden',
     name: BOSS_CONFIG.name,
@@ -65,7 +68,7 @@ export function createReactorWarden(): BossEntity {
     active: true,
     defeated: false,
     x: ARENA_CONFIG.bossSpawnPosition.x,
-    z: ARENA_CONFIG.bossSpawnPosition.z,
+    z: centerZ === 0 ? ARENA_CONFIG.bossSpawnPosition.z : centerZ - 8.5,
     altitude: 0,
     isFlying: false,
     vx: 0,
@@ -95,7 +98,7 @@ export function createReactorWarden(): BossEntity {
   };
 }
 
-export function createFoundryBreaker(): BossEntity {
+export function createFoundryBreaker(centerZ = 0): BossEntity {
   const cfg = MINI_BOSS_CONFIG.foundryBreaker;
   return {
     kind: 'foundry_breaker',
@@ -105,7 +108,7 @@ export function createFoundryBreaker(): BossEntity {
     active: true,
     defeated: false,
     x: 0,
-    z: -14.0,
+    z: centerZ === 0 ? -14.0 : centerZ - 8.5,
     altitude: 0,
     isFlying: false,
     vx: 0,
@@ -135,7 +138,7 @@ export function createFoundryBreaker(): BossEntity {
   };
 }
 
-export function createAerialHarvester(): BossEntity {
+export function createAerialHarvester(centerZ = 0): BossEntity {
   const cfg = MINI_BOSS_CONFIG.aerialHarvester;
   return {
     kind: 'aerial_harvester',
@@ -145,7 +148,7 @@ export function createAerialHarvester(): BossEntity {
     active: true,
     defeated: false,
     x: 0,
-    z: -13.0,
+    z: centerZ === 0 ? -13.0 : centerZ - 8.0,
     altitude: cfg.altitude,
     isFlying: true,
     vx: 0,
@@ -194,7 +197,14 @@ export function updateBoss(
 ): void {
   if (!boss.active || boss.defeated) return;
 
-  const limit = ARENA_CONFIG.playableHalfExtent - 0.8;
+  const bounds = opts.bounds ?? ZONE_A_BOUNDS;
+  const minX = bounds.minX + 0.8;
+  const maxX = bounds.maxX - 0.8;
+  const minZ = bounds.minZ + 0.8;
+  const maxZ = bounds.maxZ - 0.8;
+  const cz = bounds.centerZ;
+  const clampX = (v: number): number => Math.max(minX, Math.min(maxX, v));
+  const clampZ = (v: number): number => Math.max(minZ, Math.min(maxZ, v));
   boss.hitFlashTimer = Math.max(0, boss.hitFlashTimer - dt);
   boss.orbitHitCooldownTimer = Math.max(0, boss.orbitHitCooldownTimer - dt);
 
@@ -210,10 +220,10 @@ export function updateBoss(
       boss.isFlying = true;
       boss.altitude = 3.4;
       boss.anchors = [
-        { id: 1, x: -9, z: -9, active: true },
-        { id: 2, x: 9, z: -9, active: true },
-        { id: 3, x: -9, z: 9, active: true },
-        { id: 4, x: 9, z: 9, active: true }
+        { id: 1, x: -9, z: cz - 9, active: true },
+        { id: 2, x: 9, z: cz - 9, active: true },
+        { id: 3, x: -9, z: cz + 9, active: true },
+        { id: 4, x: 9, z: cz + 9, active: true }
       ];
       events.push({
         type: 'boss_phase_change',
@@ -343,8 +353,8 @@ export function updateBoss(
         boss.vx = dirX * moveSpeed;
         boss.vz = dirZ * moveSpeed;
       }
-      boss.x = Math.max(-limit, Math.min(limit, boss.x + boss.vx * dt));
-      boss.z = Math.max(-limit, Math.min(limit, boss.z + boss.vz * dt));
+      boss.x = clampX(boss.x + boss.vx * dt);
+      boss.z = clampZ(boss.z + boss.vz * dt);
 
       if (boss.stateTimer <= 0) {
         const seq = getAttackSequence(boss);
@@ -390,7 +400,7 @@ export function updateBoss(
           case 'reactor_collapse':
             boss.stateTimer = BOSS_CONFIG.reactorCollapse.windupDuration;
             boss.targetX = 0;
-            boss.targetZ = 0;
+            boss.targetZ = cz;
             break;
           case 'hammer_sweep':
             boss.stateTimer = 0.85;
@@ -408,8 +418,8 @@ export function updateBoss(
               const ang = idx * ((Math.PI * 2) / 3) + (rng ? rng.range(-0.3, 0.3) : 0);
               const dist = 2.8 + (idx % 2) * 1.4;
               return {
-                x: Math.max(-limit, Math.min(limit, player.x + Math.cos(ang) * dist)),
-                z: Math.max(-limit, Math.min(limit, player.z + Math.sin(ang) * dist)),
+                x: clampX(player.x + Math.cos(ang) * dist),
+                z: clampZ(player.z + Math.sin(ang) * dist),
                 radius: MINI_BOSS_CONFIG.foundryBreaker.scrapRadius
               };
             });
@@ -417,8 +427,8 @@ export function updateBoss(
           }
           case 'dive_strike':
             boss.stateTimer = 1.0;
-            boss.targetX = Math.max(-limit, Math.min(limit, player.x));
-            boss.targetZ = Math.max(-limit, Math.min(limit, player.z));
+            boss.targetX = clampX(player.x);
+            boss.targetZ = clampZ(player.z);
             break;
         }
         events.push({ type: 'boss_attack', attack, x: boss.x, z: boss.z });
@@ -585,9 +595,9 @@ export function updateBoss(
               : BOSS_CONFIG.charge.speed;
           const nextX = boss.x + boss.chargeDirX * spd * dt;
           const nextZ = boss.z + boss.chargeDirZ * spd * dt;
-          boss.x = Math.max(-limit, Math.min(limit, nextX));
-          boss.z = Math.max(-limit, Math.min(limit, nextZ));
-          const hitWall = Math.abs(nextX) >= limit || Math.abs(nextZ) >= limit;
+          boss.x = clampX(nextX);
+          boss.z = clampZ(nextZ);
+          const hitWall = nextX <= minX || nextX >= maxX || nextZ <= minZ || nextZ >= maxZ;
           if (
             Math.hypot(player.x - boss.x, player.z - boss.z) <=
             BOSS_CONFIG.charge.laneHalfWidth + PLAYER_CONFIG.hitRadius
@@ -678,7 +688,19 @@ export function updateBoss(
             boss.volleyFired = true;
             if (opts.enemies && opts.rng) {
               for (let i = 0; i < 2; i++) {
-                spawnEnemy(opts.enemies, opts.rng, nextId, player, 'sentry', 1.25, 1.15, events);
+                spawnEnemy(
+                  opts.enemies,
+                  opts.rng,
+                  nextId,
+                  player,
+                  'sentry',
+                  1.25,
+                  1.15,
+                  events,
+                  false,
+                  1,
+                  bounds
+                );
               }
             }
           }
@@ -691,10 +713,10 @@ export function updateBoss(
             events.push({
               type: 'boss_ground_pulse_hit',
               x: 0,
-              z: 0,
+              z: cz,
               radius: 15.0
             });
-            if (Math.hypot(player.x, player.z) > safeR) {
+            if (Math.hypot(player.x, player.z - cz) > safeR) {
               applyDamageToPlayer(
                 player,
                 BOSS_CONFIG.reactorCollapse.damage,

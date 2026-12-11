@@ -1,17 +1,20 @@
-import { ARENA_CONFIG, PLAYER_CONFIG } from '../data/config';
+import { PLAYER_CONFIG } from '../data/config';
 import { WEAPON_DEFAULTS } from '../data/weapons';
 import type { RngSource } from '../core/rng';
 import type {
   ArenaCoverPanel,
   ArenaPickup,
   BossEntity,
+  CorridorBarricade,
   EnemyEntity,
+  LevelBounds,
   PlayerState,
   ProjectileEntity,
   SimEvent,
   WeaponLoadoutState
 } from '../core/types';
 import { isBlockedByCover } from './arenaDirector';
+import { FULL_GAUNTLET_PROJECTILE_BOUNDS, isPointInBarricade } from './levelLayout';
 
 export interface CombatContext {
   player: PlayerState;
@@ -21,6 +24,8 @@ export interface CombatContext {
   projectiles: ProjectileEntity[];
   arenaPickups?: ArenaPickup[];
   coverPanels?: readonly ArenaCoverPanel[];
+  barricades?: readonly CorridorBarricade[];
+  projectileBounds?: LevelBounds;
   events: SimEvent[];
   rng?: RngSource;
   nextId: () => number;
@@ -278,7 +283,19 @@ function damageBoss(
 }
 
 export function updateCombat(dt: number, ctx: CombatContext): number | null {
-  const { player, weapons, enemies, boss, projectiles, arenaPickups, coverPanels, events, rng } = ctx;
+  const {
+    player,
+    weapons,
+    enemies,
+    boss,
+    projectiles,
+    arenaPickups,
+    coverPanels,
+    barricades,
+    projectileBounds,
+    events,
+    rng
+  } = ctx;
   // Synergy 5: Overdrive Circuit amplifies Overdrive attack rate
   const overdriveMult = player.overdriveTimer > 0 ? 1.45 : 1.0;
   const rateScale = overdriveMult * player.globalRechargeMultiplier;
@@ -609,7 +626,13 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
   }
 
   // 5. Projectile movement & collision resolution
-  const bound = ARENA_CONFIG.halfExtent;
+  const pBounds = projectileBounds ?? {
+    minX: -FULL_GAUNTLET_PROJECTILE_BOUNDS.maxX,
+    maxX: FULL_GAUNTLET_PROJECTILE_BOUNDS.maxX,
+    minZ: -20,
+    maxZ: 20,
+    centerZ: 0
+  };
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const proj = projectiles[i];
     if (!proj) continue;
@@ -620,8 +643,10 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
 
     if (
       proj.remainingLife <= 0 ||
-      Math.abs(proj.x) > bound ||
-      Math.abs(proj.z) > bound
+      proj.x < pBounds.minX ||
+      proj.x > pBounds.maxX ||
+      proj.z < pBounds.minZ ||
+      proj.z > pBounds.maxZ
     ) {
       projectiles.splice(i, 1);
       continue;
@@ -721,8 +746,11 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
       // High-altitude enemy bolts don't hit ground pickups or player until descending near ground level
       if (proj.y > 1.75) continue;
 
-      // Retractable arena cover blocks hostile bullets cleanly!
-      if (coverPanels && coverPanels.length > 0 && isBlockedByCover(proj.x, proj.z, coverPanels)) {
+      // Retractable arena cover & corridor barricades block hostile bullets cleanly!
+      if (
+        (coverPanels && coverPanels.length > 0 && isBlockedByCover(proj.x, proj.z, coverPanels)) ||
+        (barricades && barricades.length > 0 && isPointInBarricade(proj.x, proj.z, barricades))
+      ) {
         events.push({ type: 'enemy_hit', x: proj.x, z: proj.z, isBoss: false });
         projectiles.splice(i, 1);
         continue;

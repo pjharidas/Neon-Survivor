@@ -1,8 +1,9 @@
 import { SIMULATION_CONFIG } from '../data/config';
 import { DEFAULT_WAVE_SCHEDULE, type WavePhase } from '../data/waves';
 import type { RngSource } from '../core/rng';
-import type { EnemyArchetype, EnemyEntity, PlayerState, SimEvent } from '../core/types';
+import type { EnemyArchetype, EnemyEntity, LevelBounds, PlayerState, SimEvent } from '../core/types';
 import { spawnEnemy } from './enemySystem';
+import { ZONE_A_BOUNDS } from './levelLayout';
 
 export class WaveDirector {
   private readonly schedule: readonly WavePhase[];
@@ -54,7 +55,8 @@ export class WaveDirector {
     enemies: EnemyEntity[],
     events: SimEvent[],
     onBossTrigger: () => void,
-    enemySpeedScale = 1
+    enemySpeedScale = 1,
+    bounds: LevelBounds = ZONE_A_BOUNDS
   ): WavePhase {
     const phase = this.getPhaseAt(elapsedSeconds);
 
@@ -88,7 +90,8 @@ export class WaveDirector {
             phase.damageScale,
             events,
             false,
-            enemySpeedScale
+            enemySpeedScale,
+            bounds
           );
         }
       }

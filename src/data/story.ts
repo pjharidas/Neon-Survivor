@@ -33,7 +33,7 @@ export const PORTRAIT_PATHS: Record<StorySpeaker, string> = {
 };
 
 export const MENU_PREMISE =
-  'Warden-09 cut all power to Lower City to feed the Upper Towers. Fight through the Power Plant and flip the lights back on.';
+  'Warden-09 blacked out Lower City. Hold each sector, sprint the breach corridors, defeat the sector bosses, and push into the Reactor.';
 
 export const STORY_EPILOGUES = {
   victory: {
