@@ -608,3 +608,128 @@ input[type='range'].cyber-range {
   accent-color: var(--cyan);
   height: 24px;
 }
+
+/* Main Menu responsive layout */
+.main-menu-shell {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(26px + var(--safe-top)) calc(18px + var(--safe-right))
+    calc(24px + var(--safe-bottom)) calc(18px + var(--safe-left));
+  background: linear-gradient(
+    180deg,
+    rgba(7, 10, 18, 0.72) 0%,
+    rgba(7, 10, 18, 0.22) 45%,
+    rgba(7, 10, 18, 0.88) 100%
+  );
+}
+
+.main-menu-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.main-menu-actions {
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Mobile landscape optimization (e.g. 844x390 Android phones) */
+@media (orientation: landscape) and (max-height: 540px) {
+  .main-menu-shell {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: calc(14px + var(--safe-top)) calc(24px + var(--safe-right))
+      calc(14px + var(--safe-bottom)) calc(24px + var(--safe-left));
+    background: linear-gradient(
+      90deg,
+      rgba(7, 10, 18, 0.78) 0%,
+      rgba(7, 10, 18, 0.28) 48%,
+      rgba(7, 10, 18, 0.86) 100%
+    );
+  }
+
+  .main-menu-brand {
+    flex: 1;
+    max-width: 320px;
+  }
+
+  .main-menu-actions {
+    flex: 1;
+    max-width: 340px;
+    margin: 0;
+    gap: 9px;
+  }
+
+  .hud-layer {
+    padding: calc(8px + var(--safe-top)) calc(14px + var(--safe-right))
+      calc(8px + var(--safe-bottom)) calc(14px + var(--safe-left));
+  }
+
+  .hud-left-col {
+    padding: 5px 7px !important;
+    min-width: 148px !important;
+    gap: 4px;
+  }
+
+  .stat-meter {
+    height: 15px;
+  }
+
+  .stat-meter-label,
+  .stat-meter-val {
+    font-size: 9px;
+  }
+
+  .hud-bottom-controls {
+    padding-bottom: 2px;
+  }
+
+  .joystick-zone {
+    width: 108px;
+    height: 108px;
+  }
+
+  .joystick-knob {
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    margin-top: -22px;
+  }
+
+  .dash-btn {
+    width: 66px;
+    height: 66px;
+    font-size: 12px;
+  }
+
+  .jump-btn {
+    width: 54px;
+    height: 54px;
+    font-size: 11px;
+  }
+
+  .live-upgrade-dock {
+    bottom: calc(10px + var(--safe-bottom));
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(390px, calc(100% - 300px));
+  }
+
+  .modal-card {
+    max-width: 480px;
+    padding: 12px 16px;
+  }
+}

@@ -276,7 +276,12 @@ export class SceneManager {
   }
 
   private updateCamera(state: SceneRenderState, dt: number): void {
-    const aspectZoom = this.camera.aspect < 0.7 ? 1.18 + (0.7 - this.camera.aspect) * 0.65 : 1.0;
+    const aspectZoom =
+      this.camera.aspect > 1.5
+        ? 0.92
+        : this.camera.aspect < 0.7
+          ? 1.18 + (0.7 - this.camera.aspect) * 0.65
+          : 1.0;
 
     if (state.isMenuPreview) {
       const orbitAngle = state.elapsedSeconds * 0.18;

@@ -23,44 +23,23 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onOpenSettings
 }) => {
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        zIndex: 20,
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        padding:
-          'calc(26px + var(--safe-top)) calc(18px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(18px + var(--safe-left))',
-        background:
-          'linear-gradient(180deg, rgba(7,10,18,0.72) 0%, rgba(7,10,18,0.22) 45%, rgba(7,10,18,0.88) 100%)'
-      }}
-    >
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+    <div className="main-menu-shell">
+      <div className="main-menu-brand">
         <NeonSurvivorLogo />
         <div
           style={{
             fontSize: 12,
             letterSpacing: '0.2em',
             color: 'var(--text-muted)',
-            textTransform: 'uppercase'
+            textTransform: 'uppercase',
+            textAlign: 'center'
           }}
         >
           THE NEON FOUNDRY // ARENA SURVIVAL
         </div>
       </div>
 
-      <div
-        style={{
-          width: '100%',
-          maxWidth: 360,
-          margin: '0 auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12
-        }}
-      >
+      <div className="main-menu-actions">
         <div
           className="neon-panel chamfer"
           style={{
