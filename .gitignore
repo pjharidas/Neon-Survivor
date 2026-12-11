@@ -5,6 +5,7 @@ playwright-report/
 .DS_Store
 *.keystore
 *.jks
+android/keystore.properties
 android/.gradle/
 android/app/build/
 android/build/
