@@ -5,6 +5,7 @@ import type {
   ArenaPickup,
   BoostPad,
   BossEntity,
+  EnemyArchetype,
   EnemyEntity,
   GraphicsQuality,
   PlayerState,
@@ -49,8 +50,17 @@ export class SceneManager {
   private readonly vfx: VfxPool;
 
   private readonly playerVisual: AnimatedEntityMesh;
-  private readonly enemyVisuals = new Map<number, AnimatedEntityMesh>();
+  private readonly enemyVisuals = new Map<number, { archetype: EnemyArchetype; vis: AnimatedEntityMesh }>();
+  private readonly enemyPool: Record<EnemyArchetype, AnimatedEntityMesh[]> = {
+    scrapper: [],
+    needle: [],
+    sentry: [],
+    bulwark: []
+  };
+  private readonly aliveEnemyIds = new Set<number>();
   private readonly xpVisuals = new Map<number, THREE.Object3D>();
+  private readonly xpPool: THREE.Object3D[] = [];
+  private readonly aliveXpIds = new Set<number>();
   private bossVisual: AnimatedEntityMesh | null = null;
 
   private readonly camTarget = new THREE.Vector3(0, 0.5, 0);
@@ -60,6 +70,9 @@ export class SceneManager {
   private shakeTimer = 0;
   private shakeStrength = 0;
   private quality: GraphicsQuality = 'high';
+  private adaptiveTier: 0 | 1 | 2 = 0;
+  private perfAccumDt = 0;
+  private perfFrameCount = 0;
   private disposed = false;
 
   public constructor(container: HTMLElement, quality: GraphicsQuality) {
@@ -93,7 +106,7 @@ export class SceneManager {
     this.dirLight = new THREE.DirectionalLight(PALETTE.dirLight, 1.32);
     this.dirLight.position.set(14, 28, 12);
     this.dirLight.castShadow = quality === 'high';
-    this.dirLight.shadow.mapSize.set(1024, 1024);
+    this.dirLight.shadow.mapSize.set(512, 512);
     this.dirLight.shadow.camera.near = 5;
     this.dirLight.shadow.camera.far = 75;
     const d = 24;
@@ -185,8 +198,10 @@ export class SceneManager {
 
   public setQuality(quality: GraphicsQuality): void {
     this.quality = quality;
-    this.renderer.shadowMap.enabled = quality === 'high';
-    this.dirLight.castShadow = quality === 'high';
+    this.adaptiveTier = 0;
+    this.perfAccumDt = 0;
+    this.perfFrameCount = 0;
+    this.applyAdaptiveTier();
     this.playerLight.visible = quality === 'high';
     this.scene.environment =
       quality === 'high' && this.envRenderTarget ? this.envRenderTarget.texture : null;
@@ -194,11 +209,24 @@ export class SceneManager {
     this.resize();
   }
 
+  private applyAdaptiveTier(): void {
+    const shadowsOn = this.quality === 'high' && this.adaptiveTier < 2;
+    this.renderer.shadowMap.enabled = shadowsOn;
+    this.dirLight.castShadow = shadowsOn;
+  }
+
   public readonly resize = (): void => {
     if (this.disposed) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
-    const maxDpr = this.quality === 'high' ? 2 : 1.25;
+    const maxDpr =
+      this.quality === 'low'
+        ? 1.0
+        : this.adaptiveTier === 2
+          ? 1.0
+          : this.adaptiveTier === 1
+            ? 1.15
+            : 1.5;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
@@ -224,13 +252,25 @@ export class SceneManager {
   }
 
   public clearDynamicEntities(): void {
-    for (const [, vis] of this.enemyVisuals) {
-      this.scene.remove(vis.group);
+    for (const [, entry] of this.enemyVisuals) {
+      entry.vis.group.visible = false;
+      this.applyHitFlash(entry.vis, false);
+      const bucket = this.enemyPool[entry.archetype];
+      if (bucket.length < 32) {
+        bucket.push(entry.vis);
+      } else {
+        this.scene.remove(entry.vis.group);
+      }
     }
     this.enemyVisuals.clear();
 
     for (const [, mesh] of this.xpVisuals) {
-      this.scene.remove(mesh);
+      mesh.visible = false;
+      if (this.xpPool.length < 120) {
+        this.xpPool.push(mesh);
+      } else {
+        this.scene.remove(mesh);
+      }
     }
     this.xpVisuals.clear();
 
@@ -244,6 +284,25 @@ export class SceneManager {
   public renderFrame(state: SceneRenderState, dt: number): void {
     if (this.disposed) return;
 
+    if (this.quality === 'high' && !state.isMenuPreview && dt > 0.001 && dt < 0.049) {
+      this.perfAccumDt += dt;
+      this.perfFrameCount++;
+      if (this.perfAccumDt >= 2.0) {
+        const avgDt = this.perfAccumDt / this.perfFrameCount;
+        this.perfAccumDt = 0;
+        this.perfFrameCount = 0;
+        if (avgDt > 0.028 && this.adaptiveTier < 2) {
+          this.adaptiveTier = (this.adaptiveTier + 1) as 0 | 1 | 2;
+          this.applyAdaptiveTier();
+          this.resize();
+        } else if (avgDt < 0.019 && this.adaptiveTier > 0) {
+          this.adaptiveTier = (this.adaptiveTier - 1) as 0 | 1 | 2;
+          this.applyAdaptiveTier();
+          this.resize();
+        }
+      }
+    }
+
     this.arena.update(state.elapsedSeconds, this.quality, state.player.evolutionStage);
     this.arena.syncBoostPads(state.boostPads, state.elapsedSeconds);
     this.syncPlayer(state.player, state.elapsedSeconds, dt);
@@ -253,7 +312,7 @@ export class SceneManager {
 
     this.vfx.syncProjectiles(state.projectiles);
     this.vfx.syncArcOrbit(state.player.x, state.player.z, state.weapons);
-    this.vfx.syncPlayerAuras(state.player, state.elapsedSeconds);
+    this.vfx.syncPlayerAuras(state.player, state.elapsedSeconds, dt);
     this.vfx.syncSkyLanceSight(state.player, state.weapons, state.enemies);
     this.vfx.syncArenaPickups(state.arenaPickups, state.elapsedSeconds);
     this.vfx.syncVolatileExplosions(state.volatileExplosions, state.elapsedSeconds);
@@ -405,16 +464,25 @@ export class SceneManager {
   }
 
   private syncEnemies(enemies: readonly EnemyEntity[], elapsed: number): void {
-    const aliveIds = new Set<number>();
+    this.aliveEnemyIds.clear();
 
     for (const enemy of enemies) {
-      aliveIds.add(enemy.id);
-      let vis = this.enemyVisuals.get(enemy.id);
-      if (!vis) {
-        vis = this.meshFactory.createEnemy(enemy.archetype);
-        this.enemyVisuals.set(enemy.id, vis);
-        this.scene.add(vis.group);
+      this.aliveEnemyIds.add(enemy.id);
+      let entry = this.enemyVisuals.get(enemy.id);
+      if (!entry) {
+        const pooled = this.enemyPool[enemy.archetype].pop();
+        if (pooled) {
+          pooled.group.visible = true;
+          this.applyHitFlash(pooled, false);
+          entry = { archetype: enemy.archetype, vis: pooled };
+        } else {
+          const vis = this.meshFactory.createEnemy(enemy.archetype);
+          this.scene.add(vis.group);
+          entry = { archetype: enemy.archetype, vis };
+        }
+        this.enemyVisuals.set(enemy.id, entry);
       }
+      const vis = entry.vis;
 
       const bob =
         enemy.archetype === 'sentry'
@@ -432,8 +500,9 @@ export class SceneManager {
 
       if (enemy.archetype === 'sentry') {
         if (vis.coreMesh) {
-          vis.coreMesh.material =
+          const targetMat =
             enemy.windupTimer > 0 ? this.materials.orangeEmissive : this.materials.magentaEmissive;
+          if (vis.coreMesh.material !== targetMat) vis.coreMesh.material = targetMat;
         }
         if (vis.spinMesh) {
           vis.spinMesh.rotation.z = elapsed * 2.2 + enemy.phaseOffset;
@@ -449,9 +518,16 @@ export class SceneManager {
       this.applyHitFlash(vis, enemy.hitFlashTimer > 0);
     }
 
-    for (const [id, vis] of this.enemyVisuals) {
-      if (!aliveIds.has(id)) {
-        this.scene.remove(vis.group);
+    for (const [id, entry] of this.enemyVisuals) {
+      if (!this.aliveEnemyIds.has(id)) {
+        entry.vis.group.visible = false;
+        this.applyHitFlash(entry.vis, false);
+        const bucket = this.enemyPool[entry.archetype];
+        if (bucket.length < 32) {
+          bucket.push(entry.vis);
+        } else {
+          this.scene.remove(entry.vis.group);
+        }
         this.enemyVisuals.delete(id);
       }
     }
@@ -491,14 +567,20 @@ export class SceneManager {
   }
 
   private syncXpFragments(fragments: readonly XpFragment[], elapsed: number): void {
-    const aliveIds = new Set<number>();
+    this.aliveXpIds.clear();
     for (const frag of fragments) {
-      aliveIds.add(frag.id);
+      this.aliveXpIds.add(frag.id);
       let mesh = this.xpVisuals.get(frag.id);
       if (!mesh) {
-        mesh = this.meshFactory.createXpCrystal();
+        const pooled = this.xpPool.pop();
+        if (pooled) {
+          pooled.visible = true;
+          mesh = pooled;
+        } else {
+          mesh = this.meshFactory.createXpCrystal();
+          this.scene.add(mesh);
+        }
         this.xpVisuals.set(frag.id, mesh);
-        this.scene.add(mesh);
       }
       mesh.position.set(
         frag.x,
@@ -509,8 +591,13 @@ export class SceneManager {
     }
 
     for (const [id, mesh] of this.xpVisuals) {
-      if (!aliveIds.has(id)) {
-        this.scene.remove(mesh);
+      if (!this.aliveXpIds.has(id)) {
+        mesh.visible = false;
+        if (this.xpPool.length < 120) {
+          this.xpPool.push(mesh);
+        } else {
+          this.scene.remove(mesh);
+        }
         this.xpVisuals.delete(id);
       }
     }
@@ -521,7 +608,10 @@ export class SceneManager {
       const m = vis.bodyMeshes[i];
       const orig = vis.originalMaterials[i];
       if (!m || !orig) continue;
-      m.material = flash ? this.materials.hitFlash : orig;
+      const target = flash ? this.materials.hitFlash : orig;
+      if (m.material !== target) {
+        m.material = target;
+      }
     }
   }
 

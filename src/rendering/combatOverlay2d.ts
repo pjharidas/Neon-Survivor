@@ -18,6 +18,11 @@ export class CombatOverlay2D {
   private readonly ctx: CanvasRenderingContext2D | null;
   private readonly items: FloatingText[] = [];
   private lowHpPulse = 0;
+  private wasDirty = false;
+  private cachedGrad: CanvasGradient | null = null;
+  private cachedGradW = 0;
+  private cachedGradH = 0;
+  private cachedGradAlphaKey = -1;
 
   public constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -26,7 +31,9 @@ export class CombatOverlay2D {
 
   public clear(): void {
     this.items.length = 0;
+    this.wasDirty = false;
     if (this.ctx) {
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     }
   }
@@ -203,56 +210,102 @@ export class CombatOverlay2D {
     const height = this.canvas.clientHeight;
     if (width <= 0 || height <= 0) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const targetW = Math.round(width * dpr);
     const targetH = Math.round(height * dpr);
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
+      this.wasDirty = false;
+      this.cachedGrad = null;
+    }
+
+    if (!isPlaying) {
+      if (this.wasDirty) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.wasDirty = false;
+      }
+      return;
+    }
+
+    const hpRatio = player.hp / Math.max(1, player.maxHp);
+    const hasLowHp = hpRatio <= 0.32 && player.hp > 0;
+    const hasBoss = Boolean(boss && boss.active);
+    const hasItems = this.items.length > 0;
+    let hasWorldHpBar = false;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e || e.hp <= 0) continue;
+      if (e.isElite || (e.archetype === 'bulwark' && e.hp < e.maxHp)) {
+        hasWorldHpBar = true;
+        break;
+      }
+    }
+
+    if (!hasLowHp && !hasBoss && !hasItems && !hasWorldHpBar) {
+      if (this.wasDirty) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.wasDirty = false;
+      }
+      return;
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-
-    if (!isPlaying) return;
+    this.wasDirty = true;
 
     // 1. Low-HP crimson edge vignette
-    const hpRatio = player.hp / Math.max(1, player.maxHp);
-    if (hpRatio <= 0.32 && player.hp > 0) {
+    if (hasLowHp) {
       this.lowHpPulse += dt * 5.2;
       const alpha = 0.14 + Math.abs(Math.sin(this.lowHpPulse)) * 0.18;
-      const grad = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.5,
-        width * 0.3,
-        width * 0.5,
-        height * 0.5,
-        Math.max(width, height) * 0.72
-      );
-      grad.addColorStop(0, 'rgba(255, 46, 76, 0)');
-      grad.addColorStop(1, `rgba(255, 46, 76, ${alpha.toFixed(3)})`);
-      ctx.fillStyle = grad;
+      const alphaKey = Math.round(alpha * 50);
+      if (
+        !this.cachedGrad ||
+        this.cachedGradW !== width ||
+        this.cachedGradH !== height ||
+        this.cachedGradAlphaKey !== alphaKey
+      ) {
+        const grad = ctx.createRadialGradient(
+          width * 0.5,
+          height * 0.5,
+          width * 0.3,
+          width * 0.5,
+          height * 0.5,
+          Math.max(width, height) * 0.72
+        );
+        grad.addColorStop(0, 'rgba(255, 46, 76, 0)');
+        grad.addColorStop(1, `rgba(255, 46, 76, ${(alphaKey / 50).toFixed(2)})`);
+        this.cachedGrad = grad;
+        this.cachedGradW = width;
+        this.cachedGradH = height;
+        this.cachedGradAlphaKey = alphaKey;
+      }
+      ctx.fillStyle = this.cachedGrad;
       ctx.fillRect(0, 0, width, height);
     }
 
     // 2. Mini world-space HP bars for Elites and damaged Bulwarks
-    for (const enemy of enemies) {
-      if (enemy.hp <= 0) continue;
-      if (!enemy.isElite && !(enemy.archetype === 'bulwark' && enemy.hp < enemy.maxHp)) {
-        continue;
-      }
-      const pos = scene.projectWorldToScreen(enemy.x, enemy.isElite ? 2.2 : 2.35, enemy.z);
-      if (!pos.visible) continue;
+    if (hasWorldHpBar) {
+      for (const enemy of enemies) {
+        if (enemy.hp <= 0) continue;
+        if (!enemy.isElite && !(enemy.archetype === 'bulwark' && enemy.hp < enemy.maxHp)) {
+          continue;
+        }
+        const pos = scene.projectWorldToScreen(enemy.x, enemy.isElite ? 2.2 : 2.35, enemy.z);
+        if (!pos.visible) continue;
 
-      const barW = enemy.isElite ? 44 : 38;
-      const barH = 5;
-      const bx = pos.x - barW / 2;
-      const by = pos.y;
-      ctx.fillStyle = 'rgba(7, 10, 18, 0.85)';
-      ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
-      const frac = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
-      ctx.fillStyle = enemy.isElite ? '#FF2BD6' : '#8B5CF6';
-      ctx.fillRect(bx, by, barW * frac, barH);
+        const barW = enemy.isElite ? 44 : 38;
+        const barH = 5;
+        const bx = pos.x - barW / 2;
+        const by = pos.y;
+        ctx.fillStyle = 'rgba(7, 10, 18, 0.85)';
+        ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+        const frac = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
+        ctx.fillStyle = enemy.isElite ? '#FF2BD6' : '#8B5CF6';
+        ctx.fillRect(bx, by, barW * frac, barH);
+      }
     }
 
     // 3. Off-screen directional indicator arrow for Reactor Warden
@@ -288,33 +341,39 @@ export class CombatOverlay2D {
     }
 
     // 4. Floating damage numbers, crits, and +XP popups
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    for (let i = this.items.length - 1; i >= 0; i--) {
-      const item = this.items[i];
-      if (!item) continue;
-      item.life -= dt;
-      if (item.life <= 0) {
-        this.items.splice(i, 1);
-        continue;
-      }
-      item.worldY += item.vy * dt;
-      const screen = scene.projectWorldToScreen(item.worldX, item.worldY, item.worldZ);
-      if (!screen.visible) continue;
-
-      const alpha = Math.min(1, item.life / (item.maxLife * 0.45));
-      const fontSize = Math.round(14 * item.scale);
-      const drawX = Math.max(64, Math.min(width - 64, screen.x));
-      ctx.globalAlpha = alpha;
-      ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
+    if (hasItems) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(7, 10, 18, 0.9)';
-      ctx.strokeText(item.text, drawX, screen.y);
-      ctx.fillStyle = item.color;
-      ctx.fillText(item.text, drawX, screen.y);
-    }
+      let lastFontSize = -1;
 
-    ctx.globalAlpha = 1;
+      for (let i = this.items.length - 1; i >= 0; i--) {
+        const item = this.items[i];
+        if (!item) continue;
+        item.life -= dt;
+        if (item.life <= 0) {
+          this.items.splice(i, 1);
+          continue;
+        }
+        item.worldY += item.vy * dt;
+        const screen = scene.projectWorldToScreen(item.worldX, item.worldY, item.worldZ);
+        if (!screen.visible) continue;
+
+        const alpha = Math.min(1, item.life / (item.maxLife * 0.45));
+        const fontSize = Math.round(14 * item.scale);
+        const drawX = Math.max(64, Math.min(width - 64, screen.x));
+        ctx.globalAlpha = alpha;
+        if (fontSize !== lastFontSize) {
+          ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
+          lastFontSize = fontSize;
+        }
+        ctx.strokeText(item.text, drawX, screen.y);
+        ctx.fillStyle = item.color;
+        ctx.fillText(item.text, drawX, screen.y);
+      }
+
+      ctx.globalAlpha = 1;
+    }
   }
 }

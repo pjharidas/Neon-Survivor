@@ -118,6 +118,8 @@ export class VfxPool {
     number,
     { group: THREE.Group; outerRing: THREE.Mesh; fillDisc: THREE.Mesh; fillMat: THREE.MeshBasicMaterial }
   >();
+  private readonly aliveVolatileIds = new Set<number>();
+  private readonly alivePickupIds = new Set<number>();
   private readonly sprintTrailTimer = { acc: 0 };
 
   private quality: GraphicsQuality = 'high';
@@ -401,6 +403,19 @@ export class VfxPool {
 
   public setQuality(quality: GraphicsQuality): void {
     this.quality = quality;
+    const showHalos = quality === 'high';
+    for (const m of this.playerBolts) {
+      const halo = m.children[0];
+      if (halo) halo.visible = showHalos;
+    }
+    for (const m of this.enemyBolts) {
+      const halo = m.children[0];
+      if (halo) halo.visible = showHalos;
+    }
+    for (const m of this.orbitBlades) {
+      const halo = m.children[0];
+      if (halo) halo.visible = showHalos;
+    }
   }
 
   public clearAll(): void {
@@ -450,8 +465,7 @@ export class VfxPool {
     weapons: WeaponLoadoutState,
     enemies: readonly EnemyEntity[]
   ): void {
-    const fliers = enemies.filter((e) => e.isFlying);
-    if (!weapons.skyLance.unlocked || fliers.length === 0) {
+    if (!weapons.skyLance.unlocked) {
       this.skyLanceSightLine.visible = false;
       return;
     }
@@ -461,9 +475,13 @@ export class VfxPool {
     const fz = player.facingZ / fLen;
     const cosThreshold = Math.cos(weapons.skyLance.aimConeRadians);
 
+    let hasFlier = false;
     let lockedTarget: EnemyEntity | null = null;
     let bestScore = -Infinity;
-    for (const e of fliers) {
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e || !e.isFlying) continue;
+      hasFlier = true;
       const dx = e.x - player.x;
       const dz = e.z - player.z;
       const dist = Math.hypot(dx, dz);
@@ -474,6 +492,11 @@ export class VfxPool {
           lockedTarget = e;
         }
       }
+    }
+
+    if (!hasFlier) {
+      this.skyLanceSightLine.visible = false;
+      return;
     }
 
     const posAttr = this.skyLanceSightGeo.getAttribute('position') as THREE.BufferAttribute;
@@ -492,7 +515,7 @@ export class VfxPool {
     this.skyLanceSightLine.visible = true;
   }
 
-  public syncPlayerAuras(player: PlayerState, elapsed: number): void {
+  public syncPlayerAuras(player: PlayerState, elapsed: number, dt = 0.016): void {
     if (player.shield > 0 && player.maxShield > 0) {
       this.playerShieldRing.visible = true;
       this.playerShieldRing.position.set(player.x, 0.14, player.z);
@@ -518,14 +541,14 @@ export class VfxPool {
     // Emit crisp cyan trail shards & holographic afterimage ghosts during Dash / Boost / Sprint
     const speed = Math.hypot(player.vx, player.vz);
     if (player.dashTimer > 0 || player.boostTimer > 0) {
-      this.ghostTimer.acc += 0.016;
+      this.ghostTimer.acc += dt;
       if (this.ghostTimer.acc >= (player.dashTimer > 0 ? 0.032 : 0.065)) {
         this.ghostTimer.acc = 0;
         this.spawnGhost(player.x, player.y + 0.85, player.z, Math.atan2(player.facingX, player.facingZ));
       }
     }
     if (speed > 0.5 && (player.boostTimer > 0 || player.momentum > 0.75)) {
-      this.sprintTrailTimer.acc += 0.016;
+      this.sprintTrailTimer.acc += dt;
       if (this.sprintTrailTimer.acc >= (player.boostTimer > 0 ? 0.04 : 0.09)) {
         this.sprintTrailTimer.acc = 0;
         this.spawnBurst(player.x, 0.35 + player.y, player.z, 2, 1.8, 0.2, 'cyan');
@@ -537,9 +560,9 @@ export class VfxPool {
     explosions: readonly VolatileExplosion[],
     elapsed: number
   ): void {
-    const aliveIds = new Set<number>();
+    this.aliveVolatileIds.clear();
     for (const exp of explosions) {
-      aliveIds.add(exp.id);
+      this.aliveVolatileIds.add(exp.id);
       let vis = this.volatileVisuals.get(exp.id);
       if (!vis) {
         const grp = new THREE.Group();
@@ -584,7 +607,7 @@ export class VfxPool {
     }
 
     for (const [id, vis] of this.volatileVisuals) {
-      if (!aliveIds.has(id)) {
+      if (!this.aliveVolatileIds.has(id)) {
         this.group.remove(vis.group);
         vis.fillMat.dispose();
         this.volatileVisuals.delete(id);
@@ -593,9 +616,9 @@ export class VfxPool {
   }
 
   public syncArenaPickups(pickups: readonly ArenaPickup[], elapsed: number): void {
-    const aliveIds = new Set<number>();
+    this.alivePickupIds.clear();
     for (const p of pickups) {
-      aliveIds.add(p.id);
+      this.alivePickupIds.add(p.id);
       let grp = this.pickupVisuals.get(p.id);
       if (!grp) {
         grp = new THREE.Group();
@@ -634,7 +657,7 @@ export class VfxPool {
     }
 
     for (const [id, grp] of this.pickupVisuals) {
-      if (!aliveIds.has(id)) {
+      if (!this.alivePickupIds.has(id)) {
         this.group.remove(grp);
         this.pickupVisuals.delete(id);
       }

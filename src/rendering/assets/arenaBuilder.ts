@@ -13,7 +13,7 @@ export interface ArenaVisualHandle {
 }
 
 interface DustMote {
-  mesh: THREE.Mesh;
+  idx: number;
   baseX: number;
   baseY: number;
   baseZ: number;
@@ -40,9 +40,28 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   group.name = 'NeonFoundryArena';
   const geometries: THREE.BufferGeometry[] = [];
   const extraMaterials: THREE.Material[] = [];
+  const instancedMeshes: THREE.InstancedMesh[] = [];
+  const dummy = new THREE.Object3D();
   const track = <T extends THREE.BufferGeometry>(geo: T): T => {
     geometries.push(geo);
     return geo;
+  };
+  const buildInstancedBatch = (
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    matrices: readonly THREE.Matrix4[],
+    receiveShadow = false
+  ): THREE.InstancedMesh => {
+    const inst = new THREE.InstancedMesh(geo, mat, matrices.length);
+    inst.receiveShadow = receiveShadow;
+    for (let i = 0; i < matrices.length; i++) {
+      const m = matrices[i];
+      if (m) inst.setMatrixAt(i, m);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingSphere();
+    instancedMeshes.push(inst);
+    return inst;
   };
 
   // Sub-deck base slab
@@ -52,20 +71,33 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   baseSlab.receiveShadow = true;
   group.add(baseSlab);
 
-  // Modular 10x10 grid of 4x4 textured graphite floor panels
+  // Modular 10x10 grid of 4x4 textured graphite floor panels (batched into 2 InstancedMesh draws)
   const tileGeo = track(new THREE.BoxGeometry(3.84, 0.14, 3.84));
   const tileCountPerAxis = 10;
   const tileSpacing = 4.0;
   const startCoord = -((tileCountPerAxis - 1) * tileSpacing) / 2;
+  const floorBaseMatrices: THREE.Matrix4[] = [];
+  const floorAltMatrices: THREE.Matrix4[] = [];
 
   for (let gx = 0; gx < tileCountPerAxis; gx++) {
     for (let gz = 0; gz < tileCountPerAxis; gz++) {
       const isChecker = (gx + gz) % 2 === 0;
-      const tile = new THREE.Mesh(tileGeo, isChecker ? materials.floorBase : materials.floorAlt);
-      tile.position.set(startCoord + gx * tileSpacing, -0.07, startCoord + gz * tileSpacing);
-      tile.receiveShadow = true;
-      group.add(tile);
+      dummy.position.set(startCoord + gx * tileSpacing, -0.07, startCoord + gz * tileSpacing);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      if (isChecker) {
+        floorBaseMatrices.push(dummy.matrix.clone());
+      } else {
+        floorAltMatrices.push(dummy.matrix.clone());
+      }
     }
+  }
+  if (floorBaseMatrices.length > 0) {
+    group.add(buildInstancedBatch(tileGeo, materials.floorBase, floorBaseMatrices, true));
+  }
+  if (floorAltMatrices.length > 0) {
+    group.add(buildInstancedBatch(tileGeo, materials.floorAlt, floorAltMatrices, true));
   }
 
   // Cardinal glowing conduit guide strips radiating from center reactor
@@ -125,15 +157,18 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
   innerRing.position.y = 0.096;
   reactorGroup.add(innerRing);
 
-  // 8 radial cooling vent spokes on the octagonal reactor pad
+  // 8 radial cooling vent spokes on the octagonal reactor pad (instanced)
   const spokeGeo = track(new THREE.BoxGeometry(0.14, 0.03, 1.3));
+  const spokeMatrices: THREE.Matrix4[] = [];
   for (let i = 0; i < 8; i++) {
     const angle = (i / 8) * Math.PI * 2;
-    const spoke = new THREE.Mesh(spokeGeo, materials.cyanSoftEmissive);
-    spoke.position.set(Math.sin(angle) * 2.55, 0.085, Math.cos(angle) * 2.55);
-    spoke.rotation.y = angle;
-    reactorGroup.add(spoke);
+    dummy.position.set(Math.sin(angle) * 2.55, 0.085, Math.cos(angle) * 2.55);
+    dummy.rotation.set(0, angle, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    spokeMatrices.push(dummy.matrix.clone());
   }
+  reactorGroup.add(buildInstancedBatch(spokeGeo, materials.cyanSoftEmissive, spokeMatrices));
 
   const coreDiscGeo = track(new THREE.CylinderGeometry(0.95, 1.1, 0.11, 8));
   const coreDisc = new THREE.Mesh(coreDiscGeo, materials.cyanEmissive);
@@ -325,7 +360,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     group.add(gate);
   }
 
-  // Decorative perimeter industrial vents outside walkable boundary
+  // Decorative perimeter industrial vents outside walkable boundary (instanced)
   const ventGeo = track(new THREE.BoxGeometry(2.4, 1.0, 1.4));
   const ventPositions: Array<[number, number]> = [
     [-11, -(ARENA_CONFIG.halfExtent + 1.2)],
@@ -337,19 +372,32 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     [ARENA_CONFIG.halfExtent + 1.2, -11],
     [ARENA_CONFIG.halfExtent + 1.2, 11]
   ];
+  const ventMatrices: THREE.Matrix4[] = [];
   for (const [vx, vz] of ventPositions) {
-    const vent = new THREE.Mesh(ventGeo, materials.charcoalArmor);
-    vent.position.set(vx, 0.5, vz);
-    group.add(vent);
+    dummy.position.set(vx, 0.5, vz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    ventMatrices.push(dummy.matrix.clone());
   }
+  group.add(buildInstancedBatch(ventGeo, materials.charcoalArmor, ventMatrices));
 
-  // Distant low-poly cyberpunk skyline ring with glowing windows & antenna spires
+  // Distant low-poly cyberpunk skyline ring with glowing windows & antenna spires (instanced)
   const rng = new SeededRng(42069);
   const towerGeo = track(new THREE.BoxGeometry(1, 1, 1));
   const trimGeo = track(new THREE.BoxGeometry(1, 1, 1));
   const crownGeo = track(new THREE.BoxGeometry(0.68, 0.14, 0.68));
   const spireGeo = track(new THREE.CylinderGeometry(0.05, 0.12, 3.2, 4));
   const buildingCount = 34;
+
+  const towerMatrices: THREE.Matrix4[] = [];
+  const trimCyanMatrices: THREE.Matrix4[] = [];
+  const trimMagentaMatrices: THREE.Matrix4[] = [];
+  const trimOrangeMatrices: THREE.Matrix4[] = [];
+  const crownMatrices: THREE.Matrix4[] = [];
+  const spireCyanMatrices: THREE.Matrix4[] = [];
+  const spireMagentaMatrices: THREE.Matrix4[] = [];
+  const spireOrangeMatrices: THREE.Matrix4[] = [];
 
   for (let i = 0; i < buildingCount; i++) {
     const angle = (i / buildingCount) * Math.PI * 2 + rng.range(-0.04, 0.04);
@@ -358,44 +406,68 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     const depth = rng.range(3.2, 6.2);
     const height = rng.range(10, 26);
 
-    const tower = new THREE.Mesh(towerGeo, materials.skylineWindowMat);
-    tower.scale.set(width, height, depth);
-    tower.position.set(
-      Math.cos(angle) * radius,
-      height * 0.5 - 12,
-      Math.sin(angle) * radius
-    );
-    group.add(tower);
+    const tx = Math.cos(angle) * radius;
+    const ty = height * 0.5 - 12;
+    const tz = Math.sin(angle) * radius;
 
-    const matCycle =
-      i % 6 === 0
-        ? materials.magentaEmissive
-        : i % 4 === 0
-          ? materials.orangeEmissive
-          : materials.cyanSoftEmissive;
+    dummy.position.set(tx, ty, tz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(width, height, depth);
+    dummy.updateMatrix();
+    towerMatrices.push(dummy.matrix.clone());
+
+    const trimTarget =
+      i % 6 === 0 ? trimMagentaMatrices : i % 4 === 0 ? trimOrangeMatrices : trimCyanMatrices;
+    const spireTarget =
+      i % 6 === 0 ? spireMagentaMatrices : i % 4 === 0 ? spireOrangeMatrices : spireCyanMatrices;
 
     if (i % 2 === 0) {
-      const trim = new THREE.Mesh(trimGeo, matCycle);
-      trim.scale.set(width * 0.14, height * 0.65, depth + 0.14);
-      trim.position.set(
-        tower.position.x,
-        tower.position.y + height * 0.1,
-        tower.position.z
-      );
-      group.add(trim);
+      dummy.position.set(tx, ty + height * 0.1, tz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(width * 0.14, height * 0.65, depth + 0.14);
+      dummy.updateMatrix();
+      trimTarget.push(dummy.matrix.clone());
     }
 
     if (i % 3 === 0) {
-      const topY = tower.position.y + height * 0.5;
-      const crown = new THREE.Mesh(crownGeo, materials.skylineHull);
-      crown.scale.set(width, 1, depth);
-      crown.position.set(tower.position.x, topY + 0.35, tower.position.z);
-      group.add(crown);
+      const topY = ty + height * 0.5;
+      dummy.position.set(tx, topY + 0.35, tz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(width, 1, depth);
+      dummy.updateMatrix();
+      crownMatrices.push(dummy.matrix.clone());
 
-      const spire = new THREE.Mesh(spireGeo, matCycle);
-      spire.position.set(tower.position.x, topY + 2.0, tower.position.z);
-      group.add(spire);
+      dummy.position.set(tx, topY + 2.0, tz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      spireTarget.push(dummy.matrix.clone());
     }
+  }
+
+  if (towerMatrices.length > 0) {
+    group.add(buildInstancedBatch(towerGeo, materials.skylineWindowMat, towerMatrices));
+  }
+  if (trimCyanMatrices.length > 0) {
+    group.add(buildInstancedBatch(trimGeo, materials.cyanSoftEmissive, trimCyanMatrices));
+  }
+  if (trimMagentaMatrices.length > 0) {
+    group.add(buildInstancedBatch(trimGeo, materials.magentaEmissive, trimMagentaMatrices));
+  }
+  if (trimOrangeMatrices.length > 0) {
+    group.add(buildInstancedBatch(trimGeo, materials.orangeEmissive, trimOrangeMatrices));
+  }
+  if (crownMatrices.length > 0) {
+    group.add(buildInstancedBatch(crownGeo, materials.skylineHull, crownMatrices));
+  }
+  if (spireCyanMatrices.length > 0) {
+    group.add(buildInstancedBatch(spireGeo, materials.cyanSoftEmissive, spireCyanMatrices));
+  }
+  if (spireMagentaMatrices.length > 0) {
+    group.add(buildInstancedBatch(spireGeo, materials.magentaEmissive, spireMagentaMatrices));
+  }
+  if (spireOrangeMatrices.length > 0) {
+    group.add(buildInstancedBatch(spireGeo, materials.orangeEmissive, spireOrangeMatrices));
   }
 
   // 4 City Skyline Searchlight Beams rising from Lower Sector 9 as power recovers
@@ -424,7 +496,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     searchlights.push(beam);
   }
 
-  // 32 Subtle drifting neon dust motes (high quality mode)
+  // 32 Subtle drifting neon dust motes (high quality mode, batched into 2 InstancedMesh draws)
   const moteGeo = track(new THREE.OctahedronGeometry(0.08, 0));
   const moteMatCyan = new THREE.MeshBasicMaterial({
     color: PALETTE.primaryCyan,
@@ -437,25 +509,62 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     opacity: 0.36
   });
   extraMaterials.push(moteMatCyan, moteMatMagenta);
-  const motes: DustMote[] = [];
+  const cyanMotes: DustMote[] = [];
+  const magentaMotes: DustMote[] = [];
   const dustGroup = new THREE.Group();
   for (let i = 0; i < 32; i++) {
-    const m = new THREE.Mesh(moteGeo, i % 3 === 0 ? moteMatMagenta : moteMatCyan);
     const bx = rng.range(-18, 18);
     const by = rng.range(0.8, 5.2);
     const bz = rng.range(-18, 18);
-    m.position.set(bx, by, bz);
-    dustGroup.add(m);
-    motes.push({
-      mesh: m,
-      baseX: bx,
-      baseY: by,
-      baseZ: bz,
-      speed: rng.range(0.5, 1.3),
-      phase: rng.range(0, Math.PI * 2)
-    });
+    const speed = rng.range(0.5, 1.3);
+    const phase = rng.range(0, Math.PI * 2);
+    if (i % 3 === 0) {
+      magentaMotes.push({ idx: magentaMotes.length, baseX: bx, baseY: by, baseZ: bz, speed, phase });
+    } else {
+      cyanMotes.push({ idx: cyanMotes.length, baseX: bx, baseY: by, baseZ: bz, speed, phase });
+    }
   }
+  const cyanMotesInst = new THREE.InstancedMesh(moteGeo, moteMatCyan, cyanMotes.length);
+  cyanMotesInst.frustumCulled = false;
+  instancedMeshes.push(cyanMotesInst);
+  for (const m of cyanMotes) {
+    dummy.position.set(m.baseX, m.baseY, m.baseZ);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    cyanMotesInst.setMatrixAt(m.idx, dummy.matrix);
+  }
+  cyanMotesInst.instanceMatrix.needsUpdate = true;
+  dustGroup.add(cyanMotesInst);
+
+  const magentaMotesInst = new THREE.InstancedMesh(moteGeo, moteMatMagenta, magentaMotes.length);
+  magentaMotesInst.frustumCulled = false;
+  instancedMeshes.push(magentaMotesInst);
+  for (const m of magentaMotes) {
+    dummy.position.set(m.baseX, m.baseY, m.baseZ);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    magentaMotesInst.setMatrixAt(m.idx, dummy.matrix);
+  }
+  magentaMotesInst.instanceMatrix.needsUpdate = true;
+  dustGroup.add(magentaMotesInst);
   group.add(dustGroup);
+
+  const updateMoteBatch = (inst: THREE.InstancedMesh, list: readonly DustMote[], elapsed: number): void => {
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    for (const d of list) {
+      dummy.position.set(
+        d.baseX + Math.cos(elapsed * 0.4 + d.phase) * 0.35,
+        d.baseY + Math.sin(elapsed * d.speed + d.phase) * 0.45,
+        d.baseZ
+      );
+      dummy.updateMatrix();
+      inst.setMatrixAt(d.idx, dummy.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+  };
 
   return {
     group,
@@ -489,10 +598,8 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
 
       dustGroup.visible = quality === 'high';
       if (dustGroup.visible) {
-        for (const d of motes) {
-          d.mesh.position.y = d.baseY + Math.sin(elapsedSeconds * d.speed + d.phase) * 0.45;
-          d.mesh.position.x = d.baseX + Math.cos(elapsedSeconds * 0.4 + d.phase) * 0.35;
-        }
+        updateMoteBatch(cyanMotesInst, cyanMotes, elapsedSeconds);
+        updateMoteBatch(magentaMotesInst, magentaMotes, elapsedSeconds);
       }
     },
     syncBoostPads: (pads: readonly BoostPad[], elapsedSeconds: number) => {
@@ -518,6 +625,9 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
       }
     },
     dispose: () => {
+      for (const inst of instancedMeshes) {
+        inst.dispose();
+      }
       for (const geo of geometries) {
         geo.dispose();
       }

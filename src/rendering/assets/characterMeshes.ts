@@ -167,12 +167,13 @@ export class CharacterMeshFactory {
       pos: [number, number, number],
       rot?: [number, number, number],
       parent: THREE.Object3D = group,
-      flashable = true
+      flashable = true,
+      castShadow = false
     ): THREE.Mesh => {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(pos[0], pos[1], pos[2]);
       if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
-      mesh.castShadow = true;
+      mesh.castShadow = castShadow;
       parent.add(mesh);
       if (flashable) {
         bodyMeshes.push(mesh);
@@ -195,8 +196,8 @@ export class CharacterMeshFactory {
     group.add(rightLegPivot);
 
     // Humanized bright cool silver-white jacket & coat (high contrast vs dark villains)
-    addPart(g.coat, this.materials.heroJacket, [0, 0.72, 0]);
-    addPart(g.torso, this.materials.heroJacket, [0, 1.12, 0]);
+    addPart(g.coat, this.materials.heroJacket, [0, 0.72, 0], undefined, group, true, true);
+    addPart(g.torso, this.materials.heroJacket, [0, 1.12, 0], undefined, group, true, true);
 
     const coreMesh = addPart(
       g.core,
@@ -228,7 +229,7 @@ export class CharacterMeshFactory {
     headGroup.position.set(0, 1.62, 0.02);
     group.add(headGroup);
 
-    addPart(g.head, this.materials.heroSkin, [0, 0, 0], undefined, headGroup);
+    addPart(g.head, this.materials.heroSkin, [0, 0, 0], undefined, headGroup, true, true);
     addPart(g.hairCap, this.materials.heroHair, [0, 0.12, -0.02], undefined, headGroup);
     addPart(g.hairBang, this.materials.heroHair, [0, 0.14, 0.18], [0.22, 0, 0], headGroup);
     // Expressive bright cyan friendly eyes
@@ -350,7 +351,6 @@ export class CharacterMeshFactory {
     const body = new THREE.Mesh(g.body, this.materials.villainArmor);
     body.position.set(0, 0.48, 0);
     body.scale.set(1.18, 0.92, 1.04);
-    body.castShadow = true;
     group.add(body);
     bodyMeshes.push(body);
     originalMaterials.push(this.materials.villainArmor);
@@ -389,7 +389,6 @@ export class CharacterMeshFactory {
     const leftClaw = new THREE.Mesh(g.claw, this.materials.villainArmor);
     leftClaw.position.set(-0.48, 0.44, 0.26);
     leftClaw.rotation.set(Math.PI / 2.1, 0, 0.28);
-    leftClaw.castShadow = true;
     group.add(leftClaw);
     bodyMeshes.push(leftClaw);
     originalMaterials.push(this.materials.villainArmor);
@@ -397,7 +396,6 @@ export class CharacterMeshFactory {
     const rightClaw = new THREE.Mesh(g.claw, this.materials.villainArmor);
     rightClaw.position.set(0.48, 0.44, 0.26);
     rightClaw.rotation.set(Math.PI / 2.1, 0, -0.28);
-    rightClaw.castShadow = true;
     group.add(rightClaw);
     bodyMeshes.push(rightClaw);
     originalMaterials.push(this.materials.villainArmor);
@@ -443,7 +441,6 @@ export class CharacterMeshFactory {
     const hull = new THREE.Mesh(g.hull, this.materials.villainArmor);
     hull.position.set(0, 0.55, 0.05);
     hull.rotation.x = Math.PI / 2;
-    hull.castShadow = true;
     group.add(hull);
     bodyMeshes.push(hull);
     originalMaterials.push(this.materials.villainArmor);
@@ -518,7 +515,6 @@ export class CharacterMeshFactory {
 
     const hull = new THREE.Mesh(g.hull, this.materials.villainArmor);
     hull.position.set(0, 0.95, 0);
-    hull.castShadow = true;
     group.add(hull);
     bodyMeshes.push(hull);
     originalMaterials.push(this.materials.villainArmor);
@@ -601,7 +597,6 @@ export class CharacterMeshFactory {
 
     const shield = new THREE.Mesh(g.shield, this.materials.villainSpikes);
     shield.position.set(0, 0.92, 0.56);
-    shield.castShadow = true;
     group.add(shield);
     bodyMeshes.push(shield);
     originalMaterials.push(this.materials.villainSpikes);
@@ -688,12 +683,13 @@ export class CharacterMeshFactory {
       mat: THREE.Material,
       pos: [number, number, number],
       rot?: [number, number, number],
-      flashable = true
+      flashable = true,
+      castShadow = false
     ): THREE.Mesh => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(pos[0], pos[1], pos[2]);
       if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
-      m.castShadow = true;
+      m.castShadow = castShadow;
       group.add(m);
       if (flashable) {
         bodyMeshes.push(m);
@@ -704,8 +700,8 @@ export class CharacterMeshFactory {
 
     addPart(g.leg, this.materials.villainArmor, [-0.62, 0.68, 0]);
     addPart(g.leg, this.materials.villainArmor, [0.62, 0.68, 0]);
-    addPart(g.torso, this.materials.villainArmor, [0, 2.25, 0]);
-    addPart(g.head, this.materials.villainSpikes, [0, 3.65, 0.1]);
+    addPart(g.torso, this.materials.villainArmor, [0, 2.25, 0], undefined, true, true);
+    addPart(g.head, this.materials.villainSpikes, [0, 3.65, 0.1], undefined, true, true);
 
     // Massive tyrant crown horns + glaring crimson eyes + armored jaw grille
     addPart(g.horn, this.materials.villainSpikes, [-0.55, 4.35, 0.16], [0.4, 0, 0.36]);
@@ -721,8 +717,8 @@ export class CharacterMeshFactory {
     addPart(g.stack, this.materials.orangeEmissive, [-1.25, 3.85, -0.35], [0, 0, 0.32], false);
     addPart(g.stack, this.materials.orangeEmissive, [1.25, 3.85, -0.35], [0, 0, -0.32], false);
 
-    const leftArm = addPart(g.arm, this.materials.villainArmor, [-1.65, 1.85, 0.15]);
-    const rightArm = addPart(g.arm, this.materials.villainArmor, [1.65, 1.85, 0.15]);
+    const leftArm = addPart(g.arm, this.materials.villainArmor, [-1.65, 1.85, 0.15], undefined, true, true);
+    const rightArm = addPart(g.arm, this.materials.villainArmor, [1.65, 1.85, 0.15], undefined, true, true);
 
     const core = addPart(g.core, this.materials.orangeEmissive, [0, 2.32, 0.85], undefined, false);
     const shoulderRing = addPart(g.core, this.materials.orangeEmissive, [0, 2.32, 0.85], undefined, false);

@@ -1,7 +1,7 @@
 :root {
   --bg-void: #070a12;
   --bg-navy: #0e131f;
-  --bg-panel: rgba(10, 15, 28, 0.88);
+  --bg-panel: rgba(10, 15, 28, 0.92);
   --bg-panel-solid: #0c1222;
   --cyan: #00f0ff;
   --cyan-soft: rgba(0, 240, 255, 0.25);
@@ -101,14 +101,12 @@ body,
   background: var(--bg-panel);
   border: 1px solid rgba(0, 240, 255, 0.52);
   box-shadow: 0 0 18px rgba(0, 240, 255, 0.14), inset 0 0 18px rgba(0, 240, 255, 0.06);
-  backdrop-filter: blur(8px);
 }
 
 .neon-panel-magenta {
   background: var(--bg-panel);
   border: 1px solid rgba(255, 43, 214, 0.55);
   box-shadow: 0 0 18px rgba(255, 43, 214, 0.16), inset 0 0 18px rgba(255, 43, 214, 0.06);
-  backdrop-filter: blur(8px);
 }
 
 .btn-cyber {
@@ -169,8 +167,7 @@ body,
   justify-content: center;
   padding: calc(14px + var(--safe-top)) calc(14px + var(--safe-right))
     calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
-  background: rgba(5, 8, 16, 0.78);
-  backdrop-filter: blur(5px);
+  background: rgba(5, 8, 16, 0.84);
 }
 
 .modal-card {
@@ -453,8 +450,7 @@ body,
   padding: 6px 7px;
   text-align: left;
   border: 1.5px solid rgba(0, 240, 255, 0.78);
-  background: rgba(8, 13, 26, 0.7);
-  backdrop-filter: blur(2px);
+  background: rgba(8, 13, 26, 0.82);
   color: var(--text-main);
   cursor: pointer;
   touch-action: manipulation;
@@ -814,11 +810,10 @@ input[type='range'].cyber-range {
   align-items: center;
   padding: 7px 10px 9px;
   text-align: left;
-  background: rgba(7, 11, 24, 0.88);
+  background: rgba(7, 11, 24, 0.93);
   border: 1.5px solid rgba(0, 240, 255, 0.82);
   color: var(--text-main);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65), 0 0 18px rgba(0, 240, 255, 0.18);
-  backdrop-filter: blur(4px);
   cursor: pointer;
 }
 
