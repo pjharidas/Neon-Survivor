@@ -277,6 +277,6 @@ describe('XP, Magnet Vacuum, Live Upgrades, and 20-Upgrade Pool', () => {
 
     sim.triggerBossSpawn();
     expect(sim.activeCutscene?.id).toBe('boss_spawn');
-    expect(sim.activeCutscene?.speaker).toBe('warden');
+    expect(sim.activeCutscene?.speaker).toBe('vex');
   });
 });

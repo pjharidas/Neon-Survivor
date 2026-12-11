@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { HudSnapshot } from '../core/types';
 import { GameController } from '../engine/gameController';
+import { ArmoryModal } from '../ui/components/ArmoryModal';
 import { CutsceneOverlay } from '../ui/components/CutsceneOverlay';
 import { Hud } from '../ui/components/Hud';
 import { HowToPlayModal } from '../ui/components/HowToPlayModal';
@@ -17,6 +18,7 @@ export const App: React.FC = () => {
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [snapshot, setSnapshot] = useState<HudSnapshot>(() => controller.getSnapshot());
   const [webglReady, setWebglReady] = useState(true);
+  const [showArmory, setShowArmory] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
 
@@ -49,6 +51,7 @@ export const App: React.FC = () => {
         <MainMenu
           snapshot={snapshot}
           onPlay={() => controller.startRun()}
+          onOpenArmory={() => setShowArmory(true)}
           onOpenHowToPlay={() => setShowHowToPlay(true)}
           onOpenSettings={() => setShowSettings(true)}
         />
@@ -74,18 +77,20 @@ export const App: React.FC = () => {
         />
       )}
 
-      {snapshot.state === 'PLAYING' && snapshot.pendingChoices.length > 0 && (
-        <LevelUpModal
-          level={snapshot.level}
-          pendingCount={snapshot.pendingLevelUps}
-          timeRemaining={snapshot.upgradeTimeRemaining}
-          duration={snapshot.upgradeDuration}
-          holdSlot={snapshot.upgradeHoldSlot}
-          holdRatio={snapshot.upgradeHoldRatio}
-          choices={snapshot.pendingChoices}
-          onChoose={(idx) => controller.chooseUpgrade(idx)}
-        />
-      )}
+      {(snapshot.state === 'PLAYING' || snapshot.state === 'LEVEL_UP') &&
+        snapshot.pendingChoices.length > 0 && (
+          <LevelUpModal
+            level={snapshot.level}
+            pendingCount={snapshot.pendingLevelUps}
+            timeRemaining={snapshot.upgradeTimeRemaining}
+            duration={snapshot.upgradeDuration}
+            holdSlot={snapshot.upgradeHoldSlot}
+            holdRatio={snapshot.upgradeHoldRatio}
+            isPausedMode={snapshot.state === 'LEVEL_UP'}
+            choices={snapshot.pendingChoices}
+            onChoose={(idx) => controller.chooseUpgrade(idx)}
+          />
+        )}
 
       {snapshot.state === 'PAUSED' && !showSettings && (
         <PauseModal
@@ -105,6 +110,16 @@ export const App: React.FC = () => {
       )}
 
       {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
+
+      {showArmory && (
+        <ArmoryModal
+          snapshot={snapshot}
+          onSelectCosmetic={(id) => controller.purchaseOrSelectCosmetic(id)}
+          onUpgradePerk={(key) => controller.upgradePerk(key)}
+          onSelectChallenge={(mode) => controller.setChallengeMode(mode)}
+          onClose={() => setShowArmory(false)}
+        />
+      )}
 
       {showSettings && (
         <SettingsModal

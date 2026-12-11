@@ -16,51 +16,132 @@ export interface StoryCutsceneBeat {
 export const PORTRAIT_PATHS: Record<StorySpeaker, string> = {
   kai_rookie: './assets/portraits/kai-rookie.png',
   kai_awakened: './assets/portraits/kai-awakened.png',
+  mina: './assets/portraits/mina.png',
+  vex: './assets/portraits/vex.png',
+  grid_ghost: './assets/portraits/grid-ghost.png',
   warden: './assets/portraits/warden-09.png'
 };
 
 export const MENU_PREMISE =
-  "Sector 9's backup dies in 07:00. Climb the Neon Foundry, defeat Warden-09, and bring back the lights.";
+  'The Last Spark: Lower Sector 9 goes dark in 07:00. Climb the Foundry, unlock the stolen Core, and expose Warden-09.';
 
 export const STORY_EPILOGUES = {
   victory: {
-    speakerName: 'APEX KAI // SECTOR 9',
-    portraitPath: PORTRAIT_PATHS.kai_awakened,
+    speakerName: 'MINA // LOWER SECTOR 9',
+    portraitPath: PORTRAIT_PATHS.mina,
     quote:
-      'Warden-09 is offline. Across Lower Sector 9, every streetlamp floods back on—Mina is safe.'
+      'Kai... the lights are coming back across Sector 9. I can see the sunrise.'
   },
   defeat: {
     speakerName: 'KAI // SECTOR 9',
     portraitPath: PORTRAIT_PATHS.kai_rookie,
     quote:
-      'The Spark Core dimmed before midnight... Recharge the suit and climb back up for Sector 9.'
+      'The Spark Core dimmed before midnight... Recharge the jacket and climb back up.'
   }
 } as const;
 
 export const RUN_START_BEAT: StoryCutsceneBeat = {
   id: 'run_start',
-  speaker: 'kai_rookie',
-  speakerName: 'KAI // SECTOR 9',
-  speakerRole: 'ROOKIE COURIER',
-  line: "Backup power dies in 7 minutes. Hang on, Mina—I'm taking Warden-09 offline!",
+  speaker: 'mina',
+  speakerName: 'MINA // COMMS',
+  speakerRole: 'SECTOR 9 MECHANIC',
+  line: 'Kai, the whole district is going dark. You have seven minutes.',
   durationSeconds: 2.8,
   cameraZoom: 0.86,
   slowMoScale: 1.0,
-  portraitPath: PORTRAIT_PATHS.kai_rookie,
+  portraitPath: PORTRAIT_PATHS.mina,
+  accent: 'cyan'
+};
+
+export const FOUNDRY_BREAKER_SPAWN_BEAT: StoryCutsceneBeat = {
+  id: 'miniboss_breaker_spawn',
+  speaker: 'vex',
+  speakerName: 'VEX // FOUNDRY',
+  speakerRole: 'EX-ENGINEER',
+  line: 'Foundry Breaker deployed! Jump its hammer sweeps—use heavy core blasts against it!',
+  durationSeconds: 2.8,
+  cameraZoom: 0.83,
+  slowMoScale: 0.55,
+  portraitPath: PORTRAIT_PATHS.vex,
+  accent: 'orange'
+};
+
+export const FOUNDRY_BREAKER_DEFEAT_BEAT: StoryCutsceneBeat = {
+  id: 'miniboss_breaker_defeat',
+  speaker: 'grid_ghost',
+  speakerName: 'GRID GHOST',
+  speakerRole: 'ORIGINAL KERNEL',
+  line: 'You stole a key, courier. You do not yet know what door it opens.',
+  durationSeconds: 2.7,
+  cameraZoom: 0.86,
+  slowMoScale: 0.72,
+  portraitPath: PORTRAIT_PATHS.grid_ghost,
+  accent: 'magenta'
+};
+
+export const AERIAL_HARVESTER_SPAWN_BEAT: StoryCutsceneBeat = {
+  id: 'miniboss_harvester_spawn',
+  speaker: 'vex',
+  speakerName: 'VEX // FOUNDRY',
+  speakerRole: 'EX-ENGINEER',
+  line: 'Aerial Harvester overhead! Aim your Sky Lance and watch the floor sweep beam!',
+  durationSeconds: 2.8,
+  cameraZoom: 0.83,
+  slowMoScale: 0.55,
+  portraitPath: PORTRAIT_PATHS.vex,
+  accent: 'orange'
+};
+
+export const AERIAL_HARVESTER_DEFEAT_BEAT: StoryCutsceneBeat = {
+  id: 'miniboss_harvester_defeat',
+  speaker: 'mina',
+  speakerName: 'MINA // COMMS',
+  speakerRole: 'SECTOR 9 MECHANIC',
+  line: 'Wait—the Foundry vault logs... Warden-09 triggered the Sector 9 blackout itself!',
+  durationSeconds: 2.7,
+  cameraZoom: 0.86,
+  slowMoScale: 0.72,
+  portraitPath: PORTRAIT_PATHS.mina,
   accent: 'cyan'
 };
 
 export const BOSS_SPAWN_BEAT: StoryCutsceneBeat = {
   id: 'boss_spawn',
-  speaker: 'warden',
-  speakerName: 'WARDEN-09',
-  speakerRole: 'GRID TYRANT',
-  line: 'I AM THE GRID. WITHOUT ME, SECTOR 9 FREEZES IN THE DARK!',
+  speaker: 'vex',
+  speakerName: 'VEX // FOUNDRY',
+  speakerRole: 'EX-ENGINEER',
+  line: "That thing isn't protecting the grid. It's protecting a secret.",
   durationSeconds: 3.0,
   cameraZoom: 0.8,
   slowMoScale: 0.35,
+  portraitPath: PORTRAIT_PATHS.vex,
+  accent: 'orange'
+};
+
+export const BOSS_PHASE2_BEAT: StoryCutsceneBeat = {
+  id: 'boss_phase_2',
+  speaker: 'warden',
+  speakerName: 'WARDEN-09',
+  speakerRole: 'GRID TYRANT',
+  line: 'REACTOR LIMITERS OFF. IF SECTOR 9 BURNS, THE TRUTH BURNS WITH IT!',
+  durationSeconds: 2.6,
+  cameraZoom: 0.82,
+  slowMoScale: 0.45,
   portraitPath: PORTRAIT_PATHS.warden,
   accent: 'orange'
+};
+
+export const BOSS_PHASE3_BEAT: StoryCutsceneBeat = {
+  id: 'boss_phase_3',
+  speaker: 'grid_ghost',
+  speakerName: 'GRID GHOST',
+  speakerRole: 'ORIGINAL KERNEL',
+  line: 'Overload its four Energy Anchors, Kai—drag the tyrant down into the light!',
+  durationSeconds: 2.7,
+  cameraZoom: 0.8,
+  slowMoScale: 0.45,
+  portraitPath: PORTRAIT_PATHS.grid_ghost,
+  accent: 'magenta'
 };
 
 export function getLevelStoryBeat(level: number, evolutionStage: number): StoryCutsceneBeat {
@@ -74,14 +155,14 @@ export function getLevelStoryBeat(level: number, evolutionStage: number): StoryC
     case 2:
       return {
         id: 'level_2',
-        speaker: kaiSpeaker,
-        speakerName: kaiName,
-        speakerRole: kaiRole,
-        line: "The Spark Core is bonding with my jacket—I'm not just a repair kid anymore!",
+        speaker: 'mina',
+        speakerName: 'MINA // COMMS',
+        speakerRole: 'SECTOR 9 MECHANIC',
+        line: "Your jacket... Kai, it's reacting to the Core!",
         durationSeconds: 2.5,
         cameraZoom: 0.84,
         slowMoScale: 0.55,
-        portraitPath: kaiPortrait,
+        portraitPath: PORTRAIT_PATHS.mina,
         accent: 'cyan'
       };
     case 3:
@@ -100,28 +181,28 @@ export function getLevelStoryBeat(level: number, evolutionStage: number): StoryC
     case 4:
       return {
         id: 'level_4',
-        speaker: kaiSpeaker,
-        speakerName: kaiName,
-        speakerRole: kaiRole,
-        line: "Look below—Sector 9's streetlamps are flickering back on! Keep pushing!",
+        speaker: 'vex',
+        speakerName: 'VEX // FOUNDRY',
+        speakerRole: 'EX-ENGINEER',
+        line: 'Watch the floor conduits, kid—Pylons overcharge, Cover blocks fire!',
         durationSeconds: 2.5,
         cameraZoom: 0.86,
         slowMoScale: 0.6,
-        portraitPath: kaiPortrait,
+        portraitPath: PORTRAIT_PATHS.vex,
         accent: 'cyan'
       };
     case 5:
       return {
         id: 'level_5',
-        speaker: 'warden',
-        speakerName: 'WARDEN-09',
-        speakerRole: 'FOUNDRY AI',
-        line: 'Deploying Dread-Eye gunships overhead. Your little spark dies in the sky.',
+        speaker: 'grid_ghost',
+        speakerName: 'GRID GHOST',
+        speakerRole: 'ORIGINAL KERNEL',
+        line: 'I built this city to shine without kings. Your Core remembers me, Kai.',
         durationSeconds: 2.6,
         cameraZoom: 0.84,
         slowMoScale: 0.5,
-        portraitPath: PORTRAIT_PATHS.warden,
-        accent: 'orange'
+        portraitPath: PORTRAIT_PATHS.grid_ghost,
+        accent: 'magenta'
       };
     case 6:
       return {
@@ -129,7 +210,7 @@ export function getLevelStoryBeat(level: number, evolutionStage: number): StoryC
         speaker: 'kai_awakened',
         speakerName: 'APEX KAI',
         speakerRole: 'AWAKENED SPARK',
-        line: 'Full resonance! Every window in Sector 9 is lit behind me—bring it!',
+        line: 'Every window in Sector 9 is burning bright behind me—bring it, Warden!',
         durationSeconds: 2.7,
         cameraZoom: 0.78,
         slowMoScale: 0.38,

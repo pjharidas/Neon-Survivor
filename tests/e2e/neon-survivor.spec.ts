@@ -31,6 +31,13 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
     await page.getByTestId('how-to-play-close-button').click();
     await expect(page.getByTestId('how-to-play-modal')).toBeHidden();
 
+    // Armory modal (Grid Fragments, Cosmetics, Perks, Challenges)
+    await page.getByTestId('armory-button').click();
+    await expect(page.getByTestId('armory-modal')).toBeVisible();
+    await expect(page.getByTestId('armory-fragments')).toBeVisible();
+    await page.getByTestId('armory-close-button').click();
+    await expect(page.getByTestId('armory-modal')).toBeHidden();
+
     // Settings persistence across reload
     await page.getByTestId('settings-button').click();
     await expect(page.getByTestId('settings-modal')).toBeVisible();
@@ -50,6 +57,7 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
     await expect(page.getByTestId('gameplay-hud')).toBeVisible();
     await expect(page.getByTestId('hud-xp-text')).toBeVisible();
     await expect(page.getByTestId('hud-shield')).toBeVisible();
+    await expect(page.getByTestId('hud-arena-phase')).toBeVisible();
 
     // Keyboard movement + Dash
     await page.keyboard.down('KeyD');
@@ -125,6 +133,13 @@ test.describe('Neon Survivor Portrait Mobile E2E', () => {
       window.__NEON_SURVIVOR_TEST__?.advanceSimulation(8.2, 0.05);
     });
     await expect(page.getByTestId('level-up-modal')).toBeHidden();
+
+    // Mini-boss fixture (Foundry Breaker) -> then Final Reactor Warden
+    await page.evaluate(() => {
+      window.__NEON_SURVIVOR_TEST__?.triggerMiniBoss('foundry_breaker');
+      window.__NEON_SURVIVOR_TEST__?.advanceSimulation(1.0, 0.04);
+    });
+    await expect(page.getByTestId('boss-health-bar')).toContainText('FOUNDRY BREAKER');
 
     // Accelerated Boss Encounter fixture (clearly labeled as accelerated test fixture)
     await page.evaluate(() => {

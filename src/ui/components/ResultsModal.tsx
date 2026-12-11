@@ -124,6 +124,31 @@ export const ResultsModal: React.FC<ResultsModalProps> = ({
           </div>
         </div>
 
+        {summary.fragmentsEarned > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <div style={{ fontSize: 10, color: 'var(--xp-teal)', fontWeight: 800, marginBottom: 4 }}>
+              +{summary.fragmentsEarned} GRID FRAGMENTS EARNED
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+              {summary.fragmentBreakdown.map((item) => (
+                <span
+                  key={item.label}
+                  className="chamfer-sm"
+                  style={{
+                    fontSize: 10,
+                    padding: '3px 7px',
+                    background: 'rgba(44, 242, 214, 0.14)',
+                    border: '1px solid rgba(44, 242, 214, 0.4)',
+                    color: '#D5FFF8'
+                  }}
+                >
+                  {item.label} +{item.amount}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         {summary.selectedUpgrades.length > 0 && (
           <div style={{ marginTop: 12 }}>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 6 }}>

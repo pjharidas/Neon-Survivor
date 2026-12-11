@@ -1,7 +1,8 @@
-import { ARENA_CONFIG, PLAYER_CONFIG, SIMULATION_CONFIG } from '../data/config';
+import { ARENA_CONFIG, PLAYER_CONFIG } from '../data/config';
 import { WEAPON_DEFAULTS } from '../data/weapons';
 import type { RngSource } from '../core/rng';
 import type {
+  ArenaCoverPanel,
   ArenaPickup,
   BossEntity,
   EnemyEntity,
@@ -10,6 +11,7 @@ import type {
   SimEvent,
   WeaponLoadoutState
 } from '../core/types';
+import { isBlockedByCover } from './arenaDirector';
 
 export interface CombatContext {
   player: PlayerState;
@@ -18,6 +20,7 @@ export interface CombatContext {
   boss: BossEntity | null;
   projectiles: ProjectileEntity[];
   arenaPickups?: ArenaPickup[];
+  coverPanels?: readonly ArenaCoverPanel[];
   events: SimEvent[];
   rng?: RngSource;
   nextId: () => number;
@@ -196,14 +199,15 @@ function damageEnemy(
   amount: number,
   isCrit: boolean
 ): void {
-  enemy.hp -= amount;
+  const effectiveAmount = enemy.shieldedByAegis ? Math.max(1, Math.round(amount * 0.65)) : amount;
+  enemy.hp -= effectiveAmount;
   enemy.hitFlashTimer = 0.1;
   ctx.events.push({ type: 'enemy_hit', x: enemy.x, z: enemy.z, isBoss: false });
   ctx.events.push({
     type: 'damage_number',
     x: enemy.x,
     z: enemy.z,
-    amount,
+    amount: effectiveAmount,
     isCrit,
     isPlayer: false
   });
@@ -219,14 +223,15 @@ function damageBoss(
   isCrit: boolean
 ): void {
   if (!boss.active || boss.defeated) return;
-  boss.hp = Math.max(0, boss.hp - amount);
+  const effective = boss.isFlying && amount < 1000 ? Math.max(1, Math.round(amount * 0.45)) : amount;
+  boss.hp = Math.max(0, boss.hp - effective);
   boss.hitFlashTimer = 0.08;
   ctx.events.push({ type: 'enemy_hit', x: boss.x, z: boss.z, isBoss: true });
   ctx.events.push({
     type: 'damage_number',
     x: boss.x,
     z: boss.z,
-    amount,
+    amount: effective,
     isCrit,
     isPlayer: false
   });
@@ -238,12 +243,14 @@ function damageBoss(
 }
 
 export function updateCombat(dt: number, ctx: CombatContext): number | null {
-  const { player, weapons, enemies, boss, projectiles, arenaPickups, events, rng } = ctx;
-  const overdriveScale =
-    player.overdriveTimer > 0 ? SIMULATION_CONFIG.overdriveAttackRateMultiplier : 1.0;
-  const rateScale = overdriveScale * player.globalRechargeMultiplier;
+  const { player, weapons, enemies, boss, projectiles, arenaPickups, coverPanels, events, rng } = ctx;
+  // Synergy 5: Overdrive Circuit amplifies Overdrive attack rate
+  const overdriveMult = player.overdriveTimer > 0 ? 1.45 : 1.0;
+  const rateScale = overdriveMult * player.globalRechargeMultiplier;
+  const bossActive = Boolean(boss && boss.active && boss.hp > 0);
+  const bossGroundFull = Boolean(bossActive && boss && !boss.isFlying);
 
-  // 1. Pulse Bolt automatic targeting & firing
+  // 1. Pulse Bolt automatic targeting & firing (+ Phase Battery synergy & Chain Reactor evo)
   if (weapons.pulseBolt.unlocked) {
     weapons.pulseBolt.cooldownTimer = Math.max(
       0,
@@ -253,7 +260,7 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
       const target = selectNearestTarget(
         player,
         enemies,
-        boss,
+        bossActive ? boss : null,
         weapons.pulseBolt.range,
         ctx.lastPulseTargetId
       );
@@ -264,6 +271,11 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         const baseAngle = Math.atan2(target.x - player.x, target.z - player.z);
         const count = weapons.pulseBolt.projectileCount;
         const spread = WEAPON_DEFAULTS.pulseBolt.spreadRadians;
+        const batteryBoost = weapons.pulseBolt.phaseBatteryCharged ? 1.75 : 1.0;
+        if (weapons.pulseBolt.phaseBatteryCharged) {
+          weapons.pulseBolt.phaseBatteryCharged = false;
+          events.push({ type: 'synergy_trigger', name: 'PHASE BATTERY', x: player.x, z: player.z });
+        }
 
         for (let i = 0; i < count; i++) {
           const offset = count > 1 ? (i - (count - 1) / 2) * spread : 0;
@@ -280,7 +292,7 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
             vy: 0,
             vz: dirZ * weapons.pulseBolt.projectileSpeed,
             radius: WEAPON_DEFAULTS.pulseBolt.projectileRadius,
-            damage: weapons.pulseBolt.damage,
+            damage: Math.round(weapons.pulseBolt.damage * batteryBoost),
             remainingLife: 1.4,
             remainingPierce: weapons.pulseBolt.pierce,
             hitEnemyIds: []
@@ -292,16 +304,33 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
     }
   }
 
-  // 2. Arc Orbit rotating blades
+  // 2. Arc Orbit rotating blades (+ Singularity Ring evo & Turbo Arc synergy)
   if (weapons.arcOrbit.unlocked && weapons.arcOrbit.bladeCount > 0) {
     const orbit = weapons.arcOrbit;
+    if (orbit.turboArcTimer > 0) {
+      orbit.turboArcTimer = Math.max(0, orbit.turboArcTimer - dt);
+    }
+    if (orbit.evolved) {
+      if (orbit.expandTimer > 0) {
+        orbit.expandTimer = Math.max(0, orbit.expandTimer - dt);
+      } else {
+        orbit.expandCooldownTimer = Math.max(0, orbit.expandCooldownTimer - dt);
+        if (orbit.expandCooldownTimer <= 0) {
+          orbit.expandCooldownTimer = 4.5;
+          orbit.expandTimer = 1.25;
+        }
+      }
+    }
+    const radiusMult =
+      (orbit.turboArcTimer > 0 ? 1.4 : 1.0) * (orbit.expandTimer > 0 ? 1.6 : 1.0);
+    const effectiveRadius = orbit.radius * radiusMult;
     orbit.angle = (orbit.angle + orbit.angularSpeed * rateScale * dt) % (Math.PI * 2);
     const bladeHitRadius = WEAPON_DEFAULTS.arcOrbit.hitRadius;
 
     for (let b = 0; b < orbit.bladeCount; b++) {
       const a = orbit.angle + (b / orbit.bladeCount) * Math.PI * 2;
-      const bx = player.x + Math.cos(a) * orbit.radius;
-      const bz = player.z + Math.sin(a) * orbit.radius;
+      const bx = player.x + Math.cos(a) * effectiveRadius;
+      const bz = player.z + Math.sin(a) * effectiveRadius;
 
       for (let i = enemies.length - 1; i >= 0; i--) {
         const enemy = enemies[i];
@@ -315,7 +344,7 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         }
       }
 
-      if (boss && boss.active && boss.hp > 0 && boss.orbitHitCooldownTimer <= 0) {
+      if (bossGroundFull && boss && boss.orbitHitCooldownTimer <= 0) {
         const dist = Math.hypot(boss.x - bx, boss.z - bz);
         if (dist <= boss.hitRadius + bladeHitRadius) {
           boss.orbitHitCooldownTimer = WEAPON_DEFAULTS.arcOrbit.perTargetCooldown;
@@ -326,9 +355,38 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
     }
   }
 
-  // 3. Nova Burst area pulse when enemies are in range
+  // 3. Nova Burst area pulse (+ Reactor Collapse evo & Reactor Rhythm synergy)
   if (weapons.novaBurst.unlocked) {
     const nova = weapons.novaBurst;
+    if (nova.evolved && nova.aftershockPending) {
+      nova.aftershockTimer -= dt;
+      if (nova.aftershockTimer <= 0) {
+        nova.aftershockPending = false;
+        events.push({
+          type: 'nova_burst',
+          x: nova.aftershockX,
+          z: nova.aftershockZ,
+          radius: nova.aftershockRadius
+        });
+        triggerRadialBlast(
+          nova.aftershockX,
+          nova.aftershockZ,
+          nova.aftershockRadius,
+          Math.round(nova.damage * 0.55),
+          WEAPON_DEFAULTS.novaBurst.knockbackForce * 0.7,
+          {
+            player,
+            enemies,
+            boss: bossGroundFull ? boss : null,
+            events,
+            rng,
+            onEnemyKilled: ctx.onEnemyKilled,
+            onBossDefeated: ctx.onBossDefeated
+          }
+        );
+      }
+    }
+
     nova.cooldownTimer = Math.max(0, nova.cooldownTimer - dt * rateScale);
     if (nova.cooldownTimer <= 0) {
       let hasThreat = false;
@@ -342,7 +400,7 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
           break;
         }
       }
-      if (!hasThreat && boss && boss.active && boss.hp > 0) {
+      if (!hasThreat && bossGroundFull && boss) {
         if (Math.hypot(boss.x - player.x, boss.z - player.z) - boss.hitRadius <= nova.radius) {
           hasThreat = true;
         }
@@ -351,36 +409,54 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
       if (hasThreat) {
         nova.cooldownTimer = nova.cooldown;
         events.push({ type: 'nova_burst', x: player.x, z: player.z, radius: nova.radius });
+        let hitHighValue = false;
 
         for (let i = enemies.length - 1; i >= 0; i--) {
           const enemy = enemies[i];
           if (!enemy || enemy.hp <= 0 || enemy.isFlying) continue;
           const dist = Math.hypot(enemy.x - player.x, enemy.z - player.z);
           if (dist <= nova.radius + enemy.hitRadius * 0.5) {
+            if (enemy.isElite || enemy.archetype === 'bulwark') hitHighValue = true;
             applyKnockback(enemy, player.x, player.z, WEAPON_DEFAULTS.novaBurst.knockbackForce);
             const hit = rollHitDamage(nova.damage, player, rng);
             damageEnemy(ctx, enemy, hit.amount, hit.isCrit);
           }
         }
 
-        if (boss && boss.active && boss.hp > 0) {
+        if (bossGroundFull && boss) {
           const dist = Math.hypot(boss.x - player.x, boss.z - player.z);
           if (dist <= nova.radius + boss.hitRadius) {
+            hitHighValue = true;
             const hit = rollHitDamage(nova.damage, player, rng);
             damageBoss(ctx, boss, hit.amount, hit.isCrit);
           }
+        }
+
+        // Synergy 4: Reactor Rhythm refunds 20% cooldown when Nova hits Elites/Boss
+        if (hitHighValue) {
+          nova.cooldownTimer *= 0.8;
+          events.push({ type: 'synergy_trigger', name: 'REACTOR RHYTHM', x: player.x, z: player.z });
+        }
+
+        if (nova.evolved) {
+          nova.aftershockPending = true;
+          nova.aftershockTimer = 0.35;
+          nova.aftershockX = player.x;
+          nova.aftershockZ = player.z;
+          nova.aftershockRadius = nova.radius * 0.7;
         }
       }
     }
   }
 
-  // 4. Aimed Sky Lance anti-air laser (requires facing alignment within aim cone)
+  // 4. Aimed Sky Lance anti-air laser (+ Aerial Lock jump synergy + airborne Boss targeting)
   if (weapons.skyLance.unlocked) {
     const lance = weapons.skyLance;
     lance.cooldownTimer = Math.max(0, lance.cooldownTimer - dt * rateScale);
 
     const minDot = Math.cos(lance.aimConeRadians);
     let lockedEnemy: EnemyEntity | null = null;
+    let lockedBoss = false;
     let bestDist = lance.range;
 
     for (const enemy of enemies) {
@@ -396,19 +472,53 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
       }
     }
 
-    lance.lockedTargetId = lockedEnemy ? lockedEnemy.id : null;
-    if (lockedEnemy && lance.cooldownTimer <= 0) {
+    if (boss && boss.active && boss.hp > 0 && boss.isFlying) {
+      const dx = boss.x - player.x;
+      const dz = boss.z - player.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      if (dist <= lance.range + boss.hitRadius) {
+        const dot = (dx / dist) * player.facingX + (dz / dist) * player.facingZ;
+        if (dot >= minDot && dist <= bestDist) {
+          lockedEnemy = null;
+          lockedBoss = true;
+        }
+      }
+    }
+
+    lance.lockedTargetId = lockedBoss ? -999 : lockedEnemy ? lockedEnemy.id : null;
+    if ((lockedEnemy || lockedBoss) && lance.cooldownTimer <= 0) {
       lance.cooldownTimer = lance.interval;
-      const hit = rollHitDamage(lance.damage, player, rng);
-      events.push({
-        type: 'sky_lance_fire',
-        fromX: player.x,
-        fromZ: player.z,
-        toX: lockedEnemy.x,
-        toY: lockedEnemy.altitude,
-        toZ: lockedEnemy.z
-      });
-      damageEnemy(ctx, lockedEnemy, hit.amount, hit.isCrit);
+      // Synergy 3: Aerial Lock boosts Sky Lance damage +50% while jumping
+      const aerialMult = player.y > 0.2 ? 1.5 : 1.0;
+      const hit = rollHitDamage(Math.round(lance.damage * aerialMult), player, rng);
+      if (aerialMult > 1) {
+        events.push({ type: 'synergy_trigger', name: 'AERIAL LOCK', x: player.x, z: player.z });
+      }
+      if (lockedBoss && boss) {
+        events.push({
+          type: 'sky_lance_fire',
+          fromX: player.x,
+          fromZ: player.z,
+          toX: boss.x,
+          toY: boss.altitude,
+          toZ: boss.z
+        });
+        // Sky Lance deals full 100% precision anti-air damage even to flying bosses
+        const prevFlying = boss.isFlying;
+        boss.isFlying = false;
+        damageBoss(ctx, boss, hit.amount, hit.isCrit);
+        if (!boss.defeated) boss.isFlying = prevFlying;
+      } else if (lockedEnemy) {
+        events.push({
+          type: 'sky_lance_fire',
+          fromX: player.x,
+          fromZ: player.z,
+          toX: lockedEnemy.x,
+          toY: lockedEnemy.altitude,
+          toZ: lockedEnemy.z
+        });
+        damageEnemy(ctx, lockedEnemy, hit.amount, hit.isCrit);
+      }
     }
   }
 
@@ -449,6 +559,37 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
           );
           const hit = rollHitDamage(proj.damage, player, rng);
           damageEnemy(ctx, enemy, hit.amount, hit.isCrit);
+
+          // Chain Reactor evolution: chain lightning arcs up to 3 ground targets
+          if (weapons.pulseBolt.evolved) {
+            const arcPoints: Array<{ x: number; z: number }> = [{ x: enemy.x, z: enemy.z }];
+            let lastX = enemy.x;
+            let lastZ = enemy.z;
+            const chainDmg = Math.max(4, Math.round(hit.amount * 0.6));
+            for (let hop = 0; hop < 3; hop++) {
+              let nextHop: EnemyEntity | null = null;
+              let nextDist = 4.6;
+              for (const cand of enemies) {
+                if (!cand || cand.hp <= 0 || cand.isFlying || cand.id === enemy.id) continue;
+                if (proj.hitEnemyIds.includes(cand.id)) continue;
+                const cd = Math.hypot(cand.x - lastX, cand.z - lastZ);
+                if (cd < nextDist) {
+                  nextDist = cd;
+                  nextHop = cand;
+                }
+              }
+              if (!nextHop) break;
+              proj.hitEnemyIds.push(nextHop.id);
+              arcPoints.push({ x: nextHop.x, z: nextHop.z });
+              lastX = nextHop.x;
+              lastZ = nextHop.z;
+              damageEnemy(ctx, nextHop, chainDmg, false);
+            }
+            if (arcPoints.length > 1) {
+              events.push({ type: 'chain_arc', points: arcPoints });
+            }
+          }
+
           if (proj.remainingPierce > 0) {
             proj.remainingPierce -= 1;
           } else {
@@ -458,7 +599,7 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
         }
       }
 
-      if (!consumed && boss && boss.active && boss.hp > 0 && !proj.hitEnemyIds.includes(-999)) {
+      if (!consumed && bossActive && boss && !proj.hitEnemyIds.includes(-999)) {
         const dist = Math.hypot(boss.x - proj.x, boss.z - proj.z);
         if (dist <= boss.hitRadius + proj.radius) {
           proj.hitEnemyIds.push(-999);
@@ -478,6 +619,13 @@ export function updateCombat(dt: number, ctx: CombatContext): number | null {
     } else {
       // High-altitude enemy bolts don't hit ground pickups or player until descending near ground level
       if (proj.y > 1.75) continue;
+
+      // Retractable arena cover blocks hostile bullets cleanly!
+      if (coverPanels && coverPanels.length > 0 && isBlockedByCover(proj.x, proj.z, coverPanels)) {
+        events.push({ type: 'enemy_hit', x: proj.x, z: proj.z, isBoss: false });
+        projectiles.splice(i, 1);
+        continue;
+      }
 
       // Hostile projectile vs scattered ArenaPickups (enemy bullets destroy health/arena drops!)
       let hitPickup = false;

@@ -153,9 +153,31 @@ export class AudioManager {
         case 'story_cutscene':
           if (ev.speaker === 'warden') {
             this.playArpeggio([148, 122, 136, 96], 0.065, 'sawtooth', 0.24);
+          } else if (ev.speaker === 'grid_ghost') {
+            this.playArpeggio([587.33, 880, 1174.66, 987.77], 0.055, 'triangle', 0.2);
+          } else if (ev.speaker === 'vex') {
+            this.playArpeggio([330, 392, 440], 0.05, 'triangle', 0.2);
           } else {
             this.playArpeggio([740, 880, 784, 988], 0.045, 'sine', 0.18);
           }
+          break;
+        case 'weapon_evolved':
+        case 'boss_phase_change':
+          this.playChord([440, 659.25, 880, 1318.5], 0.28, 'triangle', 0.26);
+          this.triggerHaptic(ImpactStyle.Medium);
+          break;
+        case 'miniboss_defeat':
+          this.playChord([523.25, 659.25, 1046.5], 0.28, 'triangle', 0.28);
+          this.triggerHaptic(ImpactStyle.Heavy);
+          break;
+        case 'pylon_overcharge':
+        case 'launch_pad_trigger':
+          this.playTone(420, 1180, 0.2, 'triangle', 0.22);
+          this.triggerHaptic(ImpactStyle.Light);
+          break;
+        case 'mine_explode':
+          this.playTone(190, 48, 0.3, 'sawtooth', 0.28);
+          this.triggerHaptic(ImpactStyle.Medium);
           break;
         case 'upgrade_box_appear':
           this.playArpeggio([587.33, 880, 1174.66, 1567.98], 0.055, 'triangle', 0.28);

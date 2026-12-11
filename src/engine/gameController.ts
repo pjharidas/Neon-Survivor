@@ -2,7 +2,17 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { SIMULATION_CONFIG } from '../data/config';
 import { PersistenceService } from '../core/persistence';
-import type { GameSettings, HudSnapshot, PersistentData, RunSummary, SimEvent } from '../core/types';
+import type {
+  BossKind,
+  ChallengeModeId,
+  CosmeticId,
+  GameSettings,
+  HudSnapshot,
+  PermanentPerks,
+  PersistentData,
+  RunSummary,
+  SimEvent
+} from '../core/types';
 import { GameSimulation } from '../gameplay/simulation';
 import { InputManager } from '../input/inputManager';
 import { SceneManager } from '../rendering/sceneManager';
@@ -14,6 +24,7 @@ export interface NeonSurvivorTestBridge {
   advanceSimulation: (seconds: number, stepSize?: number) => void;
   setElapsedSeconds: (seconds: number) => void;
   triggerBoss: () => void;
+  triggerMiniBoss: (kind: Exclude<BossKind, 'reactor_warden'>) => void;
   damageBoss: (amount: number) => void;
   damagePlayer: (amount: number) => void;
   grantXp: (amount: number) => void;
@@ -56,6 +67,10 @@ export class GameController {
     }
 
     this.scene = new SceneManager(container, this.persistentData.settings.quality);
+    this.scene.setQuality(
+      this.persistentData.settings.quality,
+      this.persistentData.settings.batterySaver
+    );
     if (overlayCanvas) {
       this.overlay = new CombatOverlay2D(overlayCanvas);
     }
@@ -195,7 +210,7 @@ export class GameController {
     this.persistence.save(this.persistentData);
     this.simulation.updatePersistentData(this.persistentData);
     this.audio.updateSettings(merged);
-    this.scene?.setQuality(merged.quality);
+    this.scene?.setQuality(merged.quality, merged.batterySaver);
     this.publishSnapshot();
   }
 
@@ -203,7 +218,63 @@ export class GameController {
     this.persistentData = this.persistence.resetAll();
     this.simulation.updatePersistentData(this.persistentData);
     this.audio.updateSettings(this.persistentData.settings);
-    this.scene?.setQuality(this.persistentData.settings.quality);
+    this.scene?.setQuality(
+      this.persistentData.settings.quality,
+      this.persistentData.settings.batterySaver
+    );
+    this.publishSnapshot();
+  }
+
+  public purchaseOrSelectCosmetic(id: CosmeticId): void {
+    const costs: Record<CosmeticId, number> = {
+      default: 0,
+      cyber_gold: 25,
+      violet_pulse: 40
+    };
+    const unlocked = this.persistentData.unlockedCosmetics;
+    if (unlocked.includes(id)) {
+      this.persistentData = { ...this.persistentData, selectedCosmetic: id };
+    } else {
+      const cost = costs[id];
+      if (this.persistentData.gridFragments < cost) return;
+      this.persistentData = {
+        ...this.persistentData,
+        gridFragments: this.persistentData.gridFragments - cost,
+        unlockedCosmetics: [...unlocked, id],
+        selectedCosmetic: id
+      };
+    }
+    this.persistence.save(this.persistentData);
+    this.simulation.updatePersistentData(this.persistentData);
+    this.publishSnapshot();
+  }
+
+  public upgradePerk(key: keyof PermanentPerks): void {
+    const rank = this.persistentData.perks[key];
+    if (rank >= 3) return;
+    const cost = 15 * (rank + 1);
+    if (this.persistentData.gridFragments < cost) return;
+    this.persistentData = {
+      ...this.persistentData,
+      gridFragments: this.persistentData.gridFragments - cost,
+      perks: {
+        ...this.persistentData.perks,
+        [key]: rank + 1
+      }
+    };
+    this.persistence.save(this.persistentData);
+    this.simulation.updatePersistentData(this.persistentData);
+    this.publishSnapshot();
+  }
+
+  public setChallengeMode(mode: ChallengeModeId): void {
+    if (mode !== 'none' && this.persistentData.victories <= 0) return;
+    this.persistentData = {
+      ...this.persistentData,
+      activeChallenge: mode
+    };
+    this.persistence.save(this.persistentData);
+    this.simulation.updatePersistentData(this.persistentData);
     this.publishSnapshot();
   }
 
@@ -257,10 +328,19 @@ export class GameController {
       this.pendingVisualEvents.length > 0
         ? [...this.pendingVisualEvents.splice(0), ...events]
         : events;
+    const cityRestoration = Math.min(
+      1,
+      this.persistentData.victories * 0.25 + this.persistentData.discoveredStories.length * 0.06
+    );
     this.scene?.renderFrame(
       {
         elapsedSeconds: isMenu ? this.menuClock : this.simulation.elapsedSeconds,
         isMenuPreview: isMenu,
+        cosmetic: this.persistentData.selectedCosmetic,
+        cityRestoration,
+        reducedClutter: this.persistentData.settings.reducedVisualClutter,
+        batterySaver: this.persistentData.settings.batterySaver,
+        arena: this.simulation.arenaDirector.state,
         player: this.simulation.player,
         weapons: this.simulation.weapons,
         enemies: this.simulation.enemies,
@@ -269,6 +349,7 @@ export class GameController {
         arenaPickups: this.simulation.arenaPickups,
         volatileExplosions: this.simulation.volatileExplosions,
         boostPads: this.simulation.boostPads,
+        mines: this.simulation.mines,
         boss: this.simulation.boss,
         activeCutscene: this.simulation.activeCutscene,
         events: renderEvents
@@ -284,7 +365,8 @@ export class GameController {
         this.simulation.player,
         this.simulation.enemies,
         this.simulation.boss,
-        nextState === 'PLAYING'
+        nextState === 'PLAYING',
+        this.persistentData.settings.reducedVisualClutter
       );
     }
 
@@ -310,13 +392,19 @@ export class GameController {
   };
 
   private handleRunFinished(summary: RunSummary): void {
+    const mergedStories = new Set([
+      ...this.persistentData.discoveredStories,
+      ...this.simulation.newlyDiscoveredStories
+    ]);
     this.persistentData = {
       ...this.persistentData,
       bestScore: Math.max(this.persistentData.bestScore, summary.score),
       bestTimeSeconds: Math.max(this.persistentData.bestTimeSeconds, summary.durationSeconds),
       totalRuns: this.persistentData.totalRuns + 1,
       totalKills: this.persistentData.totalKills + summary.kills,
-      victories: this.persistentData.victories + (summary.victory ? 1 : 0)
+      victories: this.persistentData.victories + (summary.victory ? 1 : 0),
+      gridFragments: this.persistentData.gridFragments + summary.fragmentsEarned,
+      discoveredStories: Array.from(mergedStories)
     };
     this.persistence.save(this.persistentData);
     this.simulation.updatePersistentData(this.persistentData);
@@ -404,12 +492,16 @@ export class GameController {
         this.simulation.triggerBossSpawn();
         this.publishSnapshot();
       },
+      triggerMiniBoss: (kind) => {
+        this.simulation.triggerMiniBossSpawn(kind);
+        this.publishSnapshot();
+      },
       damageBoss: (amount: number) => {
         if (!this.simulation.boss || !this.simulation.boss.active) return;
         this.simulation.boss.hp = Math.max(0, this.simulation.boss.hp - amount);
         if (this.simulation.boss.hp <= 0) {
-          // Run one tiny step or let combat finish via direct projectile if needed:
-          // Apply lethal 1-frame step via simulation combat path cleanly:
+          this.simulation.boss.isFlying = false;
+          this.simulation.boss.altitude = 0;
           this.simulation.boss.hp = 1;
           this.simulation.projectiles.push({
             id: 999999,

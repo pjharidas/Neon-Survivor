@@ -5,6 +5,7 @@ import type {
   BossEntity,
   EnemyEntity,
   GraphicsQuality,
+  MineEntity,
   PlayerState,
   ProjectileEntity,
   SimEvent,
@@ -61,6 +62,15 @@ interface GhostSlot {
   maxLife: number;
 }
 
+interface ChainArcSlot {
+  line: THREE.Line;
+  geo: THREE.BufferGeometry;
+  material: THREE.LineBasicMaterial;
+  active: boolean;
+  life: number;
+  maxLife: number;
+}
+
 export class VfxPool {
   public readonly group = new THREE.Group();
 
@@ -105,6 +115,17 @@ export class VfxPool {
   private readonly bossGroundWarning: THREE.Mesh;
   private readonly bossChargeLane: THREE.Mesh;
   private readonly bossVolleyLines: THREE.Line[] = [];
+  private readonly bossSweeperMesh: THREE.Mesh;
+  private readonly bossEnergyWallMesh: THREE.Mesh;
+  private readonly bossHammerConeGeo: THREE.BufferGeometry;
+  private readonly bossHammerConeMesh: THREE.Mesh;
+  private readonly bossSafeRingMesh: THREE.Mesh;
+  private readonly bossScrapMarkers: THREE.Mesh[] = [];
+  private readonly bossAnchorGeo: THREE.BufferGeometry;
+  private readonly bossAnchorMeshes: THREE.Mesh[] = [];
+  private readonly chainArcs: ChainArcSlot[] = [];
+  private readonly mineGeo: THREE.BufferGeometry;
+  private readonly mineMeshes: Array<{ grp: THREE.Group; ring: THREE.Mesh }> = [];
   private readonly skyLanceSightGeo: THREE.BufferGeometry;
   private readonly skyLanceSightMat: THREE.LineBasicMaterial;
   private readonly skyLanceSightLine: THREE.Line;
@@ -399,6 +420,86 @@ export class VfxPool {
         maxLife: 0.24
       });
     }
+
+    // Expanded Boss & Mini-boss Telegraph Props (sweeper, energy wall, hammer cone, scrap zones, safe ring, 4 anchors)
+    const sweepGeo = new THREE.BoxGeometry(1, 0.14, 0.28);
+    sweepGeo.translate(0.5, 0, 0);
+    this.bossSweeperMesh = new THREE.Mesh(sweepGeo, this.chargeLaneMat);
+    this.bossSweeperMesh.position.y = 0.56;
+    this.bossSweeperMesh.visible = false;
+    this.group.add(this.bossSweeperMesh);
+
+    this.bossEnergyWallMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(17, 1.4, 0.35),
+      this.groundPulseMat
+    );
+    this.bossEnergyWallMesh.position.y = 0.72;
+    this.bossEnergyWallMesh.visible = false;
+    this.group.add(this.bossEnergyWallMesh);
+
+    this.bossHammerConeGeo = new THREE.CircleGeometry(1, 16, Math.PI / 2 - 1.22, 2.44);
+    this.bossHammerConeMesh = new THREE.Mesh(this.bossHammerConeGeo, this.groundPulseMat);
+    this.bossHammerConeMesh.rotation.x = -Math.PI / 2;
+    this.bossHammerConeMesh.position.y = 0.08;
+    this.bossHammerConeMesh.visible = false;
+    this.group.add(this.bossHammerConeMesh);
+
+    this.bossSafeRingMesh = new THREE.Mesh(
+      new THREE.RingGeometry(5.1, 5.45, 28),
+      this.orbitGuideMat
+    );
+    this.bossSafeRingMesh.rotation.x = -Math.PI / 2;
+    this.bossSafeRingMesh.position.y = 0.1;
+    this.bossSafeRingMesh.visible = false;
+    this.group.add(this.bossSafeRingMesh);
+
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(this.telegraphCircleGeo, this.groundPulseMat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.08;
+      m.visible = false;
+      this.group.add(m);
+      this.bossScrapMarkers.push(m);
+    }
+
+    this.bossAnchorGeo = new THREE.CylinderGeometry(0.42, 0.55, 1.5, 6);
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(this.bossAnchorGeo, this.materials.cyanEmissive);
+      m.position.y = 0.75;
+      m.visible = false;
+      this.group.add(m);
+      this.bossAnchorMeshes.push(m);
+    }
+
+    // Chain Reactor Lightning Arc Pool
+    for (let i = 0; i < 8; i++) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+      const material = new THREE.LineBasicMaterial({
+        color: PALETTE.primaryCyan,
+        transparent: true,
+        opacity: 0.95
+      });
+      const line = new THREE.Line(geo, material);
+      line.visible = false;
+      this.group.add(line);
+      this.chainArcs.push({ line, geo, material, active: false, life: 0, maxLife: 0.18 });
+    }
+
+    // Pooled Mine Visuals (max 8 active)
+    this.mineGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.24, 6);
+    for (let i = 0; i < 8; i++) {
+      const grp = new THREE.Group();
+      grp.visible = false;
+      const body = new THREE.Mesh(this.mineGeo, this.materials.orangeEmissive);
+      body.position.y = 0.14;
+      const ring = new THREE.Mesh(this.ringGeo, this.groundPulseMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.06;
+      grp.add(body, ring);
+      this.group.add(grp);
+      this.mineMeshes.push({ grp, ring });
+    }
   }
 
   public setQuality(quality: GraphicsQuality): void {
@@ -458,12 +559,40 @@ export class VfxPool {
       g.active = false;
       g.mesh.visible = false;
     }
+    this.bossSweeperMesh.visible = false;
+    this.bossEnergyWallMesh.visible = false;
+    this.bossHammerConeMesh.visible = false;
+    this.bossSafeRingMesh.visible = false;
+    for (const s of this.bossScrapMarkers) s.visible = false;
+    for (const a of this.bossAnchorMeshes) a.visible = false;
+    for (const c of this.chainArcs) {
+      c.active = false;
+      c.line.visible = false;
+    }
+    for (const m of this.mineMeshes) m.grp.visible = false;
+  }
+
+  public syncMines(mines: readonly MineEntity[], elapsed: number): void {
+    for (let i = 0; i < this.mineMeshes.length; i++) {
+      const slot = this.mineMeshes[i];
+      const mine = mines[i];
+      if (!slot) continue;
+      if (!mine) {
+        slot.grp.visible = false;
+        continue;
+      }
+      slot.grp.visible = true;
+      slot.grp.position.set(mine.x, 0, mine.z);
+      const pulse = mine.state === 'warning' ? 1 + Math.sin(elapsed * 28) * 0.14 : 1;
+      slot.ring.scale.set(mine.radius * pulse, mine.radius * pulse, 1);
+    }
   }
 
   public syncSkyLanceSight(
     player: PlayerState,
     weapons: WeaponLoadoutState,
-    enemies: readonly EnemyEntity[]
+    enemies: readonly EnemyEntity[],
+    boss?: BossEntity | null
   ): void {
     if (!weapons.skyLance.unlocked) {
       this.skyLanceSightLine.visible = false;
@@ -475,8 +604,8 @@ export class VfxPool {
     const fz = player.facingZ / fLen;
     const cosThreshold = Math.cos(weapons.skyLance.aimConeRadians);
 
-    let hasFlier = false;
-    let lockedTarget: EnemyEntity | null = null;
+    let hasFlier = Boolean(boss && boss.active && boss.isFlying);
+    let lockedTarget: { x: number; y: number; z: number } | null = null;
     let bestScore = -Infinity;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -489,7 +618,19 @@ export class VfxPool {
         const dot = (dx * fx + dz * fz) / dist;
         if (dot >= cosThreshold && dot > bestScore) {
           bestScore = dot;
-          lockedTarget = e;
+          lockedTarget = { x: e.x, y: e.altitude + 0.9, z: e.z };
+        }
+      }
+    }
+
+    if (boss && boss.active && boss.isFlying) {
+      const dx = boss.x - player.x;
+      const dz = boss.z - player.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.05 && dist <= weapons.skyLance.range + boss.hitRadius) {
+        const dot = (dx * fx + dz * fz) / dist;
+        if (dot >= cosThreshold && dot >= bestScore) {
+          lockedTarget = { x: boss.x, y: boss.altitude + 0.6, z: boss.z };
         }
       }
     }
@@ -502,7 +643,7 @@ export class VfxPool {
     const posAttr = this.skyLanceSightGeo.getAttribute('position') as THREE.BufferAttribute;
     posAttr.setXYZ(0, player.x, player.y + 1.1, player.z);
     if (lockedTarget) {
-      posAttr.setXYZ(1, lockedTarget.x, lockedTarget.altitude + 0.9, lockedTarget.z);
+      posAttr.setXYZ(1, lockedTarget.x, lockedTarget.y, lockedTarget.z);
       this.skyLanceSightMat.color.setHex(PALETTE.secondaryMagenta);
       this.skyLanceSightMat.opacity = 0.92;
     } else {
@@ -703,9 +844,13 @@ export class VfxPool {
       return;
     }
 
+    const effectiveRadius =
+      orbit.radius *
+      (orbit.turboArcTimer > 0 ? 1.4 : 1.0) *
+      (orbit.expandTimer > 0 ? 1.6 : 1.0);
     this.orbitGuideRing.visible = true;
     this.orbitGuideRing.position.set(playerX, 0.08, playerZ);
-    this.orbitGuideRing.scale.set(orbit.radius, orbit.radius, 1);
+    this.orbitGuideRing.scale.set(effectiveRadius, effectiveRadius, 1);
 
     for (let i = 0; i < this.orbitBlades.length; i++) {
       const blade = this.orbitBlades[i];
@@ -714,9 +859,9 @@ export class VfxPool {
         const a = orbit.angle + (i / orbit.bladeCount) * Math.PI * 2;
         blade.visible = true;
         blade.position.set(
-          playerX + Math.cos(a) * orbit.radius,
+          playerX + Math.cos(a) * effectiveRadius,
           0.85,
-          playerZ + Math.sin(a) * orbit.radius
+          playerZ + Math.sin(a) * effectiveRadius
         );
         blade.rotation.y = -a;
       } else {
@@ -726,47 +871,135 @@ export class VfxPool {
   }
 
   public syncBossTelegraphs(boss: BossEntity | null): void {
-    if (!boss || !boss.active || boss.phaseState !== 'WINDUP') {
+    if (!boss || !boss.active) {
       this.bossGroundWarning.visible = false;
       this.bossChargeLane.visible = false;
+      this.bossSweeperMesh.visible = false;
+      this.bossEnergyWallMesh.visible = false;
+      this.bossHammerConeMesh.visible = false;
+      this.bossSafeRingMesh.visible = false;
       for (const l of this.bossVolleyLines) l.visible = false;
+      for (const s of this.bossScrapMarkers) s.visible = false;
+      for (const a of this.bossAnchorMeshes) a.visible = false;
       return;
     }
 
-    if (boss.currentAttack === 'ground_pulse') {
-      this.bossGroundWarning.visible = true;
-      this.bossGroundWarning.position.set(boss.targetX, 0.09, boss.targetZ);
-      this.bossGroundWarning.scale.set(
-        BOSS_CONFIG.groundPulse.radius,
-        BOSS_CONFIG.groundPulse.radius,
-        1
-      );
-      const t = 1 - Math.max(0, boss.stateTimer / BOSS_CONFIG.groundPulse.windupDuration);
-      this.groundPulseMat.opacity = 0.18 + t * 0.36;
-      this.bossChargeLane.visible = false;
-      for (const l of this.bossVolleyLines) l.visible = false;
-    } else if (boss.currentAttack === 'charge') {
+    // Sync Warden Phase 3 Energy Anchors
+    for (let i = 0; i < this.bossAnchorMeshes.length; i++) {
+      const mesh = this.bossAnchorMeshes[i];
+      const anchor = boss.anchors[i];
+      if (!mesh) continue;
+      if (boss.kind === 'reactor_warden' && boss.phase === 3 && anchor && anchor.active) {
+        mesh.visible = true;
+        mesh.position.set(anchor.x, 0.75, anchor.z);
+        mesh.rotation.y += 0.04;
+      } else {
+        mesh.visible = false;
+      }
+    }
+
+    // Energy Wall (Active during EXECUTE or warning during WINDUP)
+    if (
+      boss.currentAttack === 'energy_wall' &&
+      (boss.phaseState === 'WINDUP' || boss.phaseState === 'EXECUTE')
+    ) {
+      this.bossEnergyWallMesh.visible = true;
+      this.bossEnergyWallMesh.position.set(boss.x, 0.72, boss.z);
+      this.bossEnergyWallMesh.rotation.y = boss.wallAngle;
+    } else {
+      this.bossEnergyWallMesh.visible = false;
+    }
+
+    // Boss Rotating Sweeper / Harvester Sweep Beam (active in WINDUP + EXECUTE)
+    if (
+      (boss.currentAttack === 'rotating_sweeper' || boss.currentAttack === 'sweep_beam') &&
+      (boss.phaseState === 'WINDUP' || boss.phaseState === 'EXECUTE')
+    ) {
+      this.bossSweeperMesh.visible = true;
+      this.bossSweeperMesh.position.set(boss.x, 0.56, boss.z);
+      const len = boss.currentAttack === 'sweep_beam' ? 11.5 : 13.0;
+      this.bossSweeperMesh.scale.set(len, 1, boss.phaseState === 'EXECUTE' ? 1.15 : 0.5);
+      this.bossSweeperMesh.rotation.y = -boss.sweepAngle;
+    } else {
+      this.bossSweeperMesh.visible = false;
+    }
+
+    if (boss.phaseState !== 'WINDUP') {
       this.bossGroundWarning.visible = false;
+      this.bossChargeLane.visible = false;
+      this.bossHammerConeMesh.visible = false;
+      this.bossSafeRingMesh.visible = false;
       for (const l of this.bossVolleyLines) l.visible = false;
+      for (const s of this.bossScrapMarkers) s.visible = false;
+      return;
+    }
+
+    // Clear sub-telegraphs before showing active WINDUP shape
+    this.bossGroundWarning.visible = false;
+    this.bossChargeLane.visible = false;
+    this.bossHammerConeMesh.visible = false;
+    this.bossSafeRingMesh.visible = false;
+    for (const l of this.bossVolleyLines) l.visible = false;
+    for (const s of this.bossScrapMarkers) s.visible = false;
+
+    if (
+      boss.currentAttack === 'ground_pulse' ||
+      boss.currentAttack === 'core_discharge' ||
+      boss.currentAttack === 'dive_strike'
+    ) {
+      this.bossGroundWarning.visible = true;
+      const gx = boss.currentAttack === 'core_discharge' ? boss.x : boss.targetX;
+      const gz = boss.currentAttack === 'core_discharge' ? boss.z : boss.targetZ;
+      const gr =
+        boss.currentAttack === 'core_discharge'
+          ? 4.8
+          : boss.currentAttack === 'dive_strike'
+            ? 3.6
+            : BOSS_CONFIG.groundPulse.radius;
+      this.bossGroundWarning.position.set(gx, 0.09, gz);
+      this.bossGroundWarning.scale.set(gr, gr, 1);
+      this.groundPulseMat.opacity = 0.34;
+    } else if (boss.currentAttack === 'reactor_collapse') {
+      this.bossSafeRingMesh.visible = true;
+      this.bossGroundWarning.visible = true;
+      this.bossGroundWarning.position.set(0, 0.09, 0);
+      this.bossGroundWarning.scale.set(16.0, 16.0, 1);
+      this.groundPulseMat.opacity = 0.25;
+    } else if (boss.currentAttack === 'scrap_burst') {
+      for (let i = 0; i < this.bossScrapMarkers.length; i++) {
+        const marker = this.bossScrapMarkers[i];
+        const sz = boss.scrapZones[i];
+        if (!marker || !sz) continue;
+        marker.visible = true;
+        marker.position.set(sz.x, 0.09, sz.z);
+        marker.scale.set(sz.radius, sz.radius, 1);
+      }
+    } else if (boss.currentAttack === 'hammer_sweep') {
+      this.bossHammerConeMesh.visible = true;
+      this.bossHammerConeMesh.position.set(boss.x, 0.09, boss.z);
+      this.bossHammerConeMesh.scale.set(5.4, 5.4, 1);
+      this.bossHammerConeMesh.rotation.set(-Math.PI / 2, 0, Math.atan2(boss.chargeDirX, boss.chargeDirZ));
+    } else if (boss.currentAttack === 'charge' || boss.currentAttack === 'foundry_charge') {
       this.bossChargeLane.visible = true;
-      const laneLen = BOSS_CONFIG.charge.speed * BOSS_CONFIG.charge.duration;
+      const laneLen =
+        boss.currentAttack === 'foundry_charge'
+          ? 12.5 * 0.78
+          : BOSS_CONFIG.charge.speed * BOSS_CONFIG.charge.duration;
       const cx = boss.x + boss.chargeDirX * (laneLen * 0.5);
       const cz = boss.z + boss.chargeDirZ * (laneLen * 0.5);
       this.bossChargeLane.position.set(cx, 0.09, cz);
       this.bossChargeLane.scale.set(BOSS_CONFIG.charge.laneHalfWidth * 2, laneLen, 1);
       this.bossChargeLane.rotation.set(-Math.PI / 2, 0, -Math.atan2(boss.chargeDirX, boss.chargeDirZ));
     } else {
-      this.bossGroundWarning.visible = false;
-      this.bossChargeLane.visible = false;
       const baseAngle = Math.atan2(boss.targetX - boss.x, boss.targetZ - boss.z);
-      const count = BOSS_CONFIG.volley.projectileCount;
-      const spread = BOSS_CONFIG.volley.spreadRadians;
-      for (let i = 0; i < this.bossVolleyLines.length; i++) {
+      const count = boss.currentAttack === 'volley' ? BOSS_CONFIG.volley.projectileCount : 3;
+      const spread = boss.currentAttack === 'volley' ? BOSS_CONFIG.volley.spreadRadians : 0.38;
+      for (let i = 0; i < count; i++) {
         const line = this.bossVolleyLines[i];
         if (!line) continue;
-        const offset = count > 1 ? ((i / (count - 1)) - 0.5) * spread : 0;
+        const offset = count > 1 ? (i / (count - 1) - 0.5) * spread : 0;
         line.visible = true;
-        line.position.set(boss.x, 0, boss.z);
+        line.position.set(boss.x, boss.isFlying ? boss.altitude - 0.5 : 0, boss.z);
         line.rotation.y = baseAngle + offset;
       }
     }
@@ -877,6 +1110,33 @@ export class VfxPool {
           this.spawnBurst(ev.x, 1.4, ev.z, Math.round(24 * burstScale), 8.5, 0.65, 'orange');
           this.spawnRing(ev.x, ev.z, PALETTE.dangerOrange, 1.0, 8.5, 0.55);
           break;
+        case 'miniboss_defeat':
+          this.spawnBurst(ev.x, 1.2, ev.z, Math.round(18 * burstScale), 7.5, 0.55, 'cyan');
+          this.spawnRing(ev.x, ev.z, PALETTE.primaryCyan, 0.8, 6.5, 0.48);
+          break;
+        case 'boss_phase_change':
+          this.spawnRing(ev.x, ev.z, PALETTE.dangerOrange, 0.8, 7.5, 0.45);
+          this.spawnFlash(ev.x, 0.25, ev.z, PALETTE.dangerOrange, 1.4, 6.5, 0.32);
+          break;
+        case 'pylon_overcharge':
+          this.spawnRing(ev.x, ev.z, PALETTE.primaryCyan, 0.6, ev.radius, 0.36);
+          this.spawnBurst(ev.x, 1.1, ev.z, Math.round(14 * burstScale), 6.5, 0.35, 'cyan');
+          break;
+        case 'launch_pad_trigger':
+          this.spawnRing(ev.x, ev.z, PALETTE.xpTeal, 0.5, 3.2, 0.3);
+          this.spawnBurst(ev.x, 0.6, ev.z, Math.round(10 * burstScale), 5.8, 0.3, 'cyan');
+          break;
+        case 'mine_explode':
+          this.spawnBurst(ev.x, 0.6, ev.z, Math.round(12 * burstScale), 6.2, 0.38, 'orange');
+          this.spawnRing(ev.x, ev.z, PALETTE.dangerOrange, 0.4, ev.radius, 0.32);
+          break;
+        case 'weapon_evolved':
+          this.spawnRing(ev.x, ev.z, PALETTE.secondaryMagenta, 0.6, 5.2, 0.45);
+          this.spawnFlash(ev.x, 0.2, ev.z, PALETTE.secondaryMagenta, 1.2, 5.2, 0.32);
+          break;
+        case 'chain_arc':
+          this.spawnChainArc(ev.points);
+          break;
         default:
           break;
       }
@@ -957,6 +1217,38 @@ export class VfxPool {
       const ratio = g.life / g.maxLife;
       g.material.opacity = ratio * 0.45;
       g.mesh.scale.set(ratio, 1, ratio);
+    }
+
+    for (const c of this.chainArcs) {
+      if (!c.active) continue;
+      c.life -= dt;
+      if (c.life <= 0) {
+        c.active = false;
+        c.line.visible = false;
+        continue;
+      }
+      c.material.opacity = c.life / c.maxLife;
+    }
+  }
+
+  private spawnChainArc(points: ReadonlyArray<{ x: number; z: number }>): void {
+    if (points.length < 2) return;
+    for (const slot of this.chainArcs) {
+      if (slot.active) continue;
+      const pos = slot.geo.getAttribute('position') as THREE.BufferAttribute;
+      const count = Math.min(4, points.length);
+      for (let i = 0; i < count; i++) {
+        const pt = points[i]!;
+        pos.setXYZ(i, pt.x, 0.9, pt.z);
+      }
+      pos.needsUpdate = true;
+      slot.geo.setDrawRange(0, count);
+      slot.active = true;
+      slot.life = 0.18;
+      slot.maxLife = 0.18;
+      slot.material.opacity = 0.95;
+      slot.line.visible = true;
+      break;
     }
   }
 
@@ -1142,6 +1434,16 @@ export class VfxPool {
     }
     for (const g of this.ghosts) {
       g.material.dispose();
+    }
+    this.bossSweeperMesh.geometry.dispose();
+    this.bossEnergyWallMesh.geometry.dispose();
+    this.bossHammerConeGeo.dispose();
+    this.bossSafeRingMesh.geometry.dispose();
+    this.bossAnchorGeo.dispose();
+    this.mineGeo.dispose();
+    for (const c of this.chainArcs) {
+      c.geo.dispose();
+      c.material.dispose();
     }
   }
 }

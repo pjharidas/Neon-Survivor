@@ -984,3 +984,18 @@ input[type='range'].cyber-range {
     padding: 5px 8px;
   }
 }
+
+.controls-large .joystick-zone {
+  width: 132px;
+  height: 132px;
+}
+
+.controls-large .dash-btn {
+  width: 82px;
+  height: 82px;
+}
+
+.controls-large .jump-btn {
+  width: 68px;
+  height: 68px;
+}

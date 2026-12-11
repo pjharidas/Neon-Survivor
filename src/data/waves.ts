@@ -44,7 +44,7 @@ export const DEFAULT_WAVE_SCHEDULE: readonly WavePhase[] = [
     batchSize: 3,
     hpScale: 1.3,
     damageScale: 1.12,
-    weights: { scrapper: 0.58, needle: 0.32, sentry: 0.1 }
+    weights: { scrapper: 0.52, needle: 0.3, sentry: 0.1, aegis_node: 0.08 }
   },
   {
     id: 'heavy_pressure',
@@ -55,7 +55,14 @@ export const DEFAULT_WAVE_SCHEDULE: readonly WavePhase[] = [
     batchSize: 3,
     hpScale: 1.5,
     damageScale: 1.2,
-    weights: { scrapper: 0.44, needle: 0.27, sentry: 0.15, bulwark: 0.14 }
+    weights: {
+      scrapper: 0.36,
+      needle: 0.24,
+      sentry: 0.14,
+      bulwark: 0.12,
+      aegis_node: 0.07,
+      mine_weaver: 0.07
+    }
   },
   {
     id: 'survival_test',
@@ -66,7 +73,14 @@ export const DEFAULT_WAVE_SCHEDULE: readonly WavePhase[] = [
     batchSize: 4,
     hpScale: 1.72,
     damageScale: 1.3,
-    weights: { scrapper: 0.36, needle: 0.25, sentry: 0.22, bulwark: 0.17 }
+    weights: {
+      scrapper: 0.28,
+      needle: 0.22,
+      sentry: 0.19,
+      bulwark: 0.14,
+      aegis_node: 0.09,
+      mine_weaver: 0.08
+    }
   },
   {
     id: 'pre_boss',
@@ -77,7 +91,14 @@ export const DEFAULT_WAVE_SCHEDULE: readonly WavePhase[] = [
     batchSize: 4,
     hpScale: 1.95,
     damageScale: 1.4,
-    weights: { scrapper: 0.28, needle: 0.25, sentry: 0.28, bulwark: 0.19 }
+    weights: {
+      scrapper: 0.22,
+      needle: 0.21,
+      sentry: 0.23,
+      bulwark: 0.16,
+      aegis_node: 0.09,
+      mine_weaver: 0.09
+    }
   },
   {
     id: 'boss_encounter',

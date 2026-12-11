@@ -2,13 +2,20 @@ import * as THREE from 'three';
 import { ARENA_CONFIG, SIMULATION_CONFIG } from '../../data/config';
 import { PALETTE } from '../../data/palette';
 import { SeededRng } from '../../core/rng';
-import type { BoostPad, GraphicsQuality } from '../../core/types';
+import type { ArenaHazardState, BoostPad, GraphicsQuality } from '../../core/types';
 import type { MaterialBank } from '../materials';
 
 export interface ArenaVisualHandle {
   group: THREE.Group;
-  update: (elapsedSeconds: number, quality: GraphicsQuality, evolutionStage?: number) => void;
+  update: (
+    elapsedSeconds: number,
+    quality: GraphicsQuality,
+    evolutionStage?: number,
+    cityRestoration?: number,
+    reducedClutter?: boolean
+  ) => void;
   syncBoostPads: (pads: readonly BoostPad[], elapsedSeconds: number) => void;
+  syncArenaHazards: (arena: ArenaHazardState, elapsedSeconds: number) => void;
   dispose: () => void;
 }
 
@@ -334,6 +341,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     { x: ARENA_CONFIG.halfExtent + 1.05, z: 0, rotY: -Math.PI / 2, isBossGate: false }
   ];
 
+  const gateObjects: THREE.Group[] = [];
   for (const g of gates) {
     const gate = new THREE.Group();
     gate.position.set(g.x, 0, g.z);
@@ -358,7 +366,136 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
     gate.add(floorStrip);
 
     group.add(gate);
+    gateObjects.push(gate);
   }
+
+  // Dynamic Arena Phase Props (Conduit Lanes, Sweeper Laser, Pylons, Cover Panels, Launch Pad, Danger Zone)
+  const conduitHazardGeo = track(new THREE.PlaneGeometry(1.75, 31.0));
+  const conduitWarnMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.dangerOrange,
+    transparent: true,
+    opacity: 0.24,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const conduitActiveMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.criticalRed,
+    transparent: true,
+    opacity: 0.62,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  extraMaterials.push(conduitWarnMat, conduitActiveMat);
+  const conduitHazardMeshes: THREE.Mesh[] = [0, 1].map(() => {
+    const m = new THREE.Mesh(conduitHazardGeo, conduitWarnMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = 0.04;
+    m.visible = false;
+    group.add(m);
+    return m;
+  });
+
+  const sweeperLaserGeo = track(new THREE.BoxGeometry(1, 0.14, 0.24));
+  sweeperLaserGeo.translate(0.5, 0, 0);
+  const sweeperWarnMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.dangerOrange,
+    transparent: true,
+    opacity: 0.34
+  });
+  const sweeperActiveMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.criticalRed,
+    transparent: true,
+    opacity: 0.94
+  });
+  extraMaterials.push(sweeperWarnMat, sweeperActiveMat);
+  const sweeperMeshes: THREE.Mesh[] = [0, 1].map(() => {
+    const m = new THREE.Mesh(sweeperLaserGeo, sweeperWarnMat);
+    m.position.y = 0.56;
+    m.visible = false;
+    group.add(m);
+    return m;
+  });
+
+  // 2 Overchargeable Pylons
+  const overloadPylonGeo = track(new THREE.CylinderGeometry(0.45, 0.65, 1.85, 6));
+  const overloadRingGeo = track(new THREE.RingGeometry(2.5, 2.75, 18));
+  const pylonVisuals: Array<{ grp: THREE.Group; ring: THREE.Mesh; core: THREE.Mesh }> = [];
+  for (const [px, pz] of [
+    [-12.5, -12.5],
+    [12.5, 12.5]
+  ] as const) {
+    const grp = new THREE.Group();
+    grp.position.set(px, 0, pz);
+    grp.visible = false;
+    const core = new THREE.Mesh(overloadPylonGeo, materials.cyanEmissive);
+    core.position.y = 0.92;
+    grp.add(core);
+    const ring = new THREE.Mesh(overloadRingGeo, materials.glowCyanMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    grp.add(ring);
+    group.add(grp);
+    pylonVisuals.push({ grp, ring, core });
+  }
+
+  // 2 Retractable Graphite Cover Panels
+  const coverBodyGeo = track(new THREE.BoxGeometry(1.44, 1.35, 4.7));
+  const coverTrimGeo = track(new THREE.BoxGeometry(1.5, 0.12, 4.76));
+  const coverMeshes: THREE.Group[] = (
+    [
+      [-11.5, 0],
+      [11.5, 0]
+    ] as const
+  ).map(([cx, cz]) => {
+    const grp = new THREE.Group();
+    grp.position.set(cx, -0.8, cz);
+    grp.visible = false;
+    const body = new THREE.Mesh(coverBodyGeo, materials.charcoalArmor);
+    body.position.y = 0.68;
+    grp.add(body);
+    const trim = new THREE.Mesh(coverTrimGeo, materials.cyanSoftEmissive);
+    trim.position.y = 1.36;
+    grp.add(trim);
+    group.add(grp);
+    return grp;
+  });
+
+  // 1 Vertical Launch Pad
+  const launchPadGrp = new THREE.Group();
+  launchPadGrp.position.set(0, 0, 11.5);
+  launchPadGrp.visible = false;
+  const launchFrame = new THREE.Mesh(boostFrameGeo, materials.darkArmor);
+  launchFrame.position.y = 0.04;
+  const launchCore = new THREE.Mesh(boostCoreGeo, materials.cyanEmissive);
+  launchCore.position.y = 0.08;
+  const launchGlow = new THREE.Mesh(boostGlowGeo, materials.glowCyanMat);
+  launchGlow.rotation.x = -Math.PI / 2;
+  launchGlow.position.y = 0.1;
+  launchPadGrp.add(launchFrame, launchCore, launchGlow);
+  group.add(launchPadGrp);
+
+  // Temporary Danger Zone (Phase 3)
+  const dangerZoneGeo = track(new THREE.CircleGeometry(1, 24));
+  const dangerZoneWarnMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.dangerOrange,
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const dangerZoneActiveMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.criticalRed,
+    transparent: true,
+    opacity: 0.48,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  extraMaterials.push(dangerZoneWarnMat, dangerZoneActiveMat);
+  const dangerZoneMesh = new THREE.Mesh(dangerZoneGeo, dangerZoneWarnMat);
+  dangerZoneMesh.rotation.x = -Math.PI / 2;
+  dangerZoneMesh.position.y = 0.05;
+  dangerZoneMesh.visible = false;
+  group.add(dangerZoneMesh);
 
   // Decorative perimeter industrial vents outside walkable boundary (instanced)
   const ventGeo = track(new THREE.BoxGeometry(2.4, 1.0, 1.4));
@@ -568,17 +705,28 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
 
   return {
     group,
-    update: (elapsedSeconds: number, quality: GraphicsQuality, evolutionStage = 0) => {
+    update: (
+      elapsedSeconds: number,
+      quality: GraphicsQuality,
+      evolutionStage = 0,
+      cityRestoration = 0,
+      reducedClutter = false
+    ) => {
       const pulse = 1 + Math.sin(elapsedSeconds * 2.6) * 0.08;
       coreDisc.scale.set(pulse, 1, pulse);
       reactorGlow.scale.set(pulse * 1.06, pulse * 1.06, 1);
       innerRing.rotation.z = elapsedSeconds * 0.4;
       outerRing.rotation.z = -elapsedSeconds * 0.25;
 
-      // Environmental storytelling: Sector 9 skyline power recovers as Kai evolves
-      const recovery = Math.max(0, Math.min(3, evolutionStage)) / 3;
-      materials.skylineWindowMat.emissiveIntensity = 0.62 + recovery * 0.78;
-      searchlightMat.opacity = 0.03 + recovery * 0.14;
+      // 4-Stage City Recovery + Persistent City Restoration across cleared runs/stories
+      const stageClamped = Math.max(0, Math.min(3, evolutionStage));
+      const baseWindow =
+        stageClamped === 0 ? 0.24 : stageClamped === 1 ? 0.62 : stageClamped === 2 ? 1.02 : 1.42;
+      const baseSearchlight =
+        stageClamped === 0 ? 0.02 : stageClamped === 1 ? 0.055 : stageClamped === 2 ? 0.12 : 0.18;
+      const persistLift = Math.max(0, Math.min(1, cityRestoration)) * 0.35;
+      materials.skylineWindowMat.emissiveIntensity = baseWindow + persistLift;
+      searchlightMat.opacity = baseSearchlight + persistLift * 0.12;
       for (let i = 0; i < searchlights.length; i++) {
         const b = searchlights[i];
         if (b) {
@@ -596,7 +744,7 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
         }
       }
 
-      dustGroup.visible = quality === 'high';
+      dustGroup.visible = quality === 'high' && !reducedClutter;
       if (dustGroup.visible) {
         updateMoteBatch(cyanMotesInst, cyanMotes, elapsedSeconds);
         updateMoteBatch(magentaMotesInst, magentaMotes, elapsedSeconds);
@@ -622,6 +770,97 @@ export function buildNeonFoundryArena(materials: MaterialBank): ArenaVisualHandl
           vis.haloRing.rotation.z = -elapsedSeconds * 1.2;
           vis.glowMesh.scale.set(s, s, 1);
         }
+      }
+    },
+    syncArenaHazards: (arena: ArenaHazardState, elapsedSeconds: number) => {
+      // North Boss Gate opens dramatically during Warden Encounter
+      const northGate = gateObjects[0];
+      if (northGate) {
+        northGate.position.y = arena.northGateOpen ? -1.4 : 0;
+      }
+
+      // Conduit hazard lanes
+      for (let i = 0; i < conduitHazardMeshes.length; i++) {
+        const mesh = conduitHazardMeshes[i];
+        const lane = arena.conduitLanes[i];
+        if (!mesh || !lane || lane.state === 'inactive' || lane.state === 'cooldown') {
+          if (mesh) mesh.visible = false;
+          continue;
+        }
+        mesh.visible = true;
+        mesh.material = lane.state === 'active' ? conduitActiveMat : conduitWarnMat;
+        if (lane.axis === 'z') {
+          mesh.position.set(0, 0.04, lane.offset);
+          mesh.rotation.z = Math.PI / 2;
+        } else {
+          mesh.position.set(lane.offset, 0.04, 0);
+          mesh.rotation.z = 0;
+        }
+      }
+
+      // Sweeper laser(s)
+      const sw = arena.sweeperLaser;
+      for (let i = 0; i < sweeperMeshes.length; i++) {
+        const mesh = sweeperMeshes[i];
+        if (!mesh) continue;
+        if (!sw.active || (i === 1 && !sw.dual)) {
+          mesh.visible = false;
+          continue;
+        }
+        mesh.visible = true;
+        mesh.material = sw.state === 'active' ? sweeperActiveMat : sweeperWarnMat;
+        mesh.scale.set(sw.length, 1, sw.state === 'active' ? 1.0 : 0.45);
+        mesh.rotation.y = -(sw.angle + (i === 1 ? Math.PI : 0));
+      }
+
+      // Overchargeable Pylons
+      for (let i = 0; i < pylonVisuals.length; i++) {
+        const pv = pylonVisuals[i];
+        const p = arena.pylons[i];
+        if (!pv || !p || !p.active) {
+          if (pv) pv.grp.visible = false;
+          continue;
+        }
+        pv.grp.visible = true;
+        const onCd = p.cooldownTimer > 0;
+        pv.core.material = onCd ? materials.charcoalArmor : materials.cyanEmissive;
+        pv.ring.visible = !onCd;
+        const s = 1 + p.charge * 0.25 + Math.sin(elapsedSeconds * 4) * 0.04;
+        pv.ring.scale.set(s, s, 1);
+      }
+
+      // Retractable Cover Panels
+      for (let i = 0; i < coverMeshes.length; i++) {
+        const cm = coverMeshes[i];
+        const cp = arena.coverPanels[i];
+        if (!cm || !cp) continue;
+        cm.visible = cp.raised;
+        cm.position.y = cp.raised ? 0 : -0.8;
+      }
+
+      // Vertical Launch Pad
+      const lp = arena.launchPad;
+      launchPadGrp.visible = lp.active;
+      if (lp.active) {
+        const ready = lp.cooldownTimer <= 0;
+        launchCore.material = ready ? materials.cyanEmissive : materials.charcoalArmor;
+        launchGlow.visible = ready;
+        if (ready) {
+          launchCore.rotation.y = elapsedSeconds * 2.4;
+          const s = 1 + Math.sin(elapsedSeconds * 6) * 0.14;
+          launchGlow.scale.set(s, s, 1);
+        }
+      }
+
+      // Phase 3 Danger Zone
+      const dz = arena.dangerZone;
+      if (dz.state === 'warning' || dz.state === 'active') {
+        dangerZoneMesh.visible = true;
+        dangerZoneMesh.position.set(dz.x, 0.05, dz.z);
+        dangerZoneMesh.scale.set(dz.radius, dz.radius, 1);
+        dangerZoneMesh.material = dz.state === 'active' ? dangerZoneActiveMat : dangerZoneWarnMat;
+      } else {
+        dangerZoneMesh.visible = false;
       }
     },
     dispose: () => {

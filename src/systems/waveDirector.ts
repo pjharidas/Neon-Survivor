@@ -53,7 +53,8 @@ export class WaveDirector {
     player: PlayerState,
     enemies: EnemyEntity[],
     events: SimEvent[],
-    onBossTrigger: () => void
+    onBossTrigger: () => void,
+    enemySpeedScale = 1
   ): WavePhase {
     const phase = this.getPhaseAt(elapsedSeconds);
 
@@ -85,7 +86,9 @@ export class WaveDirector {
             archetype,
             phase.hpScale,
             phase.damageScale,
-            events
+            events,
+            false,
+            enemySpeedScale
           );
         }
       }

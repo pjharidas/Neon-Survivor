@@ -6,6 +6,7 @@ import { NeonSurvivorLogo } from '../icons/GameIcons';
 interface MainMenuProps {
   snapshot: HudSnapshot;
   onPlay: () => void;
+  onOpenArmory: () => void;
   onOpenHowToPlay: () => void;
   onOpenSettings: () => void;
 }
@@ -20,6 +21,7 @@ export function formatDuration(totalSeconds: number): string {
 export const MainMenu: React.FC<MainMenuProps> = ({
   snapshot,
   onPlay,
+  onOpenArmory,
   onOpenHowToPlay,
   onOpenSettings
 }) => {
@@ -87,19 +89,30 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           PLAY
         </button>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+          <button
+            type="button"
+            data-testid="armory-button"
+            className="btn-cyber chamfer-sm"
+            style={{ padding: '10px 8px', fontSize: 13 }}
+            onClick={onOpenArmory}
+          >
+            ARMORY
+          </button>
           <button
             type="button"
             data-testid="how-to-play-button"
             className="btn-cyber chamfer-sm"
+            style={{ padding: '10px 8px', fontSize: 13 }}
             onClick={onOpenHowToPlay}
           >
-            HOW TO PLAY
+            GUIDE
           </button>
           <button
             type="button"
             data-testid="settings-button"
             className="btn-cyber btn-cyber-magenta chamfer-sm"
+            style={{ padding: '10px 8px', fontSize: 13 }}
             onClick={onOpenSettings}
           >
             SETTINGS

@@ -275,3 +275,36 @@ export function applyUpgrade(
 
   return true;
 }
+
+export function syncWeaponEvolutions(
+  weapons: WeaponLoadoutState,
+  stacks: Partial<Record<UpgradeId, number>>
+): Array<{ weapon: 'pulseBolt' | 'arcOrbit' | 'novaBurst'; title: string }> {
+  const evolvedNow: Array<{ weapon: 'pulseBolt' | 'arcOrbit' | 'novaBurst'; title: string }> = [];
+
+  const pulseStacks =
+    (stacks.overcharge ?? 0) +
+    (stacks.rapid_cycling ?? 0) +
+    (stacks.piercing_core ?? 0) +
+    (stacks.twin_discharge ?? 0);
+  if (weapons.pulseBolt.unlocked && !weapons.pulseBolt.evolved && pulseStacks >= 4) {
+    weapons.pulseBolt.evolved = true;
+    evolvedNow.push({ weapon: 'pulseBolt', title: 'CHAIN REACTOR' });
+  }
+
+  const orbitStacks =
+    (stacks.orbit_shard ?? 0) + (stacks.wide_orbit ?? 0) + (stacks.volatile_orbit ?? 0);
+  if (weapons.arcOrbit.unlocked && !weapons.arcOrbit.evolved && orbitStacks >= 4) {
+    weapons.arcOrbit.evolved = true;
+    evolvedNow.push({ weapon: 'arcOrbit', title: 'SINGULARITY RING' });
+  }
+
+  const novaStacks =
+    (stacks.nova_amplifier ?? 0) + (stacks.expanded_wave ?? 0) + (stacks.quick_recharge ?? 0);
+  if (weapons.novaBurst.unlocked && !weapons.novaBurst.evolved && novaStacks >= 3) {
+    weapons.novaBurst.evolved = true;
+    evolvedNow.push({ weapon: 'novaBurst', title: 'REACTOR COLLAPSE' });
+  }
+
+  return evolvedNow;
+}

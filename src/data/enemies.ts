@@ -80,8 +80,66 @@ export const ENEMY_DEFINITIONS: Record<EnemyArchetype, EnemyDefinition> = {
     isFlying: false,
     xpReward: 16,
     scoreReward: 75
+  },
+  aegis_node: {
+    archetype: 'aegis_node',
+    name: 'Aegis Node',
+    maxHp: 34,
+    speed: 1.9,
+    contactDamage: 6,
+    hitRadius: 0.52,
+    altitude: 1.35,
+    clearanceHeight: 1.5,
+    isFlying: false,
+    xpReward: 9,
+    scoreReward: 40
+  },
+  mine_weaver: {
+    archetype: 'mine_weaver',
+    name: 'Mine Weaver',
+    maxHp: 44,
+    speed: 2.1,
+    contactDamage: 9,
+    hitRadius: 0.56,
+    altitude: 0,
+    clearanceHeight: 1.1,
+    isFlying: false,
+    xpReward: 10,
+    scoreReward: 45
   }
 };
+
+export const MINI_BOSS_CONFIG = {
+  foundryBreaker: {
+    spawnSeconds: 150,
+    name: 'FOUNDRY BREAKER',
+    maxHp: 620,
+    moveSpeed: 2.35,
+    hitRadius: 1.48,
+    contactDamage: 18,
+    hammerRadius: 5.4,
+    hammerDamage: 22,
+    coreDischargeRadius: 4.8,
+    coreDischargeDamage: 24,
+    chargeSpeed: 12.5,
+    chargeDuration: 0.78,
+    scrapRadius: 2.2,
+    scrapDamage: 20
+  },
+  aerialHarvester: {
+    spawnSeconds: 300,
+    name: 'AERIAL HARVESTER',
+    maxHp: 780,
+    moveSpeed: 2.8,
+    altitude: 3.8,
+    hitRadius: 1.45,
+    contactDamage: 14,
+    diveRadius: 3.6,
+    diveDamage: 22,
+    sweepLength: 11.5,
+    sweepDamage: 18
+  }
+} as const;
 
 export const BOSS_CONFIG = {
   name: 'REACTOR WARDEN',
@@ -110,5 +168,23 @@ export const BOSS_CONFIG = {
     duration: 0.85,
     laneHalfWidth: 1.65,
     damage: 24
+  },
+  sweeper: {
+    windupDuration: 0.95,
+    duration: 2.4,
+    angularSpeed: 2.25,
+    length: 13.0,
+    damage: 20
+  },
+  energyWall: {
+    windupDuration: 1.0,
+    duration: 3.4,
+    halfLength: 8.5,
+    damage: 18
+  },
+  reactorCollapse: {
+    windupDuration: 1.5,
+    safeRadius: 5.4,
+    damage: 28
   }
 } as const;

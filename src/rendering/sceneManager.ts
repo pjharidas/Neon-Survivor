@@ -2,12 +2,16 @@ import * as THREE from 'three';
 import { PALETTE } from '../data/palette';
 import type {
   ActiveCutsceneView,
+  ArenaHazardState,
   ArenaPickup,
   BoostPad,
   BossEntity,
+  BossKind,
+  CosmeticId,
   EnemyArchetype,
   EnemyEntity,
   GraphicsQuality,
+  MineEntity,
   PlayerState,
   ProjectileEntity,
   SimEvent,
@@ -23,6 +27,11 @@ import { VfxPool } from './effects/vfxPool';
 export interface SceneRenderState {
   elapsedSeconds: number;
   isMenuPreview: boolean;
+  cosmetic: CosmeticId;
+  cityRestoration: number;
+  reducedClutter: boolean;
+  batterySaver: boolean;
+  arena: ArenaHazardState;
   player: PlayerState;
   weapons: WeaponLoadoutState;
   enemies: readonly EnemyEntity[];
@@ -31,6 +40,7 @@ export interface SceneRenderState {
   arenaPickups: readonly ArenaPickup[];
   volatileExplosions: readonly VolatileExplosion[];
   boostPads: readonly BoostPad[];
+  mines: readonly MineEntity[];
   boss: BossEntity | null;
   activeCutscene: ActiveCutsceneView | null;
   events: readonly SimEvent[];
@@ -55,13 +65,16 @@ export class SceneManager {
     scrapper: [],
     needle: [],
     sentry: [],
-    bulwark: []
+    bulwark: [],
+    aegis_node: [],
+    mine_weaver: []
   };
   private readonly aliveEnemyIds = new Set<number>();
   private readonly xpVisuals = new Map<number, THREE.Object3D>();
   private readonly xpPool: THREE.Object3D[] = [];
   private readonly aliveXpIds = new Set<number>();
-  private bossVisual: AnimatedEntityMesh | null = null;
+  private bossVisual: { kind: BossKind; vis: AnimatedEntityMesh } | null = null;
+  private lastCosmetic: CosmeticId = 'default';
 
   private readonly camTarget = new THREE.Vector3(0, 0.5, 0);
   private readonly camOffset = new THREE.Vector3(0, 24, 15);
@@ -70,6 +83,7 @@ export class SceneManager {
   private shakeTimer = 0;
   private shakeStrength = 0;
   private quality: GraphicsQuality = 'high';
+  private batterySaver = false;
   private adaptiveTier: 0 | 1 | 2 = 0;
   private perfAccumDt = 0;
   private perfFrameCount = 0;
@@ -196,21 +210,23 @@ export class SceneManager {
     }
   }
 
-  public setQuality(quality: GraphicsQuality): void {
+  public setQuality(quality: GraphicsQuality, batterySaver = this.batterySaver): void {
     this.quality = quality;
+    this.batterySaver = batterySaver;
     this.adaptiveTier = 0;
     this.perfAccumDt = 0;
     this.perfFrameCount = 0;
     this.applyAdaptiveTier();
-    this.playerLight.visible = quality === 'high';
+    const effectiveHigh = quality === 'high' && !batterySaver;
+    this.playerLight.visible = effectiveHigh;
     this.scene.environment =
-      quality === 'high' && this.envRenderTarget ? this.envRenderTarget.texture : null;
-    this.vfx.setQuality(quality);
+      effectiveHigh && this.envRenderTarget ? this.envRenderTarget.texture : null;
+    this.vfx.setQuality(effectiveHigh ? 'high' : 'low');
     this.resize();
   }
 
   private applyAdaptiveTier(): void {
-    const shadowsOn = this.quality === 'high' && this.adaptiveTier < 2;
+    const shadowsOn = this.quality === 'high' && !this.batterySaver && this.adaptiveTier < 2;
     this.renderer.shadowMap.enabled = shadowsOn;
     this.dirLight.castShadow = shadowsOn;
   }
@@ -220,7 +236,7 @@ export class SceneManager {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     const maxDpr =
-      this.quality === 'low'
+      this.quality === 'low' || this.batterySaver
         ? 1.0
         : this.adaptiveTier === 2
           ? 1.0
@@ -275,7 +291,7 @@ export class SceneManager {
     this.xpVisuals.clear();
 
     if (this.bossVisual) {
-      this.scene.remove(this.bossVisual.group);
+      this.scene.remove(this.bossVisual.vis.group);
       this.bossVisual = null;
     }
     this.vfx.clearAll();
@@ -303,8 +319,26 @@ export class SceneManager {
       }
     }
 
-    this.arena.update(state.elapsedSeconds, this.quality, state.player.evolutionStage);
+    if (state.cosmetic !== this.lastCosmetic) {
+      this.lastCosmetic = state.cosmetic;
+      const jacketHex =
+        state.cosmetic === 'cyber_gold'
+          ? 0xfef08a
+          : state.cosmetic === 'violet_pulse'
+            ? 0xddd6fe
+            : 0xdbeafe;
+      this.materials.heroJacket.color.setHex(jacketHex);
+    }
+
+    this.arena.update(
+      state.elapsedSeconds,
+      this.quality,
+      state.player.evolutionStage,
+      state.cityRestoration,
+      state.reducedClutter
+    );
     this.arena.syncBoostPads(state.boostPads, state.elapsedSeconds);
+    this.arena.syncArenaHazards(state.arena, state.elapsedSeconds);
     this.syncPlayer(state.player, state.elapsedSeconds, dt);
     this.syncEnemies(state.enemies, state.elapsedSeconds);
     this.syncBoss(state.boss, state.elapsedSeconds);
@@ -313,8 +347,9 @@ export class SceneManager {
     this.vfx.syncProjectiles(state.projectiles);
     this.vfx.syncArcOrbit(state.player.x, state.player.z, state.weapons);
     this.vfx.syncPlayerAuras(state.player, state.elapsedSeconds, dt);
-    this.vfx.syncSkyLanceSight(state.player, state.weapons, state.enemies);
+    this.vfx.syncSkyLanceSight(state.player, state.weapons, state.enemies, state.boss);
     this.vfx.syncArenaPickups(state.arenaPickups, state.elapsedSeconds);
+    this.vfx.syncMines(state.mines, state.elapsedSeconds);
     this.vfx.syncVolatileExplosions(state.volatileExplosions, state.elapsedSeconds);
     this.vfx.syncBossTelegraphs(state.boss);
     this.vfx.consumeEvents(state.events);
@@ -328,8 +363,9 @@ export class SceneManager {
         ev.type === 'volatile_explode'
       ) {
         this.shakeTimer = 0.16;
-        this.shakeStrength =
+        const baseShake =
           ev.type === 'boss_ground_pulse_hit' || ev.type === 'volatile_explode' ? 0.17 : 0.1;
+        this.shakeStrength = state.reducedClutter ? baseShake * 0.35 : baseShake;
       }
     }
 
@@ -515,6 +551,10 @@ export class SceneManager {
         vis.rightLimb.rotation.x = Math.PI / 2.2 - swing;
       }
 
+      if (enemy.archetype === 'aegis_node' && vis.spinMesh) {
+        vis.spinMesh.rotation.z = elapsed * 1.4 + enemy.phaseOffset;
+      }
+
       this.applyHitFlash(vis, enemy.hitFlashTimer > 0);
     }
 
@@ -536,34 +576,55 @@ export class SceneManager {
   private syncBoss(boss: BossEntity | null, elapsed: number): void {
     if (!boss || !boss.active) {
       if (this.bossVisual) {
-        this.scene.remove(this.bossVisual.group);
+        this.scene.remove(this.bossVisual.vis.group);
         this.bossVisual = null;
       }
       return;
     }
 
-    if (!this.bossVisual) {
-      this.bossVisual = this.meshFactory.createReactorWarden();
-      this.scene.add(this.bossVisual.group);
+    if (!this.bossVisual || this.bossVisual.kind !== boss.kind) {
+      if (this.bossVisual) {
+        this.scene.remove(this.bossVisual.vis.group);
+      }
+      const vis = this.meshFactory.createBoss(boss.kind);
+      this.scene.add(vis.group);
+      this.bossVisual = { kind: boss.kind, vis };
     }
 
-    this.bossVisual.group.position.set(
-      boss.x,
-      Math.abs(Math.sin(elapsed * 4.5)) * 0.08,
-      boss.z
-    );
-    this.bossVisual.group.rotation.y = boss.facingAngle;
+    const vis = this.bossVisual.vis;
+    const hoverBob = boss.isFlying
+      ? Math.sin(elapsed * 3.8) * 0.16
+      : Math.abs(Math.sin(elapsed * 4.5)) * 0.08;
+    const totalY = boss.altitude + hoverBob;
+    vis.group.position.set(boss.x, totalY, boss.z);
+    vis.group.rotation.y = boss.facingAngle;
 
-    if (this.bossVisual.coreMesh) {
-      this.bossVisual.coreMesh.rotation.y = elapsed * 3.5;
-      this.bossVisual.coreMesh.material =
+    if (vis.groundGlow) {
+      vis.groundGlow.position.y = 0.04 - totalY;
+    }
+
+    if (vis.stage2Group) {
+      vis.stage2Group.visible = boss.phase >= 2;
+    }
+
+    if (vis.coreMesh) {
+      vis.coreMesh.rotation.y = elapsed * 3.5;
+      vis.coreMesh.material =
         boss.phaseState === 'WINDUP' ? this.materials.redEmissive : this.materials.orangeEmissive;
     }
-    if (this.bossVisual.spinMesh) {
-      this.bossVisual.spinMesh.rotation.z = -elapsed * 1.8;
+    if (vis.spinMesh) {
+      vis.spinMesh.rotation.z = -elapsed * 1.8;
+    }
+    if (boss.kind === 'foundry_breaker' && vis.leftLimb && vis.rightLimb) {
+      const hammerSwing =
+        boss.currentAttack === 'hammer_sweep' && boss.phaseState === 'WINDUP'
+          ? -0.85
+          : Math.sin(elapsed * 5.2) * 0.18;
+      vis.leftLimb.rotation.x = hammerSwing;
+      vis.rightLimb.rotation.x = hammerSwing;
     }
 
-    this.applyHitFlash(this.bossVisual, boss.hitFlashTimer > 0);
+    this.applyHitFlash(vis, boss.hitFlashTimer > 0);
   }
 
   private syncXpFragments(fragments: readonly XpFragment[], elapsed: number): void {

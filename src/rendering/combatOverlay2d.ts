@@ -189,6 +189,58 @@ export class CombatOverlay2D {
             maxLife: 0.85
           });
           break;
+        case 'launch_pad_trigger':
+          this.items.push({
+            worldX: ev.x,
+            worldY: 2.0,
+            worldZ: ev.z,
+            text: 'LAUNCH!',
+            color: '#2CF2D6',
+            scale: 1.2,
+            vy: 1.5,
+            life: 0.85,
+            maxLife: 0.85
+          });
+          break;
+        case 'pylon_overcharge':
+          this.items.push({
+            worldX: ev.x,
+            worldY: 2.1,
+            worldZ: ev.z,
+            text: 'PYLON SURGE!',
+            color: '#00F0FF',
+            scale: 1.25,
+            vy: 1.3,
+            life: 0.95,
+            maxLife: 0.95
+          });
+          break;
+        case 'weapon_evolved':
+          this.items.push({
+            worldX: ev.x,
+            worldY: 2.5,
+            worldZ: ev.z,
+            text: ev.title,
+            color: '#FF2BD6',
+            scale: 1.32,
+            vy: 1.15,
+            life: 1.25,
+            maxLife: 1.25
+          });
+          break;
+        case 'synergy_trigger':
+          this.items.push({
+            worldX: ev.x,
+            worldY: 2.0,
+            worldZ: ev.z,
+            text: ev.name,
+            color: '#FFD166',
+            scale: 1.08,
+            vy: 1.25,
+            life: 0.78,
+            maxLife: 0.78
+          });
+          break;
         default:
           break;
       }
@@ -201,7 +253,8 @@ export class CombatOverlay2D {
     player: PlayerState,
     enemies: readonly EnemyEntity[],
     boss: BossEntity | null,
-    isPlaying: boolean
+    isPlaying: boolean,
+    reducedClutter = false
   ): void {
     const ctx = this.ctx;
     if (!ctx) return;
@@ -357,6 +410,7 @@ export class CombatOverlay2D {
           continue;
         }
         item.worldY += item.vy * dt;
+        if (reducedClutter && item.scale <= 1.0 && !item.text.includes('XP')) continue;
         const screen = scene.projectWorldToScreen(item.worldX, item.worldY, item.worldZ);
         if (!screen.visible) continue;
 

@@ -128,6 +128,85 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           </div>
 
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13 }}>UPGRADE SELECTION</span>
+            <button
+              type="button"
+              data-testid="upgrade-mode-toggle"
+              className="btn-cyber chamfer-sm"
+              style={{ minHeight: 38, padding: '6px 12px', fontSize: 12 }}
+              onClick={() =>
+                onUpdate({
+                  upgradePauseMode: settings.upgradePauseMode === 'live' ? 'pause' : 'live'
+                })
+              }
+            >
+              {settings.upgradePauseMode === 'live' ? 'LIVE 5S' : 'PAUSE'}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13 }}>CONTROL LAYOUT</span>
+            <button
+              type="button"
+              data-testid="control-layout-toggle"
+              className="btn-cyber chamfer-sm"
+              style={{ minHeight: 38, padding: '6px 12px', fontSize: 12 }}
+              onClick={() =>
+                onUpdate({
+                  controlLayout: settings.controlLayout === 'standard' ? 'left_handed' : 'standard'
+                })
+              }
+            >
+              {settings.controlLayout === 'standard' ? 'STANDARD' : 'LEFT-HAND'}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13 }}>CONTROL SIZE</span>
+            <button
+              type="button"
+              data-testid="control-scale-toggle"
+              className="btn-cyber chamfer-sm"
+              style={{ minHeight: 38, padding: '6px 12px', fontSize: 12 }}
+              onClick={() =>
+                onUpdate({
+                  controlScale: settings.controlScale === 'normal' ? 'large' : 'normal'
+                })
+              }
+            >
+              {settings.controlScale.toUpperCase()}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13 }}>REDUCE CLUTTER</span>
+            <button
+              type="button"
+              data-testid="clutter-toggle"
+              className={`btn-cyber chamfer-sm ${settings.reducedVisualClutter ? 'btn-cyber-primary' : 'btn-cyber-ghost'}`}
+              style={{ minHeight: 38, padding: '6px 12px', fontSize: 12 }}
+              onClick={() =>
+                onUpdate({ reducedVisualClutter: !settings.reducedVisualClutter })
+              }
+            >
+              {settings.reducedVisualClutter ? 'ON' : 'OFF'}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13 }}>BATTERY SAVER</span>
+            <button
+              type="button"
+              data-testid="battery-toggle"
+              className={`btn-cyber chamfer-sm ${settings.batterySaver ? 'btn-cyber-primary' : 'btn-cyber-ghost'}`}
+              style={{ minHeight: 38, padding: '6px 12px', fontSize: 12 }}
+              onClick={() => onUpdate({ batterySaver: !settings.batterySaver })}
+            >
+              {settings.batterySaver ? 'ON' : 'OFF'}
+            </button>
+          </div>
+
           <div style={{ borderTop: '1px solid rgba(147,163,196,0.2)', paddingTop: 12 }}>
             {!confirmReset ? (
               <button

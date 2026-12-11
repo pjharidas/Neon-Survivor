@@ -1,7 +1,7 @@
-import type { GameSettings, PersistentData } from './types';
+import type { ChallengeModeId, CosmeticId, GameSettings, PersistentData } from './types';
 
 export const SAVE_STORAGE_KEY = 'neon_survivor_save_v1';
-export const SAVE_SCHEMA_VERSION = 1;
+export const SAVE_SCHEMA_VERSION = 2;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -15,7 +15,12 @@ export function createDefaultSettings(): GameSettings {
     musicVolume: 0.6,
     sfxVolume: 0.85,
     hapticsEnabled: true,
-    quality: 'high'
+    quality: 'high',
+    upgradePauseMode: 'live',
+    controlLayout: 'standard',
+    controlScale: 'normal',
+    reducedVisualClutter: false,
+    batterySaver: false
   };
 }
 
@@ -27,6 +32,16 @@ export function createDefaultPersistentData(): PersistentData {
     totalRuns: 0,
     totalKills: 0,
     victories: 0,
+    gridFragments: 0,
+    discoveredStories: [],
+    selectedCosmetic: 'default',
+    unlockedCosmetics: ['default'],
+    perks: {
+      startingShield: 0,
+      fragmentBonus: 0,
+      boostDuration: 0
+    },
+    activeChallenge: 'none',
     settings: createDefaultSettings()
   };
 }
@@ -41,6 +56,14 @@ function nonNegativeInt(value: unknown, fallback: number): number {
   return Math.floor(value);
 }
 
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(value)));
+}
+
+const VALID_COSMETICS: readonly CosmeticId[] = ['default', 'cyber_gold', 'violet_pulse'];
+const VALID_CHALLENGES: readonly ChallengeModeId[] = ['none', 'overload', 'no_backup', 'glass_core'];
+
 export function sanitizePersistentData(raw: unknown): PersistentData {
   const defaults = createDefaultPersistentData();
   if (!raw || typeof raw !== 'object') return defaults;
@@ -50,6 +73,38 @@ export function sanitizePersistentData(raw: unknown): PersistentData {
     obj.settings && typeof obj.settings === 'object'
       ? (obj.settings as Record<string, unknown>)
       : {};
+  const rawPerks =
+    obj.perks && typeof obj.perks === 'object' ? (obj.perks as Record<string, unknown>) : {};
+
+  const unlockedSet = new Set<CosmeticId>(['default']);
+  if (Array.isArray(obj.unlockedCosmetics)) {
+    for (const entry of obj.unlockedCosmetics) {
+      if (typeof entry === 'string' && VALID_COSMETICS.includes(entry as CosmeticId)) {
+        unlockedSet.add(entry as CosmeticId);
+      }
+    }
+  }
+  const unlockedCosmetics = Array.from(unlockedSet);
+  const selectedCosmetic: CosmeticId =
+    typeof obj.selectedCosmetic === 'string' &&
+    unlockedSet.has(obj.selectedCosmetic as CosmeticId)
+      ? (obj.selectedCosmetic as CosmeticId)
+      : 'default';
+
+  const activeChallenge: ChallengeModeId =
+    typeof obj.activeChallenge === 'string' &&
+    VALID_CHALLENGES.includes(obj.activeChallenge as ChallengeModeId)
+      ? (obj.activeChallenge as ChallengeModeId)
+      : 'none';
+
+  const discoveredSet = new Set<string>();
+  if (Array.isArray(obj.discoveredStories)) {
+    for (const s of obj.discoveredStories) {
+      if (typeof s === 'string' && s.length > 0 && s.length <= 64) {
+        discoveredSet.add(s);
+      }
+    }
+  }
 
   return {
     version: SAVE_SCHEMA_VERSION,
@@ -63,6 +118,16 @@ export function sanitizePersistentData(raw: unknown): PersistentData {
     totalRuns: nonNegativeInt(obj.totalRuns, defaults.totalRuns),
     totalKills: nonNegativeInt(obj.totalKills, defaults.totalKills),
     victories: nonNegativeInt(obj.victories, defaults.victories),
+    gridFragments: nonNegativeInt(obj.gridFragments, defaults.gridFragments),
+    discoveredStories: Array.from(discoveredSet),
+    selectedCosmetic,
+    unlockedCosmetics,
+    perks: {
+      startingShield: clampInt(rawPerks.startingShield, 0, 3, 0),
+      fragmentBonus: clampInt(rawPerks.fragmentBonus, 0, 3, 0),
+      boostDuration: clampInt(rawPerks.boostDuration, 0, 3, 0)
+    },
+    activeChallenge,
     settings: {
       masterVolume: clampUnit(rawSettings.masterVolume, defaults.settings.masterVolume),
       musicVolume: clampUnit(rawSettings.musicVolume, defaults.settings.musicVolume),
@@ -71,7 +136,16 @@ export function sanitizePersistentData(raw: unknown): PersistentData {
         typeof rawSettings.hapticsEnabled === 'boolean'
           ? rawSettings.hapticsEnabled
           : defaults.settings.hapticsEnabled,
-      quality: rawSettings.quality === 'low' ? 'low' : 'high'
+      quality: rawSettings.quality === 'low' ? 'low' : 'high',
+      upgradePauseMode: rawSettings.upgradePauseMode === 'pause' ? 'pause' : 'live',
+      controlLayout: rawSettings.controlLayout === 'left_handed' ? 'left_handed' : 'standard',
+      controlScale: rawSettings.controlScale === 'large' ? 'large' : 'normal',
+      reducedVisualClutter:
+        typeof rawSettings.reducedVisualClutter === 'boolean'
+          ? rawSettings.reducedVisualClutter
+          : false,
+      batterySaver:
+        typeof rawSettings.batterySaver === 'boolean' ? rawSettings.batterySaver : false
     }
   };
 }

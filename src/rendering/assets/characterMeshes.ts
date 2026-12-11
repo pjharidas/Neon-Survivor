@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { EnemyArchetype } from '../../core/types';
+import type { BossKind, EnemyArchetype } from '../../core/types';
 import type { MaterialBank } from '../materials';
 
 export interface AnimatedEntityMesh {
@@ -123,6 +123,36 @@ export class CharacterMeshFactory {
     core: THREE.BufferGeometry;
     arm: THREE.BufferGeometry;
     leg: THREE.BufferGeometry;
+  };
+
+  private aegisGeos?: {
+    shell: THREE.BufferGeometry;
+    eye: THREE.BufferGeometry;
+    ring: THREE.BufferGeometry;
+  };
+
+  private weaverGeos?: {
+    body: THREE.BufferGeometry;
+    drum: THREE.BufferGeometry;
+    leg: THREE.BufferGeometry;
+    eye: THREE.BufferGeometry;
+  };
+
+  private breakerGeos?: {
+    body: THREE.BufferGeometry;
+    core: THREE.BufferGeometry;
+    hammerArm: THREE.BufferGeometry;
+    hammerHead: THREE.BufferGeometry;
+    leg: THREE.BufferGeometry;
+  };
+
+  private harvesterGeos?: {
+    hull: THREE.BufferGeometry;
+    wing: THREE.BufferGeometry;
+    eye: THREE.BufferGeometry;
+    pod: THREE.BufferGeometry;
+    fin: THREE.BufferGeometry;
+    tether: THREE.BufferGeometry;
   };
 
   private xpCrystalGeo?: THREE.BufferGeometry;
@@ -327,6 +357,21 @@ export class CharacterMeshFactory {
         return this.createSentry();
       case 'bulwark':
         return this.createBulwark();
+      case 'aegis_node':
+        return this.createAegisNode();
+      case 'mine_weaver':
+        return this.createMineWeaver();
+    }
+  }
+
+  public createBoss(kind: BossKind): AnimatedEntityMesh {
+    switch (kind) {
+      case 'foundry_breaker':
+        return this.createFoundryBreaker();
+      case 'aerial_harvester':
+        return this.createAerialHarvester();
+      case 'reactor_warden':
+        return this.createReactorWarden();
     }
   }
 
@@ -657,6 +702,214 @@ export class CharacterMeshFactory {
     return { group, bodyMeshes, originalMaterials, coreMesh: core, groundGlow };
   }
 
+  private createAegisNode(): AnimatedEntityMesh {
+    if (!this.aegisGeos) {
+      this.aegisGeos = {
+        shell: this.track(new THREE.OctahedronGeometry(0.42, 0)),
+        eye: this.track(new THREE.OctahedronGeometry(0.18, 0)),
+        ring: this.track(new THREE.RingGeometry(3.55, 3.8, 6))
+      };
+    }
+    const g = this.aegisGeos;
+    const group = new THREE.Group();
+    const bodyMeshes: THREE.Mesh[] = [];
+    const originalMaterials: THREE.Material[] = [];
+
+    const groundGlow = this.addGroundGlow(group, 1.9, this.materials.glowVioletMat);
+
+    const shell = new THREE.Mesh(g.shell, this.materials.villainArmor);
+    shell.position.set(0, 0.35, 0);
+    shell.scale.set(1.15, 0.8, 1.15);
+    group.add(shell);
+    bodyMeshes.push(shell);
+    originalMaterials.push(this.materials.villainArmor);
+
+    const eye = new THREE.Mesh(g.eye, this.materials.orangeEmissive);
+    eye.position.set(0, 0.35, 0.32);
+    group.add(eye);
+
+    const shieldRing = new THREE.Mesh(g.ring, this.materials.orangeEmissive);
+    shieldRing.rotation.x = -Math.PI / 2;
+    shieldRing.position.set(0, -1.22, 0);
+    group.add(shieldRing);
+
+    return { group, bodyMeshes, originalMaterials, coreMesh: eye, spinMesh: shieldRing, groundGlow };
+  }
+
+  private createMineWeaver(): AnimatedEntityMesh {
+    if (!this.weaverGeos) {
+      this.weaverGeos = {
+        body: this.track(new THREE.BoxGeometry(0.7, 0.38, 0.85)),
+        drum: this.track(new THREE.CylinderGeometry(0.24, 0.28, 0.34, 6)),
+        leg: this.track(new THREE.BoxGeometry(0.45, 0.1, 0.12)),
+        eye: this.track(new THREE.BoxGeometry(0.14, 0.08, 0.08))
+      };
+    }
+    const g = this.weaverGeos;
+    const group = new THREE.Group();
+    const bodyMeshes: THREE.Mesh[] = [];
+    const originalMaterials: THREE.Material[] = [];
+
+    const groundGlow = this.addGroundGlow(group, 1.9, this.materials.glowOrangeMat);
+
+    const body = new THREE.Mesh(g.body, this.materials.villainArmor);
+    body.position.set(0, 0.42, 0);
+    group.add(body);
+    bodyMeshes.push(body);
+    originalMaterials.push(this.materials.villainArmor);
+
+    const drum = new THREE.Mesh(g.drum, this.materials.orangeEmissive);
+    drum.position.set(0, 0.68, -0.18);
+    group.add(drum);
+
+    for (const sx of [-1, 1]) {
+      for (const sz of [-0.26, 0.22]) {
+        const leg = new THREE.Mesh(g.leg, this.materials.villainSpikes);
+        leg.position.set(sx * 0.48, 0.3, sz);
+        leg.rotation.z = sx * -0.42;
+        group.add(leg);
+      }
+    }
+
+    const eyeL = new THREE.Mesh(g.eye, this.materials.villainEye);
+    eyeL.position.set(-0.15, 0.48, 0.44);
+    group.add(eyeL);
+    const eyeR = new THREE.Mesh(g.eye, this.materials.villainEye);
+    eyeR.position.set(0.15, 0.48, 0.44);
+    group.add(eyeR);
+
+    return { group, bodyMeshes, originalMaterials, coreMesh: drum, groundGlow };
+  }
+
+  public createFoundryBreaker(): AnimatedEntityMesh {
+    if (!this.breakerGeos) {
+      this.breakerGeos = {
+        body: this.track(new THREE.BoxGeometry(2.15, 1.45, 1.65)),
+        core: this.track(new THREE.OctahedronGeometry(0.46, 0)),
+        hammerArm: this.track(new THREE.BoxGeometry(0.46, 1.35, 0.46)),
+        hammerHead: this.track(new THREE.BoxGeometry(0.88, 0.72, 1.15)),
+        leg: this.track(new THREE.BoxGeometry(0.32, 0.68, 0.36))
+      };
+    }
+    const g = this.breakerGeos;
+    const group = new THREE.Group();
+    const bodyMeshes: THREE.Mesh[] = [];
+    const originalMaterials: THREE.Material[] = [];
+
+    const groundGlow = this.addGroundGlow(group, 4.4, this.materials.glowOrangeMat);
+
+    const torso = new THREE.Mesh(g.body, this.materials.villainArmor);
+    torso.position.set(0, 1.35, 0);
+    torso.castShadow = true;
+    group.add(torso);
+    bodyMeshes.push(torso);
+    originalMaterials.push(this.materials.villainArmor);
+
+    for (const sx of [-0.95, 0.95]) {
+      for (const sz of [-0.55, 0, 0.55]) {
+        const leg = new THREE.Mesh(g.leg, this.materials.villainSpikes);
+        leg.position.set(sx, 0.45, sz);
+        group.add(leg);
+      }
+    }
+
+    const core = new THREE.Mesh(g.core, this.materials.orangeEmissive);
+    core.position.set(0, 1.35, 0.88);
+    group.add(core);
+
+    const makeHammer = (side: -1 | 1): THREE.Group => {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 1.42, 1.65, 0.15);
+      const arm = new THREE.Mesh(g.hammerArm, this.materials.villainSpikes);
+      arm.position.set(0, -0.45, 0.25);
+      arm.castShadow = true;
+      pivot.add(arm);
+      bodyMeshes.push(arm);
+      originalMaterials.push(this.materials.villainSpikes);
+
+      const head = new THREE.Mesh(g.hammerHead, this.materials.villainArmor);
+      head.position.set(0, -1.05, 0.45);
+      pivot.add(head);
+      bodyMeshes.push(head);
+      originalMaterials.push(this.materials.villainArmor);
+      return pivot;
+    };
+
+    const leftHammer = makeHammer(-1);
+    const rightHammer = makeHammer(1);
+    group.add(leftHammer, rightHammer);
+
+    return {
+      group,
+      bodyMeshes,
+      originalMaterials,
+      coreMesh: core,
+      leftLimb: leftHammer,
+      rightLimb: rightHammer,
+      groundGlow
+    };
+  }
+
+  public createAerialHarvester(): AnimatedEntityMesh {
+    if (!this.harvesterGeos) {
+      this.harvesterGeos = {
+        hull: this.track(new THREE.ConeGeometry(1.15, 2.2, 5)),
+        wing: this.track(new THREE.BoxGeometry(3.4, 0.22, 1.05)),
+        eye: this.track(new THREE.OctahedronGeometry(0.42, 0)),
+        pod: this.track(new THREE.CylinderGeometry(0.18, 0.24, 0.55, 6)),
+        fin: this.track(new THREE.TorusGeometry(1.45, 0.08, 4, 12)),
+        tether: this.track(new THREE.CylinderGeometry(0.03, 0.05, 3.8, 4))
+      };
+    }
+    const g = this.harvesterGeos;
+    const group = new THREE.Group();
+    const bodyMeshes: THREE.Mesh[] = [];
+    const originalMaterials: THREE.Material[] = [];
+
+    const groundGlow = this.addGroundGlow(group, 4.2, this.materials.glowMagentaMat);
+    const tether = new THREE.Mesh(g.tether, this.materials.violetEmissive);
+    tether.position.set(0, -1.7, 0);
+    group.add(tether);
+
+    const hull = new THREE.Mesh(g.hull, this.materials.villainArmor);
+    hull.position.set(0, 0.45, 0);
+    hull.rotation.x = Math.PI / 2;
+    group.add(hull);
+    bodyMeshes.push(hull);
+    originalMaterials.push(this.materials.villainArmor);
+
+    const wing = new THREE.Mesh(g.wing, this.materials.villainSpikes);
+    wing.position.set(0, 0.45, -0.2);
+    group.add(wing);
+    bodyMeshes.push(wing);
+    originalMaterials.push(this.materials.villainSpikes);
+
+    const eye = new THREE.Mesh(g.eye, this.materials.villainEye);
+    eye.position.set(0, 0.45, 0.95);
+    group.add(eye);
+
+    const leftPod = new THREE.Mesh(g.pod, this.materials.orangeEmissive);
+    leftPod.position.set(-1.35, 0.3, -0.2);
+    group.add(leftPod);
+    const rightPod = new THREE.Mesh(g.pod, this.materials.orangeEmissive);
+    rightPod.position.set(1.35, 0.3, -0.2);
+    group.add(rightPod);
+
+    const spinRing = new THREE.Mesh(g.fin, this.materials.magentaEmissive);
+    spinRing.rotation.x = Math.PI / 2;
+    spinRing.position.set(0, 0.48, 0);
+    group.add(spinRing);
+
+    return {
+      group,
+      bodyMeshes,
+      originalMaterials,
+      coreMesh: eye,
+      spinMesh: spinRing,
+      groundGlow
+    };
+  }
+
   public createReactorWarden(): AnimatedEntityMesh {
     if (!this.bossGeos) {
       this.bossGeos = {
@@ -729,12 +982,25 @@ export class CharacterMeshFactory {
     const rightVentCap = addPart(g.core, this.materials.redEmissive, [1.45, 4.55, -0.58], undefined, false);
     rightVentCap.scale.set(0.55, 0.55, 0.55);
 
+    // Phase 2 exposed reactor nodes
+    const stage2Group = new THREE.Group();
+    stage2Group.visible = false;
+    const pNodeL = new THREE.Mesh(g.core, this.materials.redEmissive);
+    pNodeL.position.set(-2.3, 2.7, 0);
+    pNodeL.scale.set(0.75, 0.75, 0.75);
+    const pNodeR = new THREE.Mesh(g.core, this.materials.redEmissive);
+    pNodeR.position.set(2.3, 2.7, 0);
+    pNodeR.scale.set(0.75, 0.75, 0.75);
+    stage2Group.add(pNodeL, pNodeR);
+    group.add(stage2Group);
+
     return {
       group,
       bodyMeshes,
       originalMaterials,
       coreMesh: core,
       spinMesh: shoulderRing,
+      stage2Group,
       leftLimb: leftArm,
       rightLimb: rightArm,
       groundGlow

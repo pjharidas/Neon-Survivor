@@ -9,9 +9,103 @@ export type GameState =
   | 'GAME_OVER'
   | 'RESULTS';
 
-export type EnemyArchetype = 'scrapper' | 'needle' | 'sentry' | 'bulwark';
+export type EnemyArchetype =
+  | 'scrapper'
+  | 'needle'
+  | 'sentry'
+  | 'bulwark'
+  | 'aegis_node'
+  | 'mine_weaver';
 
-export type StorySpeaker = 'kai_rookie' | 'kai_awakened' | 'warden';
+export type StorySpeaker =
+  | 'kai_rookie'
+  | 'kai_awakened'
+  | 'mina'
+  | 'vex'
+  | 'grid_ghost'
+  | 'warden';
+
+export type ArenaPhaseId =
+  | 'security_lockdown'
+  | 'reactor_overload'
+  | 'wardens_domain'
+  | 'boss_encounter';
+
+export type HazardLifecycle = 'inactive' | 'warning' | 'active' | 'cooldown';
+
+export interface ArenaConduitLane {
+  id: number;
+  axis: 'x' | 'z';
+  offset: number;
+  state: HazardLifecycle;
+  timer: number;
+  maxTimer: number;
+}
+
+export interface ArenaSweeperLaser {
+  active: boolean;
+  state: HazardLifecycle;
+  angle: number;
+  angularSpeed: number;
+  length: number;
+  dual: boolean;
+  timer: number;
+}
+
+export interface ArenaPylon {
+  id: number;
+  x: number;
+  z: number;
+  active: boolean;
+  charge: number;
+  cooldownTimer: number;
+}
+
+export interface ArenaCoverPanel {
+  id: number;
+  x: number;
+  z: number;
+  halfW: number;
+  halfD: number;
+  raised: boolean;
+}
+
+export interface ArenaHazardState {
+  phase: ArenaPhaseId;
+  phaseLabel: string;
+  conduitLanes: ArenaConduitLane[];
+  sweeperLaser: ArenaSweeperLaser;
+  pylons: ArenaPylon[];
+  coverPanels: ArenaCoverPanel[];
+  launchPad: {
+    x: number;
+    z: number;
+    radius: number;
+    active: boolean;
+    cooldownTimer: number;
+  };
+  dangerZone: {
+    state: HazardLifecycle;
+    x: number;
+    z: number;
+    radius: number;
+    timer: number;
+    maxTimer: number;
+  };
+  northGateOpen: boolean;
+  reactorRingEnergy: number;
+}
+
+export interface MineEntity {
+  id: number;
+  x: number;
+  z: number;
+  radius: number;
+  damage: number;
+  state: 'armed' | 'warning';
+  timer: number;
+  maxTimer: number;
+}
 
 export interface ActiveCutsceneView {
   id: string;
@@ -163,6 +257,8 @@ export interface WeaponLoadoutState {
     projectileSpeed: number;
     projectileCount: number;
     pierce: number;
+    evolved: boolean;
+    phaseBatteryCharged: boolean;
   };
   arcOrbit: {
     unlocked: boolean;
@@ -171,6 +267,10 @@ export interface WeaponLoadoutState {
     damage: number;
     angularSpeed: number;
     angle: number;
+    evolved: boolean;
+    expandTimer: number;
+    expandCooldownTimer: number;
+    turboArcTimer: number;
   };
   novaBurst: {
     unlocked: boolean;
@@ -178,6 +278,12 @@ export interface WeaponLoadoutState {
     radius: number;
     cooldown: number;
     cooldownTimer: number;
+    evolved: boolean;
+    aftershockPending: boolean;
+    aftershockTimer: number;
+    aftershockX: number;
+    aftershockZ: number;
+    aftershockRadius: number;
   };
   skyLance: {
     unlocked: boolean;
@@ -220,6 +326,8 @@ export interface EnemyEntity {
   aimDirX: number;
   aimDirZ: number;
   orbitHitCooldownTimer: number;
+  shieldedByAegis?: boolean;
+  mineCooldownTimer?: number;
 }
 
 export interface ProjectileEntity {
@@ -247,14 +355,51 @@ export interface XpFragment {
   magnetized: boolean;
 }
 
-export type BossAttackType = 'volley' | 'ground_pulse' | 'charge';
+export type BossKind = 'foundry_breaker' | 'aerial_harvester' | 'reactor_warden';
+
+export type BossAttackType =
+  | 'volley'
+  | 'ground_pulse'
+  | 'charge'
+  | 'rotating_sweeper'
+  | 'energy_wall'
+  | 'tracking_orb'
+  | 'reactor_collapse'
+  | 'hammer_sweep'
+  | 'core_discharge'
+  | 'foundry_charge'
+  | 'scrap_burst'
+  | 'tracking_volley'
+  | 'dive_strike'
+  | 'drone_deploy'
+  | 'sweep_beam';
+
 export type BossPhaseState = 'CHASE' | 'WINDUP' | 'EXECUTE' | 'RECOVERY';
 
+export interface BossScrapZone {
+  x: number;
+  z: number;
+  radius: number;
+}
+
+export interface BossAnchor {
+  id: number;
+  x: number;
+  z: number;
+  active: boolean;
+}
+
 export interface BossEntity {
+  kind: BossKind;
+  name: string;
+  isMiniBoss: boolean;
+  phase: 1 | 2 | 3;
   active: boolean;
   defeated: boolean;
   x: number;
   z: number;
+  altitude: number;
+  isFlying: boolean;
   vx: number;
   vz: number;
   facingAngle: number;
@@ -269,6 +414,12 @@ export interface BossEntity {
   targetZ: number;
   chargeDirX: number;
   chargeDirZ: number;
+  sweepAngle: number;
+  scrapZones: BossScrapZone[];
+  anchors: BossAnchor[];
+  wallAngle: number;
+  wallActive: boolean;
+  staggerTimer: number;
   hitFlashTimer: number;
   orbitHitCooldownTimer: number;
   pulseDidDamage: boolean;
@@ -312,10 +463,33 @@ export type SimEvent =
   | { type: 'boss_attack'; attack: BossAttackType; x: number; z: number }
   | { type: 'boss_ground_pulse_hit'; x: number; z: number; radius: number }
   | { type: 'boss_defeat'; x: number; z: number }
+  | { type: 'miniboss_defeat'; kind: BossKind; x: number; z: number }
+  | { type: 'boss_phase_change'; kind: BossKind; phase: number; x: number; z: number }
+  | { type: 'chain_arc'; points: Array<{ x: number; z: number }> }
+  | { type: 'mine_explode'; x: number; z: number; radius: number }
+  | { type: 'pylon_overcharge'; x: number; z: number; radius: number }
+  | { type: 'launch_pad_trigger'; x: number; z: number }
+  | { type: 'weapon_evolved'; weapon: WeaponId; title: string; x: number; z: number }
+  | { type: 'arena_phase_change'; phase: ArenaPhaseId; label: string }
+  | { type: 'synergy_trigger'; name: string; x: number; z: number }
   | { type: 'victory' }
   | { type: 'game_over' };
 
 export type GraphicsQuality = 'high' | 'low';
+
+export type UpgradePauseMode = 'live' | 'pause';
+export type ControlLayout = 'standard' | 'left_handed';
+export type ControlScale = 'normal' | 'large';
+
+export type ChallengeModeId = 'none' | 'overload' | 'no_backup' | 'glass_core';
+
+export type CosmeticId = 'default' | 'cyber_gold' | 'violet_pulse';
+
+export interface PermanentPerks {
+  startingShield: number;
+  fragmentBonus: number;
+  boostDuration: number;
+}
 
 export interface GameSettings {
   masterVolume: number;
@@ -323,6 +497,11 @@ export interface GameSettings {
   sfxVolume: number;
   hapticsEnabled: boolean;
   quality: GraphicsQuality;
+  upgradePauseMode: UpgradePauseMode;
+  controlLayout: ControlLayout;
+  controlScale: ControlScale;
+  reducedVisualClutter: boolean;
+  batterySaver: boolean;
 }
 
 export interface PersistentData {
@@ -332,6 +511,12 @@ export interface PersistentData {
   totalRuns: number;
   totalKills: number;
   victories: number;
+  gridFragments: number;
+  discoveredStories: string[];
+  selectedCosmetic: CosmeticId;
+  unlockedCosmetics: CosmeticId[];
+  perks: PermanentPerks;
+  activeChallenge: ChallengeModeId;
   settings: GameSettings;
 }
 
@@ -340,8 +525,12 @@ export interface RunSummary {
   durationSeconds: number;
   kills: number;
   bossDefeated: boolean;
+  miniBossesDefeated: number;
   finalLevel: number;
   score: number;
+  fragmentsEarned: number;
+  fragmentBreakdown: Array<{ label: string; amount: number }>;
+  challengeMode: ChallengeModeId;
   isNewBestScore: boolean;
   isNewBestTime: boolean;
   selectedUpgrades: { id: UpgradeId; name: string; count: number }[];
@@ -351,6 +540,8 @@ export interface HudSnapshot {
   state: GameState;
   elapsedSeconds: number;
   phaseLabel: string;
+  arenaPhase: ArenaPhaseId;
+  arenaPhaseLabel: string;
   hp: number;
   maxHp: number;
   shield: number;
@@ -378,6 +569,7 @@ export interface HudSnapshot {
   boostActive: boolean;
   emergencyShieldReady: boolean;
   activeWeapons: WeaponId[];
+  weaponEvolutions: WeaponId[];
   pendingChoices: UpgradeChoiceView[];
   pendingLevelUps: number;
   upgradeTimeRemaining: number;
@@ -388,7 +580,10 @@ export interface HudSnapshot {
   bossWarningActive: boolean;
   boss: {
     active: boolean;
+    kind: BossKind;
     name: string;
+    isMiniBoss: boolean;
+    phase: 1 | 2 | 3;
     hp: number;
     maxHp: number;
     phaseState: BossPhaseState;
@@ -396,6 +591,12 @@ export interface HudSnapshot {
   } | null;
   runSummary: RunSummary | null;
   settings: GameSettings;
+  activeChallenge: ChallengeModeId;
+  gridFragments: number;
+  selectedCosmetic: CosmeticId;
+  unlockedCosmetics: CosmeticId[];
+  perks: PermanentPerks;
+  discoveredStoryCount: number;
   records: {
     bestScore: number;
     bestTimeSeconds: number;

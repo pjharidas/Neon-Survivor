@@ -4,6 +4,7 @@ import type { RngSource } from '../core/rng';
 import type {
   EnemyArchetype,
   EnemyEntity,
+  MineEntity,
   PlayerState,
   ProjectileEntity,
   SimEvent
@@ -55,7 +56,8 @@ export function spawnEnemy(
   hpScale = 1,
   damageScale = 1,
   events?: SimEvent[],
-  isElite = false
+  isElite = false,
+  speedScale = 1
 ): EnemyEntity | null {
   if (enemies.length >= SIMULATION_CONFIG.normalEnemyCap) {
     return null;
@@ -85,7 +87,7 @@ export function spawnEnemy(
     facingAngle: angleToPlayer,
     hp: maxHp,
     maxHp,
-    speed: def.speed * eliteSpeedMult,
+    speed: def.speed * eliteSpeedMult * speedScale,
     contactDamage: def.contactDamage,
     hitRadius: def.hitRadius * (isElite ? 1.25 : 1.0),
     xpReward: def.xpReward * eliteRewardMult,
@@ -98,7 +100,9 @@ export function spawnEnemy(
     windupTimer: 0,
     aimDirX: 0,
     aimDirZ: 1,
-    orbitHitCooldownTimer: 0
+    orbitHitCooldownTimer: 0,
+    shieldedByAegis: false,
+    mineCooldownTimer: archetype === 'mine_weaver' ? 2.4 : 0
   };
 
   enemies.push(entity);
@@ -117,10 +121,30 @@ export function updateEnemies(
   projectiles: ProjectileEntity[],
   events: SimEvent[],
   nextId: () => number,
-  onEmergencyShieldBlast?: () => void
+  onEmergencyShieldBlast?: () => void,
+  mines?: MineEntity[]
 ): void {
   const limit = ARENA_CONFIG.playableHalfExtent;
   const kbDecay = Math.exp(-8.5 * dt);
+
+  // Update Aegis Node protective shield aura on nearby ground/aerial allies
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    if (!e || e.hp <= 0) continue;
+    e.shieldedByAegis = false;
+  }
+  for (let i = 0; i < enemies.length; i++) {
+    const node = enemies[i];
+    if (!node || node.hp <= 0 || node.archetype !== 'aegis_node') continue;
+    for (let j = 0; j < enemies.length; j++) {
+      if (i === j) continue;
+      const ally = enemies[j];
+      if (!ally || ally.hp <= 0 || ally.archetype === 'aegis_node') continue;
+      if (Math.hypot(ally.x - node.x, ally.z - node.z) <= 3.8) {
+        ally.shieldedByAegis = true;
+      }
+    }
+  }
 
   for (let i = 0; i < enemies.length; i++) {
     const enemy = enemies[i];
@@ -194,6 +218,54 @@ export function updateEnemies(
           enemy.aimDirX = dirX;
           enemy.aimDirZ = dirZ;
         }
+      }
+    } else if (enemy.archetype === 'aegis_node') {
+      // Escort nearest non-aegis enemy while keeping medium distance from player
+      let anchorX = player.x + dirZ * 3.5;
+      let anchorZ = player.z - dirX * 3.5;
+      let bestAllyDist = Infinity;
+      for (let j = 0; j < enemies.length; j++) {
+        const ally = enemies[j];
+        if (!ally || ally.hp <= 0 || ally.archetype === 'aegis_node') continue;
+        const d = Math.hypot(ally.x - enemy.x, ally.z - enemy.z);
+        if (d < bestAllyDist) {
+          bestAllyDist = d;
+          anchorX = ally.x;
+          anchorZ = ally.z;
+        }
+      }
+      const ax = anchorX - enemy.x;
+      const az = anchorZ - enemy.z;
+      const aLen = Math.hypot(ax, az) || 1;
+      if (distToPlayer < 4.5) {
+        moveX = -dirX;
+        moveZ = -dirZ;
+      } else {
+        moveX = ax / aLen;
+        moveZ = az / aLen;
+      }
+    } else if (enemy.archetype === 'mine_weaver') {
+      // Strafe at medium range and lay telegraphed mines (never right under player)
+      if (distToPlayer < 6.0) {
+        moveX = -dirX + -dirZ * 0.4;
+        moveZ = -dirZ + dirX * 0.4;
+      } else if (distToPlayer <= 10.5) {
+        moveX = -dirZ * 0.7;
+        moveZ = dirX * 0.7;
+      }
+      enemy.mineCooldownTimer = Math.max(0, (enemy.mineCooldownTimer ?? 0) - dt);
+      if (mines && enemy.mineCooldownTimer <= 0 && mines.length < 6 && distToPlayer >= 2.2) {
+        enemy.mineCooldownTimer = 4.6;
+        mines.push({
+          id: nextId(),
+          x: enemy.x,
+          z: enemy.z,
+          radius: 2.3,
+          damage: Math.round(16 * enemy.damageScale),
+          state: 'armed',
+          timer: 5.5,
+          maxTimer: 5.5
+        });
       }
     }
 

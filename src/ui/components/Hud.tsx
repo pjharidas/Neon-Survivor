@@ -173,6 +173,17 @@ export const Hud: React.FC<HudProps> = ({
             >
               {snapshot.kills} KILLS · {snapshot.score}
             </div>
+            <div
+              data-testid="hud-arena-phase"
+              style={{
+                fontSize: 8.5,
+                fontWeight: 800,
+                letterSpacing: '0.1em',
+                color: 'var(--text-muted)'
+              }}
+            >
+              {snapshot.arenaPhaseLabel}
+            </div>
             {snapshot.overdriveActive && (
               <div
                 data-testid="hud-overdrive-pill"
@@ -232,9 +243,22 @@ export const Hud: React.FC<HudProps> = ({
               style={{ display: 'flex', gap: 6, padding: '4px 7px' }}
               aria-label="Active weapons"
             >
-              {snapshot.activeWeapons.map((w) => (
-                <WeaponIcon key={w} weapon={w} size={16} />
-              ))}
+              {snapshot.activeWeapons.map((w) => {
+                const isEvolved = snapshot.weaponEvolutions.includes(w);
+                return (
+                  <span
+                    key={w}
+                    style={{
+                      display: 'inline-flex',
+                      padding: 1,
+                      borderRadius: 3,
+                      border: isEvolved ? '1px solid var(--magenta)' : 'none'
+                    }}
+                  >
+                    <WeaponIcon weapon={w} size={16} />
+                  </span>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -303,7 +327,12 @@ export const Hud: React.FC<HudProps> = ({
                 marginBottom: 4
               }}
             >
-              <span>{snapshot.boss.name}</span>
+              <span>
+                {snapshot.boss.name}
+                {!snapshot.boss.isMiniBoss && snapshot.boss.phase > 1
+                  ? ` · P${snapshot.boss.phase}`
+                  : ''}
+              </span>
               <span className="tabular">
                 {snapshot.boss.hp} / {snapshot.boss.maxHp}
               </span>
@@ -344,7 +373,13 @@ export const Hud: React.FC<HudProps> = ({
           </div>
         )}
 
-        <div className="hud-bottom-controls">
+        <div
+          className={`hud-bottom-controls${snapshot.settings.controlScale === 'large' ? ' controls-large' : ''}`}
+          style={{
+            flexDirection:
+              snapshot.settings.controlLayout === 'left_handed' ? 'row-reverse' : 'row'
+          }}
+        >
           <div
             ref={joyRef}
             data-testid="virtual-joystick"
