@@ -20,13 +20,13 @@ export const Hud: React.FC<HudProps> = ({
   const activePointerId = useRef<number | null>(null);
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  const xpRatio = Math.min(1, snapshot.xp / Math.max(1, snapshot.xpToNext));
-  const filledSegments = Math.floor(xpRatio * 10);
+  const xpRatio = Math.max(0, Math.min(1, snapshot.xp / Math.max(1, snapshot.xpToNext)));
   const hpRatio = Math.max(0, Math.min(1, snapshot.hp / Math.max(1, snapshot.maxHp)));
   const shieldRatio = Math.max(
     0,
     Math.min(1, snapshot.shield / Math.max(1, snapshot.maxShield))
   );
+  const momentumPct = Math.round(Math.max(0, Math.min(1, snapshot.momentumRatio)) * 100);
 
   const updateStickFromPointer = (clientX: number, clientY: number): void => {
     const el = joyRef.current;
@@ -57,82 +57,87 @@ export const Hud: React.FC<HudProps> = ({
       {/* Top Bar */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
         <div className="hud-top-row">
-          {/* Top-Left: Level, Explicit XP, Shield, HP */}
+          {/* Top-Left: 3 Explicit, High-Contrast Labeled Meters (HP, SHIELD, XP) */}
           <div
             className="hud-left-col neon-panel chamfer-sm"
-            style={{ padding: '7px 9px', minWidth: 138 }}
+            style={{
+              padding: '7px 8px',
+              minWidth: 158,
+              background: 'rgba(8, 12, 24, 0.92)'
+            }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-              <span
-                data-testid="hud-level"
-                style={{ fontSize: 12, fontWeight: 800, color: 'var(--cyan)', letterSpacing: '0.07em' }}
-              >
-                LVL {snapshot.level}
-              </span>
-              <span
-                data-testid="hud-xp-text"
-                className="tabular"
-                style={{ fontSize: 10, fontWeight: 700, color: 'var(--xp-teal)' }}
-              >
-                XP {snapshot.xp}/{snapshot.xpToNext}
-              </span>
-            </div>
-            <div className="xp-segments" aria-label="XP progress">
-              {Array.from({ length: 10 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className={`xp-segment ${idx < filledSegments ? 'filled' : ''}`}
-                />
-              ))}
-            </div>
-
-            {/* Rechargeable Aegis Shield Bar */}
+            {/* Row 1: HEALTH */}
             <div
-              className="hp-bar-track"
-              style={{ height: 7, borderColor: 'rgba(139, 92, 246, 0.55)' }}
-            >
-              <div
-                style={{
-                  height: '100%',
-                  width: `${shieldRatio * 100}%`,
-                  background: snapshot.shieldRecharging
-                    ? 'linear-gradient(90deg, #8B5CF6, #00F0FF)'
-                    : '#00F0FF',
-                  transition: 'width 90ms linear'
-                }}
-              />
-            </div>
-
-            {/* HP Bar */}
-            <div className="hp-bar-track" style={{ height: 10 }}>
-              <div
-                className={`hp-bar-fill ${hpRatio <= 0.3 ? 'low' : ''}`}
-                style={{ width: `${hpRatio * 100}%` }}
-              />
-            </div>
-            <div
+              className="stat-meter"
               style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 4
+                border:
+                  hpRatio <= 0.3
+                    ? '1.5px solid #FF2E4C'
+                    : '1.5px solid rgba(52, 245, 154, 0.78)'
               }}
             >
-              <span
-                data-testid="hud-hp"
-                className="tabular"
-                style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-main)' }}
-              >
-                HP {snapshot.hp}/{snapshot.maxHp}
-              </span>
-              <span
-                data-testid="hud-shield"
-                className="tabular"
-                style={{ fontSize: 10, fontWeight: 700, color: '#A5B4FC' }}
-              >
-                SHD {snapshot.shield}/{snapshot.maxShield}
+              <div
+                className="stat-meter-fill"
+                style={{
+                  width: `${hpRatio * 100}%`,
+                  background:
+                    hpRatio <= 0.3
+                      ? 'linear-gradient(90deg, #DC2626, #FF2E4C)'
+                      : 'linear-gradient(90deg, #059669, #34F59A)'
+                }}
+              />
+              <span className="stat-meter-label">HP</span>
+              <span data-testid="hud-hp" className="stat-meter-val tabular">
+                {snapshot.hp}/{snapshot.maxHp}
               </span>
             </div>
+
+            {/* Row 2: SHIELD */}
+            <div
+              className="stat-meter"
+              style={{
+                border: '1.5px solid rgba(0, 240, 255, 0.72)'
+              }}
+            >
+              <div
+                className="stat-meter-fill"
+                style={{
+                  width: `${shieldRatio * 100}%`,
+                  background: snapshot.shieldRecharging
+                    ? 'linear-gradient(90deg, #6366F1, #2CF2D6)'
+                    : 'linear-gradient(90deg, #3B82F6, #00F0FF)'
+                }}
+              />
+              <span className="stat-meter-label">
+                {snapshot.shieldRecharging ? 'CHARGING' : 'SHIELD'}
+              </span>
+              <span data-testid="hud-shield" className="stat-meter-val tabular">
+                {snapshot.shield}/{snapshot.maxShield}
+              </span>
+            </div>
+
+            {/* Row 3: LEVEL & XP */}
+            <div
+              className="stat-meter"
+              style={{
+                border: '1.5px solid rgba(255, 43, 214, 0.78)'
+              }}
+            >
+              <div
+                className="stat-meter-fill"
+                style={{
+                  width: `${xpRatio * 100}%`,
+                  background: 'linear-gradient(90deg, #00E5FF, #FF2BD6)'
+                }}
+              />
+              <span data-testid="hud-level" className="stat-meter-label">
+                LVL {snapshot.level} XP
+              </span>
+              <span data-testid="hud-xp-text" className="stat-meter-val tabular">
+                {snapshot.xp}/{snapshot.xpToNext}
+              </span>
+            </div>
+
             {(snapshot.hpRegenPerSec > 0 || snapshot.emergencyShieldReady) && (
               <div style={{ display: 'flex', gap: 6, fontSize: 9, fontWeight: 800 }}>
                 {snapshot.hpRegenPerSec > 0 && (
@@ -150,7 +155,7 @@ export const Hud: React.FC<HudProps> = ({
           {/* Top-Center: Timer, Kills/Score & Combo/Overdrive */}
           <div
             className="hud-center-col neon-panel chamfer-sm"
-            style={{ padding: '7px 10px', minWidth: 96 }}
+            style={{ padding: '7px 10px', minWidth: 92 }}
           >
             <div
               data-testid="hud-timer"
@@ -302,7 +307,7 @@ export const Hud: React.FC<HudProps> = ({
         )}
       </div>
 
-      {/* Bottom Area: Optional Level-1 XP/Health Hint + Touch Controls */}
+      {/* Bottom Area: Level-1 Tip + Touch Controls */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {snapshot.showXpHint && (
           <div
@@ -311,17 +316,17 @@ export const Hud: React.FC<HudProps> = ({
             style={{
               alignSelf: 'center',
               padding: '5px 10px',
-              background: 'rgba(10, 15, 28, 0.84)',
+              background: 'rgba(10, 15, 28, 0.88)',
               border: '1px solid rgba(44, 242, 214, 0.5)',
               color: '#D5FFF8',
               fontSize: 10,
               fontWeight: 700,
-              letterSpacing: '0.06em',
+              letterSpacing: '0.05em',
               textAlign: 'center',
-              maxWidth: 330
+              maxWidth: 336
             }}
           >
-            GRAB CYAN XP TO LEVEL UP · HEALTH PODS DROP WHEN HP DEPLETES — WATCH FOR ENEMY FIRE
+            GRAB CYAN XP TO LEVEL UP · HIT TURBO PADS TO BOOST · DODGE BIG BOT EXPLOSIONS
           </div>
         )}
 
@@ -355,22 +360,52 @@ export const Hud: React.FC<HudProps> = ({
             />
           </div>
 
-          <button
-            type="button"
-            data-testid="dash-button"
-            className={`dash-btn hud-interactive ${snapshot.dashReady ? '' : 'cooling'}`}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onDash();
-            }}
-          >
-            <span>DASH</span>
-            {!snapshot.dashReady && (
-              <span className="tabular" style={{ fontSize: 10 }}>
-                {Math.round(snapshot.dashCooldownRatio * 100)}%
-              </span>
-            )}
-          </button>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              data-testid="dash-button"
+              className={`dash-btn hud-interactive ${snapshot.dashReady ? '' : 'cooling'}`}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onDash();
+              }}
+            >
+              <span>DASH</span>
+              {!snapshot.dashReady && (
+                <span className="tabular" style={{ fontSize: 10 }}>
+                  {Math.round(snapshot.dashCooldownRatio * 100)}%
+                </span>
+              )}
+            </button>
+
+            <div className="momentum-pill" data-testid="hud-momentum">
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: 8,
+                  fontWeight: 800,
+                  letterSpacing: '0.07em',
+                  color: snapshot.boostActive ? '#34F59A' : 'var(--cyan)'
+                }}
+              >
+                <span>{snapshot.boostActive ? 'TURBO' : 'SPRINT'}</span>
+                <span className="tabular">{momentumPct}%</span>
+              </div>
+              <div className="momentum-track">
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${momentumPct}%`,
+                    background: snapshot.boostActive
+                      ? 'linear-gradient(90deg, #2CF2D6, #FF2BD6)'
+                      : 'var(--cyan)',
+                    transition: 'width 80ms linear'
+                  }}
+                />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

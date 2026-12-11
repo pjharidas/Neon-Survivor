@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { PALETTE } from '../data/palette';
 import type {
   ArenaPickup,
+  BoostPad,
   BossEntity,
   EnemyEntity,
   GraphicsQuality,
   PlayerState,
   ProjectileEntity,
   SimEvent,
+  VolatileExplosion,
   WeaponLoadoutState,
   XpFragment
 } from '../core/types';
@@ -25,6 +27,8 @@ export interface SceneRenderState {
   projectiles: readonly ProjectileEntity[];
   xpFragments: readonly XpFragment[];
   arenaPickups: readonly ArenaPickup[];
+  volatileExplosions: readonly VolatileExplosion[];
+  boostPads: readonly BoostPad[];
   boss: BossEntity | null;
   events: readonly SimEvent[];
 }
@@ -180,7 +184,8 @@ export class SceneManager {
   public renderFrame(state: SceneRenderState, dt: number): void {
     if (this.disposed) return;
 
-    this.arena.update(state.elapsedSeconds);
+    this.arena.update(state.elapsedSeconds, this.quality);
+    this.arena.syncBoostPads(state.boostPads, state.elapsedSeconds);
     this.syncPlayer(state.player, state.elapsedSeconds, dt);
     this.syncEnemies(state.enemies, state.elapsedSeconds);
     this.syncBoss(state.boss, state.elapsedSeconds);
@@ -190,14 +195,21 @@ export class SceneManager {
     this.vfx.syncArcOrbit(state.player.x, state.player.z, state.weapons);
     this.vfx.syncPlayerAuras(state.player, state.elapsedSeconds);
     this.vfx.syncArenaPickups(state.arenaPickups, state.elapsedSeconds);
+    this.vfx.syncVolatileExplosions(state.volatileExplosions, state.elapsedSeconds);
     this.vfx.syncBossTelegraphs(state.boss);
     this.vfx.consumeEvents(state.events);
     this.vfx.update(dt);
 
     for (const ev of state.events) {
-      if (ev.type === 'player_hit' || ev.type === 'nova_burst' || ev.type === 'boss_ground_pulse_hit') {
-        this.shakeTimer = 0.14;
-        this.shakeStrength = ev.type === 'boss_ground_pulse_hit' ? 0.16 : 0.1;
+      if (
+        ev.type === 'player_hit' ||
+        ev.type === 'nova_burst' ||
+        ev.type === 'boss_ground_pulse_hit' ||
+        ev.type === 'volatile_explode'
+      ) {
+        this.shakeTimer = 0.16;
+        this.shakeStrength =
+          ev.type === 'boss_ground_pulse_hit' || ev.type === 'volatile_explode' ? 0.17 : 0.1;
       }
     }
 

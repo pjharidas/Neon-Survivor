@@ -219,6 +219,8 @@ export class GameController {
         projectiles: this.simulation.projectiles,
         xpFragments: this.simulation.xpFragments,
         arenaPickups: this.simulation.arenaPickups,
+        volatileExplosions: this.simulation.volatileExplosions,
+        boostPads: this.simulation.boostPads,
         boss: this.simulation.boss,
         events
       },

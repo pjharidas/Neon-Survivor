@@ -125,6 +125,45 @@ export class CombatOverlay2D {
             maxLife: 0.75
           });
           break;
+        case 'volatile_armed':
+          this.items.push({
+            worldX: ev.x,
+            worldY: 1.9,
+            worldZ: ev.z,
+            text: 'CORE CRITICAL!',
+            color: '#FF6B1A',
+            scale: 1.15,
+            vy: 0.85,
+            life: 0.8,
+            maxLife: 0.8
+          });
+          break;
+        case 'phase_dodge':
+          this.items.push({
+            worldX: ev.x,
+            worldY: 2.3,
+            worldZ: ev.z,
+            text: 'PHASE DODGE!',
+            color: '#2CF2D6',
+            scale: 1.25,
+            vy: 1.4,
+            life: 0.9,
+            maxLife: 0.9
+          });
+          break;
+        case 'boost_pad_trigger':
+          this.items.push({
+            worldX: ev.x,
+            worldY: 1.8,
+            worldZ: ev.z,
+            text: 'TURBO BOOST!',
+            color: '#00F0FF',
+            scale: 1.15,
+            vy: 1.35,
+            life: 0.85,
+            maxLife: 0.85
+          });
+          break;
         default:
           break;
       }

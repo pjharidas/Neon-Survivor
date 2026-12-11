@@ -7,6 +7,7 @@ import type {
   PlayerState,
   ProjectileEntity,
   SimEvent,
+  VolatileExplosion,
   WeaponLoadoutState
 } from '../../core/types';
 import { BOSS_CONFIG } from '../../data/enemies';
@@ -74,6 +75,11 @@ export class VfxPool {
   private readonly bossGroundWarning: THREE.Mesh;
   private readonly bossChargeLane: THREE.Mesh;
   private readonly bossVolleyLines: THREE.Line[] = [];
+  private readonly volatileVisuals = new Map<
+    number,
+    { group: THREE.Group; outerRing: THREE.Mesh; fillDisc: THREE.Mesh; fillMat: THREE.MeshBasicMaterial }
+  >();
+  private readonly sprintTrailTimer = { acc: 0 };
 
   private quality: GraphicsQuality = 'high';
 
@@ -275,6 +281,11 @@ export class VfxPool {
       this.group.remove(grp);
     }
     this.pickupVisuals.clear();
+    for (const [, vis] of this.volatileVisuals) {
+      this.group.remove(vis.group);
+      vis.fillMat.dispose();
+    }
+    this.volatileVisuals.clear();
     for (const p of this.particles) {
       p.active = false;
       p.mesh.visible = false;
@@ -299,13 +310,85 @@ export class VfxPool {
       this.playerShieldRing.visible = false;
     }
 
-    if (player.overdriveTimer > 0) {
+    if (player.overdriveTimer > 0 || player.boostTimer > 0) {
       this.playerOverdriveRing.visible = true;
       this.playerOverdriveRing.position.set(player.x, 0.11, player.z);
-      const pulse = 1 + Math.sin(elapsed * 12) * 0.1;
+      const pulse = 1 + Math.sin(elapsed * 12) * 0.12;
       this.playerOverdriveRing.scale.set(pulse, pulse, 1);
+      this.overdriveAuraMat.color.setHex(
+        player.boostTimer > 0 ? PALETTE.xpTeal : PALETTE.secondaryMagenta
+      );
     } else {
       this.playerOverdriveRing.visible = false;
+    }
+
+    // Emit crisp cyan trail shards during Momentum Sprint (> 75%) or Boost Pad surge
+    const speed = Math.hypot(player.vx, player.vz);
+    if (speed > 0.5 && (player.boostTimer > 0 || player.momentum > 0.75)) {
+      this.sprintTrailTimer.acc += 0.016;
+      if (this.sprintTrailTimer.acc >= (player.boostTimer > 0 ? 0.04 : 0.09)) {
+        this.sprintTrailTimer.acc = 0;
+        this.spawnBurst(player.x, 0.35, player.z, 2, 1.8, 0.2, 'cyan');
+      }
+    }
+  }
+
+  public syncVolatileExplosions(
+    explosions: readonly VolatileExplosion[],
+    elapsed: number
+  ): void {
+    const aliveIds = new Set<number>();
+    for (const exp of explosions) {
+      aliveIds.add(exp.id);
+      let vis = this.volatileVisuals.get(exp.id);
+      if (!vis) {
+        const grp = new THREE.Group();
+        const outerRing = new THREE.Mesh(this.ringGeo, this.groundPulseMat);
+        outerRing.rotation.x = -Math.PI / 2;
+        outerRing.position.y = 0.08;
+        outerRing.scale.set(exp.radius, exp.radius, 1);
+        grp.add(outerRing);
+
+        const fillMat = new THREE.MeshBasicMaterial({
+          color: PALETTE.dangerOrange,
+          transparent: true,
+          opacity: 0.35,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const fillDisc = new THREE.Mesh(this.telegraphCircleGeo, fillMat);
+        fillDisc.rotation.x = -Math.PI / 2;
+        fillDisc.position.y = 0.07;
+        grp.add(fillDisc);
+
+        const core = new THREE.Mesh(this.pickupCoreGeo, this.orangeShardMat);
+        core.position.y = 0.55;
+        grp.add(core);
+
+        this.group.add(grp);
+        vis = { group: grp, outerRing, fillDisc, fillMat };
+        this.volatileVisuals.set(exp.id, vis);
+      }
+
+      vis.group.position.set(exp.x, 0, exp.z);
+      const progress = 1 - Math.max(0, exp.fuseTimer / Math.max(0.01, exp.maxFuseTimer));
+      const fillRadius = Math.max(0.2, exp.radius * progress);
+      vis.fillDisc.scale.set(fillRadius, fillRadius, 1);
+      vis.fillMat.opacity = 0.2 + progress * 0.42;
+      const core = vis.group.children[2];
+      if (core) {
+        const s = 0.8 + Math.sin(elapsed * 26) * 0.32;
+        core.scale.set(s, s, s);
+        core.rotation.y = elapsed * 8;
+      }
+    }
+
+    for (const [id, vis] of this.volatileVisuals) {
+      if (!aliveIds.has(id)) {
+        this.group.remove(vis.group);
+        vis.fillMat.dispose();
+        this.volatileVisuals.delete(id);
+      }
     }
   }
 
@@ -496,6 +579,21 @@ export class VfxPool {
         case 'dash_burst':
           this.spawnRing(ev.x, ev.z, PALETTE.primaryCyan, 0.4, ev.radius, 0.24);
           break;
+        case 'phase_dodge':
+          this.spawnRing(ev.x, ev.z, PALETTE.xpTeal, 0.5, 2.8, 0.3);
+          this.spawnBurst(ev.x, 0.8, ev.z, Math.round(10 * burstScale), 6.0, 0.3, 'cyan');
+          break;
+        case 'boost_pad_trigger':
+          this.spawnRing(ev.x, ev.z, PALETTE.xpTeal, 0.6, 3.0, 0.32);
+          break;
+        case 'volatile_armed':
+          this.spawnRing(ev.x, ev.z, PALETTE.dangerOrange, 0.5, ev.radius, 0.3);
+          break;
+        case 'volatile_explode':
+          this.spawnBurst(ev.x, 0.9, ev.z, Math.round(20 * burstScale), 7.8, 0.48, 'orange');
+          this.spawnRing(ev.x, ev.z, PALETTE.criticalRed, 0.6, ev.radius * 1.05, 0.35);
+          this.spawnRing(ev.x, ev.z, PALETTE.dangerOrange, 0.3, ev.radius * 0.85, 0.42);
+          break;
         case 'pickup_collect':
           this.spawnRing(ev.x, ev.z, 0x34f59a, 0.4, 2.1, 0.28);
           break;
@@ -654,6 +752,9 @@ export class VfxPool {
 
     for (const r of this.rings) {
       r.material.dispose();
+    }
+    for (const [, vis] of this.volatileVisuals) {
+      vis.fillMat.dispose();
     }
     for (const l of this.bossVolleyLines) {
       l.geometry.dispose();

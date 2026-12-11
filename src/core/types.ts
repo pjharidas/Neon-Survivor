@@ -61,6 +61,26 @@ export interface ArenaPickup {
   bobOffset: number;
 }
 
+export interface VolatileExplosion {
+  id: number;
+  x: number;
+  z: number;
+  radius: number;
+  damage: number;
+  fuseTimer: number;
+  maxFuseTimer: number;
+  isElite: boolean;
+}
+
+export interface BoostPad {
+  id: number;
+  x: number;
+  z: number;
+  radius: number;
+  cooldownTimer: number;
+  maxCooldown: number;
+}
+
 export interface Vec2 {
   x: number;
   z: number;
@@ -97,6 +117,9 @@ export interface PlayerState {
   dashCooldownMultiplier: number;
   dashDirX: number;
   dashDirZ: number;
+  momentum: number;
+  boostTimer: number;
+  phaseDodgeUsedThisDash: boolean;
   invulnerableTimer: number;
   hitFlashTimer: number;
   overdriveTimer: number;
@@ -230,6 +253,10 @@ export type SimEvent =
   | { type: 'shield_break'; x: number; z: number }
   | { type: 'shield_recharged'; x: number; z: number }
   | { type: 'combo_overdrive'; streak: number }
+  | { type: 'volatile_armed'; x: number; z: number; radius: number; isElite: boolean }
+  | { type: 'volatile_explode'; x: number; z: number; radius: number; isElite: boolean }
+  | { type: 'phase_dodge'; x: number; z: number }
+  | { type: 'boost_pad_trigger'; x: number; z: number }
   | { type: 'player_hit'; x: number; z: number }
   | { type: 'player_dash'; x: number; z: number }
   | { type: 'emergency_shield'; x: number; z: number }
@@ -296,6 +323,8 @@ export interface HudSnapshot {
   showXpHint: boolean;
   dashCooldownRatio: number;
   dashReady: boolean;
+  momentumRatio: number;
+  boostActive: boolean;
   emergencyShieldReady: boolean;
   activeWeapons: WeaponId[];
   pendingChoices: UpgradeChoiceView[];

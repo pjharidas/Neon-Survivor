@@ -119,6 +119,21 @@ export class AudioManager {
           this.playChord([440, 554.37, 659.25, 880], 0.28, 'sawtooth', 0.25);
           this.triggerHaptic(ImpactStyle.Medium);
           break;
+        case 'volatile_armed':
+          this.playTone(300, 740, 0.38, 'sawtooth', 0.2);
+          break;
+        case 'volatile_explode':
+          this.playTone(180, 42, 0.36, 'sawtooth', 0.34);
+          this.triggerHaptic(ImpactStyle.Heavy);
+          break;
+        case 'phase_dodge':
+          this.playChord([659.25, 987.77, 1318.5], 0.22, 'sine', 0.26);
+          this.triggerHaptic(ImpactStyle.Medium);
+          break;
+        case 'boost_pad_trigger':
+          this.playTone(380, 1080, 0.22, 'triangle', 0.24);
+          this.triggerHaptic(ImpactStyle.Light);
+          break;
         case 'elite_spawn':
           this.playTone(150, 320, 0.28, 'sawtooth', 0.24);
           break;

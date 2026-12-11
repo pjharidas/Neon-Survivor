@@ -95,7 +95,7 @@ export function applyDamageToPlayer(
   events: SimEvent[],
   onEmergencyShieldBlast?: () => void
 ): boolean {
-  if (player.hp <= 0) return false;
+  if (amount <= 0 || player.hp <= 0) return false;
   if (player.dashTimer > 0 || player.invulnerableTimer > 0) return false;
 
   const reducedAmount = Math.max(1, Math.round(amount * (1 - player.damageReduction)));

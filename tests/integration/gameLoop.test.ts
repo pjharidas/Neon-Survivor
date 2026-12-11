@@ -141,4 +141,49 @@ describe('Full Game Loop Integration', () => {
     expect(summaryVictory).toBe(false);
     expect(sim.runSummary?.victory).toBe(false);
   });
+
+  it('supports Momentum Sprint, Boost Pads, and Phase Dodge during dash', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(5555)
+    });
+    sim.startNewRun(5555);
+    sim.enemies = [];
+
+    // 1. Continuous movement ramps Momentum Sprint up to 1.0
+    for (let i = 0; i < 60; i++) {
+      sim.step(0.05, { moveX: 1, moveZ: 0, dashPressed: false });
+    }
+    expect(sim.player.momentum).toBeGreaterThan(0.9);
+
+    // 2. Stepping on a Boost Pad triggers boostTimer and puts pad on cooldown
+    const pad = sim.boostPads[0]!;
+    sim.player.x = pad.x;
+    sim.player.z = pad.z;
+    const boostEvents = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(boostEvents.some((e) => e.type === 'boost_pad_trigger')).toBe(true);
+    expect(sim.player.boostTimer).toBeGreaterThan(0);
+    expect(pad.cooldownTimer).toBeGreaterThan(0);
+
+    // 3. Dashing near an enemy projectile triggers Phase Dodge (shield + overdrive + cooldown refund)
+    sim.player.shield = 5;
+    sim.player.dashCooldownTimer = 0;
+    sim.player.dashTimer = 0;
+    sim.projectiles.push({
+      id: 9911,
+      fromPlayer: false,
+      x: sim.player.x + 1.0,
+      z: sim.player.z,
+      vx: 0,
+      vz: 0,
+      radius: 0.24,
+      damage: 10,
+      remainingLife: 2,
+      remainingPierce: 0,
+      hitEnemyIds: []
+    });
+    const dodgeEvents = sim.step(0.02, { moveX: 0, moveZ: 1, dashPressed: true });
+    expect(dodgeEvents.some((e) => e.type === 'phase_dodge')).toBe(true);
+    expect(sim.player.shield).toBeGreaterThanOrEqual(13);
+    expect(sim.player.overdriveTimer).toBeGreaterThan(0);
+  });
 });

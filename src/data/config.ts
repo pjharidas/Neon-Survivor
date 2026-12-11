@@ -20,6 +20,16 @@ export const PLAYER_CONFIG = {
   dashBurstRadius: 2.6,
   dashBurstDamage: 12,
   dashBurstKnockback: 3.0,
+  momentumBuildRate: 0.4,
+  momentumDecayRate: 0.85,
+  momentumMaxSpeedBonus: 0.18,
+  boostPadDuration: 0.95,
+  boostPadSpeedMultiplier: 1.65,
+  boostPadCooldown: 4.0,
+  boostPadRadius: 1.35,
+  phaseDodgeTriggerRadius: 1.9,
+  phaseDodgeShieldRefund: 8,
+  phaseDodgeOverdriveBonus: 1.2,
   hitInvulnerabilityDuration: 0.45,
   baseDamageMultiplier: 1.0,
   baseCritChance: 0.15,
@@ -43,7 +53,19 @@ export const SIMULATION_CONFIG = {
   initialHealthDropCount: 0,
   maxHealthDropsOnMap: 2,
   healthDropRespawnSeconds: 18,
-  healthDropHpThresholdRatio: 0.75
+  healthDropHpThresholdRatio: 0.75,
+  bulwarkExplosionRadius: 3.8,
+  bulwarkExplosionDamage: 26,
+  bulwarkExplosionFuse: 0.85,
+  eliteExplosionRadius: 3.3,
+  eliteExplosionDamage: 22,
+  eliteExplosionFuse: 0.8,
+  boostPadPositions: [
+    [-8.5, -8.5],
+    [8.5, -8.5],
+    [-8.5, 8.5],
+    [8.5, 8.5]
+  ]
 } as const;
 
 export const SCORE_CONFIG = {

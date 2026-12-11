@@ -9,11 +9,13 @@ export interface AnimatedEntityMesh {
   coreMesh?: THREE.Mesh;
   leftLimb?: THREE.Object3D;
   rightLimb?: THREE.Object3D;
+  groundGlow?: THREE.Mesh;
 }
 
 export class CharacterMeshFactory {
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: MaterialBank;
+  private glowPlaneGeo?: THREE.BufferGeometry;
 
   public constructor(materials: MaterialBank) {
     this.materials = materials;
@@ -24,12 +26,28 @@ export class CharacterMeshFactory {
     return geo;
   }
 
-  // Lazy-cached shared geometries so thousands of spawns never allocate new GPU buffers
+  private addGroundGlow(
+    group: THREE.Group,
+    size: number,
+    mat: THREE.MeshBasicMaterial
+  ): THREE.Mesh {
+    if (!this.glowPlaneGeo) {
+      this.glowPlaneGeo = this.track(new THREE.PlaneGeometry(1, 1));
+    }
+    const mesh = new THREE.Mesh(this.glowPlaneGeo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = 0.03;
+    mesh.scale.set(size, size, 1);
+    group.add(mesh);
+    return mesh;
+  }
+
   private playerGeos?: {
     hood: THREE.BufferGeometry;
     visor: THREE.BufferGeometry;
     torso: THREE.BufferGeometry;
     core: THREE.BufferGeometry;
+    pauldron: THREE.BufferGeometry;
     coat: THREE.BufferGeometry;
     arm: THREE.BufferGeometry;
     leg: THREE.BufferGeometry;
@@ -60,6 +78,7 @@ export class CharacterMeshFactory {
     shield: THREE.BufferGeometry;
     pauldron: THREE.BufferGeometry;
     core: THREE.BufferGeometry;
+    vent: THREE.BufferGeometry;
   };
 
   private bossGeos?: {
@@ -78,9 +97,10 @@ export class CharacterMeshFactory {
     if (!this.playerGeos) {
       this.playerGeos = {
         hood: this.track(new THREE.ConeGeometry(0.32, 0.48, 6)),
-        visor: this.track(new THREE.BoxGeometry(0.36, 0.1, 0.24)),
+        visor: this.track(new THREE.BoxGeometry(0.38, 0.11, 0.25)),
         torso: this.track(new THREE.CylinderGeometry(0.28, 0.34, 0.72, 6)),
-        core: this.track(new THREE.OctahedronGeometry(0.14, 0)),
+        core: this.track(new THREE.OctahedronGeometry(0.16, 0)),
+        pauldron: this.track(new THREE.BoxGeometry(0.24, 0.14, 0.32)),
         coat: this.track(new THREE.CylinderGeometry(0.35, 0.48, 0.56, 6, 1, false)),
         arm: this.track(new THREE.BoxGeometry(0.16, 0.52, 0.18)),
         leg: this.track(new THREE.BoxGeometry(0.18, 0.56, 0.2)),
@@ -92,6 +112,8 @@ export class CharacterMeshFactory {
     const group = new THREE.Group();
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
+
+    const groundGlow = this.addGroundGlow(group, 2.3, this.materials.glowCyanMat);
 
     const addPart = (
       geo: THREE.BufferGeometry,
@@ -113,7 +135,6 @@ export class CharacterMeshFactory {
       return mesh;
     };
 
-    // Legs & cyan boot trim (pivot at y = 0)
     const leftLegPivot = new THREE.Group();
     leftLegPivot.position.set(-0.14, 0.56, 0);
     addPart(g.leg, this.materials.darkArmor, [0, -0.28, 0], undefined, leftLegPivot);
@@ -126,11 +147,13 @@ export class CharacterMeshFactory {
     addPart(g.bootTrim, this.materials.cyanEmissive, [0, -0.51, 0.02], undefined, rightLegPivot, false);
     group.add(rightLegPivot);
 
-    // Coat flare & charcoal torso
     addPart(g.coat, this.materials.charcoalArmor, [0, 0.72, 0]);
     addPart(g.torso, this.materials.charcoalArmor, [0, 1.15, 0]);
 
-    // Bright cyan chest energy core & shoulder trim (readable from isometric top-down)
+    // Angular cybernetic shoulder pauldrons & dorsal cyan thruster core
+    addPart(g.pauldron, this.materials.darkArmor, [-0.36, 1.44, 0], [0, 0, 0.18]);
+    addPart(g.pauldron, this.materials.darkArmor, [0.36, 1.44, 0], [0, 0, -0.18]);
+
     const coreMesh = addPart(
       g.core,
       this.materials.cyanEmissive,
@@ -139,13 +162,12 @@ export class CharacterMeshFactory {
       group,
       false
     );
-    addPart(g.bootTrim, this.materials.cyanEmissive, [0, 1.48, -0.02], undefined, group, false);
+    // Dorsal cyan thruster pack
+    addPart(g.bootTrim, this.materials.cyanEmissive, [0, 1.32, -0.26], undefined, group, false);
 
-    // Arms with cyan cuff accent
     addPart(g.arm, this.materials.darkArmor, [-0.39, 1.12, 0.05], [0.2, 0, 0.16]);
     addPart(g.arm, this.materials.darkArmor, [0.39, 1.12, 0.05], [-0.2, 0, -0.16]);
 
-    // Hooded head + cyan V-visor
     addPart(g.hood, this.materials.charcoalArmor, [0, 1.68, -0.02]);
     addPart(g.visor, this.materials.cyanEmissive, [0, 1.6, 0.21], [0.15, 0, 0], group, false);
 
@@ -155,7 +177,8 @@ export class CharacterMeshFactory {
       originalMaterials,
       coreMesh,
       leftLimb: leftLegPivot,
-      rightLimb: rightLegPivot
+      rightLimb: rightLegPivot,
+      groundGlow
     };
   }
 
@@ -184,6 +207,8 @@ export class CharacterMeshFactory {
     const group = new THREE.Group();
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
+
+    const groundGlow = this.addGroundGlow(group, 1.75, this.materials.glowMagentaMat);
 
     const body = new THREE.Mesh(g.body, this.materials.charcoalArmor);
     body.position.set(0, 0.46, 0);
@@ -219,7 +244,8 @@ export class CharacterMeshFactory {
       originalMaterials,
       coreMesh: eye,
       leftLimb: leftClaw,
-      rightLimb: rightClaw
+      rightLimb: rightClaw,
+      groundGlow
     };
   }
 
@@ -235,6 +261,8 @@ export class CharacterMeshFactory {
     const group = new THREE.Group();
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
+
+    const groundGlow = this.addGroundGlow(group, 1.65, this.materials.glowVioletMat);
 
     const hull = new THREE.Mesh(g.hull, this.materials.slateArmor);
     hull.position.set(0, 0.55, 0.05);
@@ -252,7 +280,7 @@ export class CharacterMeshFactory {
     core.position.set(0, 0.65, 0);
     group.add(core);
 
-    return { group, bodyMeshes, originalMaterials, coreMesh: core };
+    return { group, bodyMeshes, originalMaterials, coreMesh: core, groundGlow };
   }
 
   private createSentry(): AnimatedEntityMesh {
@@ -268,6 +296,8 @@ export class CharacterMeshFactory {
     const group = new THREE.Group();
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
+
+    const groundGlow = this.addGroundGlow(group, 2.0, this.materials.glowMagentaMat);
 
     const hull = new THREE.Mesh(g.hull, this.materials.darkArmor);
     hull.position.set(0, 0.95, 0);
@@ -295,12 +325,11 @@ export class CharacterMeshFactory {
     bodyMeshes.push(rightPod);
     originalMaterials.push(this.materials.charcoalArmor);
 
-    // Central emitter shifts to orange during wind-up telegraph
     const emitter = new THREE.Mesh(g.emitter, this.materials.magentaEmissive);
     emitter.position.set(0, 0.95, 0.42);
     group.add(emitter);
 
-    return { group, bodyMeshes, originalMaterials, coreMesh: emitter };
+    return { group, bodyMeshes, originalMaterials, coreMesh: emitter, groundGlow };
   }
 
   private createBulwark(): AnimatedEntityMesh {
@@ -309,13 +338,16 @@ export class CharacterMeshFactory {
         torso: this.track(new THREE.BoxGeometry(1.15, 1.35, 0.95)),
         shield: this.track(new THREE.BoxGeometry(1.38, 1.45, 0.24)),
         pauldron: this.track(new THREE.BoxGeometry(0.45, 0.55, 0.72)),
-        core: this.track(new THREE.OctahedronGeometry(0.24, 0))
+        core: this.track(new THREE.OctahedronGeometry(0.26, 0)),
+        vent: this.track(new THREE.CylinderGeometry(0.18, 0.22, 0.55, 6))
       };
     }
     const g = this.bulwarkGeos;
     const group = new THREE.Group();
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
+
+    const groundGlow = this.addGroundGlow(group, 2.9, this.materials.glowOrangeMat);
 
     const torso = new THREE.Mesh(g.torso, this.materials.charcoalArmor);
     torso.position.set(0, 0.92, 0);
@@ -339,11 +371,22 @@ export class CharacterMeshFactory {
     rightPauldron.position.set(0.74, 1.42, 0);
     group.add(rightPauldron);
 
-    const core = new THREE.Mesh(g.core, this.materials.violetEmissive);
-    core.position.set(0, 1.05, 0.7);
+    // Volatile dorsal reactor vents telegraph explosive death hazard
+    const leftVent = new THREE.Mesh(g.vent, this.materials.orangeEmissive);
+    leftVent.position.set(-0.36, 1.65, -0.32);
+    leftVent.rotation.x = -0.25;
+    group.add(leftVent);
+
+    const rightVent = new THREE.Mesh(g.vent, this.materials.orangeEmissive);
+    rightVent.position.set(0.36, 1.65, -0.32);
+    rightVent.rotation.x = -0.25;
+    group.add(rightVent);
+
+    const core = new THREE.Mesh(g.core, this.materials.orangeEmissive);
+    core.position.set(0, 1.05, 0.72);
     group.add(core);
 
-    return { group, bodyMeshes, originalMaterials, coreMesh: core };
+    return { group, bodyMeshes, originalMaterials, coreMesh: core, groundGlow };
   }
 
   public createReactorWarden(): AnimatedEntityMesh {
@@ -362,6 +405,8 @@ export class CharacterMeshFactory {
     const group = new THREE.Group();
     const bodyMeshes: THREE.Mesh[] = [];
     const originalMaterials: THREE.Material[] = [];
+
+    const groundGlow = this.addGroundGlow(group, 5.4, this.materials.glowOrangeMat);
 
     const addPart = (
       geo: THREE.BufferGeometry,
@@ -382,25 +427,19 @@ export class CharacterMeshFactory {
       return m;
     };
 
-    // Legs
     addPart(g.leg, this.materials.darkArmor, [-0.62, 0.68, 0]);
     addPart(g.leg, this.materials.darkArmor, [0.62, 0.68, 0]);
-
-    // Heavy torso & armored head
     addPart(g.torso, this.materials.charcoalArmor, [0, 2.25, 0]);
     addPart(g.head, this.materials.darkArmor, [0, 3.65, 0.1]);
 
-    // Broad shoulder pauldrons & twin angled dorsal exhaust stacks (Ref #7 silhouette)
     addPart(g.shoulder, this.materials.darkArmor, [-1.48, 2.95, 0]);
     addPart(g.shoulder, this.materials.darkArmor, [1.48, 2.95, 0]);
     addPart(g.stack, this.materials.orangeEmissive, [-1.25, 3.85, -0.35], [0, 0, 0.32], false);
     addPart(g.stack, this.materials.orangeEmissive, [1.25, 3.85, -0.35], [0, 0, -0.32], false);
 
-    // Massive arms
     const leftArm = addPart(g.arm, this.materials.charcoalArmor, [-1.65, 1.85, 0.15]);
     const rightArm = addPart(g.arm, this.materials.charcoalArmor, [1.65, 1.85, 0.15]);
 
-    // Blazing orange central reactor core
     const core = addPart(g.core, this.materials.orangeEmissive, [0, 2.32, 0.85], undefined, false);
 
     return {
@@ -409,13 +448,13 @@ export class CharacterMeshFactory {
       originalMaterials,
       coreMesh: core,
       leftLimb: leftArm,
-      rightLimb: rightArm
+      rightLimb: rightArm,
+      groundGlow
     };
   }
 
   public createXpCrystal(): THREE.Mesh {
     if (!this.xpCrystalGeo) {
-      // Faceted hexagonal crystal silhouette (Ref #8)
       const geo = new THREE.OctahedronGeometry(0.24, 0);
       geo.scale(0.85, 1.45, 0.85);
       this.xpCrystalGeo = this.track(geo);

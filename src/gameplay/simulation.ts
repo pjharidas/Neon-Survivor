@@ -12,6 +12,7 @@ import { GameStateMachine } from '../core/stateMachine';
 import type {
   ArenaPickup,
   ArenaPickupKind,
+  BoostPad,
   BossEntity,
   EnemyArchetype,
   EnemyEntity,
@@ -25,6 +26,7 @@ import type {
   SimEvent,
   UpgradeChoiceView,
   UpgradeId,
+  VolatileExplosion,
   WeaponId,
   WeaponLoadoutState,
   XpFragment
@@ -66,6 +68,8 @@ export class GameSimulation {
   public projectiles: ProjectileEntity[] = [];
   public xpFragments: XpFragment[] = [];
   public arenaPickups: ArenaPickup[] = [];
+  public volatileExplosions: VolatileExplosion[] = [];
+  public boostPads: BoostPad[] = [];
   public boss: BossEntity | null = null;
   public upgradeStacks: Partial<Record<UpgradeId, number>> = {};
   public pendingLevelUps = 0;
@@ -136,6 +140,15 @@ export class GameSimulation {
     this.projectiles = [];
     this.xpFragments = [];
     this.arenaPickups = [];
+    this.volatileExplosions = [];
+    this.boostPads = SIMULATION_CONFIG.boostPadPositions.map(([x, z]) => ({
+      id: this.nextEntityId++,
+      x,
+      z,
+      radius: PLAYER_CONFIG.boostPadRadius,
+      cooldownTimer: 0,
+      maxCooldown: PLAYER_CONFIG.boostPadCooldown
+    }));
     this.boss = null;
     this.bossDefeated = false;
     this.upgradeStacks = {};
@@ -187,6 +200,8 @@ export class GameSimulation {
       this.projectiles = [];
       this.xpFragments = [];
       this.arenaPickups = [];
+      this.volatileExplosions = [];
+      this.boostPads = [];
       this.boss = null;
       this.pendingChoices = [];
       this.pendingLevelUps = 0;
@@ -314,6 +329,8 @@ export class GameSimulation {
       return this.flushEvents();
     }
 
+    this.updateBoostPads(dt);
+    this.updateVolatileExplosions(dt);
     this.updateArenaPickups(dt);
 
     const xpResult = updateXpPickups(dt, this.player, this.xpFragments, this.events);
@@ -385,6 +402,8 @@ export class GameSimulation {
       showXpHint: this.player.level === 1 && this.elapsedSeconds < 24,
       dashCooldownRatio: 1 - Math.min(1, this.player.dashCooldownTimer / effectiveDashCd),
       dashReady: this.player.dashCooldownTimer <= 0,
+      momentumRatio: this.player.momentum,
+      boostActive: this.player.boostTimer > 0,
       emergencyShieldReady: this.player.emergencyShieldAvailable,
       activeWeapons,
       pendingChoices: [...this.pendingChoices],
@@ -482,6 +501,9 @@ export class GameSimulation {
     if (this.player.overdriveTimer > 0) {
       this.player.overdriveTimer = Math.max(0, this.player.overdriveTimer - dt);
     }
+    if (this.player.boostTimer > 0) {
+      this.player.boostTimer = Math.max(0, this.player.boostTimer - dt);
+    }
     if (this.player.comboTimer > 0) {
       this.player.comboTimer = Math.max(0, this.player.comboTimer - dt);
       if (this.player.comboTimer <= 0) {
@@ -522,6 +544,7 @@ export class GameSimulation {
       p.dashCooldownTimer = PLAYER_CONFIG.dashCooldown * p.dashCooldownMultiplier;
       p.dashDirX = len > 0.05 ? nx : p.facingX;
       p.dashDirZ = len > 0.05 ? nz : p.facingZ;
+      p.phaseDodgeUsedThisDash = false;
       this.events.push({ type: 'player_dash', x: p.x, z: p.z });
       this.events.push({
         type: 'dash_burst',
@@ -551,14 +574,161 @@ export class GameSimulation {
       p.dashTimer = Math.max(0, p.dashTimer - dt);
       p.vx = p.dashDirX * PLAYER_CONFIG.dashSpeed;
       p.vz = p.dashDirZ * PLAYER_CONFIG.dashSpeed;
+      this.checkPhaseDodge();
     } else {
-      p.vx = nx * p.speed;
-      p.vz = nz * p.speed;
+      if (len > 0.1) {
+        p.momentum = Math.min(1, p.momentum + PLAYER_CONFIG.momentumBuildRate * dt);
+      } else {
+        p.momentum = Math.max(0, p.momentum - PLAYER_CONFIG.momentumDecayRate * dt);
+      }
+      if (p.hitFlashTimer > 0) {
+        p.momentum = 0;
+      }
+      const momentumMult = 1 + p.momentum * PLAYER_CONFIG.momentumMaxSpeedBonus;
+      const boostMult = p.boostTimer > 0 ? PLAYER_CONFIG.boostPadSpeedMultiplier : 1;
+      const effectiveSpeed = p.speed * momentumMult * boostMult;
+      p.vx = nx * effectiveSpeed;
+      p.vz = nz * effectiveSpeed;
     }
 
     const limit = ARENA_CONFIG.playableHalfExtent;
     p.x = Math.max(-limit, Math.min(limit, p.x + p.vx * dt));
     p.z = Math.max(-limit, Math.min(limit, p.z + p.vz * dt));
+  }
+
+  private updateBoostPads(dt: number): void {
+    for (const pad of this.boostPads) {
+      if (pad.cooldownTimer > 0) {
+        pad.cooldownTimer = Math.max(0, pad.cooldownTimer - dt);
+        continue;
+      }
+      const dist = Math.hypot(this.player.x - pad.x, this.player.z - pad.z);
+      if (dist <= pad.radius) {
+        pad.cooldownTimer = pad.maxCooldown;
+        this.player.boostTimer = PLAYER_CONFIG.boostPadDuration;
+        this.player.momentum = 1;
+        this.events.push({ type: 'boost_pad_trigger', x: pad.x, z: pad.z });
+        this.setAlertBanner('TURBO PAD // +65% SPEED SURGE');
+        triggerRadialBlast(pad.x, pad.z, 2.4, 8, 3.6, {
+          player: this.player,
+          enemies: this.enemies,
+          boss: this.boss,
+          events: this.events,
+          rng: this.rng,
+          onEnemyKilled: (enemy) => this.handleEnemyKilled(enemy),
+          onBossDefeated: () => this.handleBossDefeated()
+        });
+      }
+    }
+  }
+
+  private checkPhaseDodge(): void {
+    const p = this.player;
+    if (p.phaseDodgeUsedThisDash) return;
+
+    let dodged = false;
+    for (const proj of this.projectiles) {
+      if (proj.fromPlayer) continue;
+      if (Math.hypot(proj.x - p.x, proj.z - p.z) <= PLAYER_CONFIG.phaseDodgeTriggerRadius) {
+        dodged = true;
+        break;
+      }
+    }
+
+    if (!dodged) {
+      for (const exp of this.volatileExplosions) {
+        if (
+          exp.fuseTimer <= 0.45 &&
+          Math.hypot(exp.x - p.x, exp.z - p.z) <= exp.radius + 0.6
+        ) {
+          dodged = true;
+          break;
+        }
+      }
+    }
+
+    if (dodged) {
+      p.phaseDodgeUsedThisDash = true;
+      p.dashCooldownTimer *= 0.5;
+      p.shield = Math.min(p.maxShield, p.shield + PLAYER_CONFIG.phaseDodgeShieldRefund);
+      p.overdriveTimer = Math.max(p.overdriveTimer, PLAYER_CONFIG.phaseDodgeOverdriveBonus);
+      this.events.push({ type: 'phase_dodge', x: p.x, z: p.z });
+      this.setAlertBanner('PHASE DODGE! // SHIELD + OVERDRIVE');
+    }
+  }
+
+  private updateVolatileExplosions(dt: number): void {
+    for (let i = this.volatileExplosions.length - 1; i >= 0; i--) {
+      const exp = this.volatileExplosions[i];
+      if (!exp) continue;
+      exp.fuseTimer -= dt;
+      if (exp.fuseTimer > 0) continue;
+
+      this.volatileExplosions.splice(i, 1);
+      this.events.push({
+        type: 'volatile_explode',
+        x: exp.x,
+        z: exp.z,
+        radius: exp.radius,
+        isElite: exp.isElite
+      });
+
+      const distToPlayer = Math.hypot(this.player.x - exp.x, this.player.z - exp.z);
+      if (distToPlayer <= exp.radius + PLAYER_CONFIG.hitRadius * 0.5) {
+        const prevHp = this.player.hp;
+        const prevShield = this.player.shield;
+        if (this.player.dashTimer <= 0 && this.player.invulnerableTimer <= 0) {
+          const reduced = Math.max(1, Math.round(exp.damage * (1 - this.player.damageReduction)));
+          this.player.shieldDelayTimer = this.player.shieldRechargeDelay;
+          let rem = reduced;
+          if (this.player.shield > 0) {
+            const absorbed = Math.min(this.player.shield, rem);
+            this.player.shield -= absorbed;
+            rem -= absorbed;
+            if (this.player.shield === 0) {
+              this.events.push({ type: 'shield_break', x: this.player.x, z: this.player.z });
+            }
+          }
+          if (rem > 0) {
+            const nextHp = this.player.hp - rem;
+            if (nextHp <= 0 && this.player.emergencyShieldAvailable && !this.player.emergencyShieldUsed) {
+              this.player.emergencyShieldAvailable = false;
+              this.player.emergencyShieldUsed = true;
+              this.player.hp = Math.min(this.player.maxHp, 40);
+              this.player.invulnerableTimer = 1.5;
+              this.events.push({ type: 'emergency_shield', x: this.player.x, z: this.player.z });
+              this.fireEmergencyShieldBlast();
+            } else {
+              this.player.hp = Math.max(0, nextHp);
+              this.player.invulnerableTimer = PLAYER_CONFIG.hitInvulnerabilityDuration;
+              this.player.hitFlashTimer = 0.2;
+              this.events.push({ type: 'player_hit', x: this.player.x, z: this.player.z });
+            }
+          }
+          if (this.player.hp < prevHp || this.player.shield < prevShield) {
+            this.events.push({
+              type: 'damage_number',
+              x: this.player.x,
+              z: this.player.z,
+              amount: reduced,
+              isCrit: false,
+              isPlayer: true
+            });
+          }
+        }
+      }
+
+      // Chain-reaction blast damages & knocks back nearby enemies
+      triggerRadialBlast(exp.x, exp.z, exp.radius, 30, 4.5, {
+        player: this.player,
+        enemies: this.enemies,
+        boss: this.boss,
+        events: this.events,
+        rng: this.rng,
+        onEnemyKilled: (enemy) => this.handleEnemyKilled(enemy),
+        onBossDefeated: () => this.handleBossDefeated()
+      });
+    }
   }
 
   private updateArenaPickups(dt: number): void {
@@ -705,6 +875,36 @@ export class GameSimulation {
       isElite: enemy.isElite
     });
 
+    if (enemy.archetype === 'bulwark' || enemy.isElite) {
+      const isBulwark = enemy.archetype === 'bulwark';
+      const radius = isBulwark
+        ? SIMULATION_CONFIG.bulwarkExplosionRadius
+        : SIMULATION_CONFIG.eliteExplosionRadius;
+      const damage = isBulwark
+        ? SIMULATION_CONFIG.bulwarkExplosionDamage
+        : SIMULATION_CONFIG.eliteExplosionDamage;
+      const fuse = isBulwark
+        ? SIMULATION_CONFIG.bulwarkExplosionFuse
+        : SIMULATION_CONFIG.eliteExplosionFuse;
+      this.volatileExplosions.push({
+        id: this.nextEntityId++,
+        x: enemy.x,
+        z: enemy.z,
+        radius,
+        damage,
+        fuseTimer: fuse,
+        maxFuseTimer: fuse,
+        isElite: enemy.isElite
+      });
+      this.events.push({
+        type: 'volatile_armed',
+        x: enemy.x,
+        z: enemy.z,
+        radius,
+        isElite: enemy.isElite
+      });
+    }
+
     if (enemy.isElite) {
       for (let i = 0; i < 3; i++) {
         spawnXpFragment(
@@ -806,6 +1006,9 @@ export class GameSimulation {
       dashCooldownMultiplier: 1.0,
       dashDirX: 0,
       dashDirZ: -1,
+      momentum: 0,
+      boostTimer: 0,
+      phaseDodgeUsedThisDash: false,
       invulnerableTimer: 0,
       hitFlashTimer: 0,
       overdriveTimer: 0,

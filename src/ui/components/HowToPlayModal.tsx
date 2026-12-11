@@ -19,29 +19,30 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
           HOW TO PLAY
         </h2>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14, color: '#D6E4FA', lineHeight: 1.45 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9, fontSize: 13.5, color: '#D6E4FA', lineHeight: 1.42 }}>
           <div>
-            <strong style={{ color: 'var(--cyan)' }}>MOVE & DASH:</strong> Drag the left joystick
-            (or WASD) and tap DASH (Space) for an invulnerable shockwave burst.
+            <strong style={{ color: 'var(--cyan)' }}>MOMENTUM & TURBO PADS:</strong> Continuous
+            movement ramps up Sprint speed (+18%). Cross diagonal glowing Turbo Pads for a +65%
+            speed surge!
           </div>
           <div>
-            <strong style={{ color: 'var(--xp-teal)' }}>CYAN XP & UPGRADES:</strong> Collect cyan
-            XP crystals from defeated bots to fill your XP bar, level up, and unlock powerful new
-            weapons & overcharges.
+            <strong style={{ color: 'var(--xp-teal)' }}>PHASE DODGE:</strong> Dash (Space / DASH)
+            through enemy bullets or critical blasts to trigger Phase Dodge — refunding Dash
+            cooldown, +8 Shield & Overdrive!
           </div>
           <div>
-            <strong style={{ color: '#34F59A' }}>SCATTERED HEALTH PODS:</strong> Grab glowing
-            green Health Pods around the arena (+25 HP & +5 Max HP) before enemy bullets shoot and
-            destroy them!
+            <strong style={{ color: '#FF6B1A' }}>VOLATILE BIG BOTS:</strong> Bulwarks and Elites
+            detonate shortly after death. Clear the red danger ring before it blows or it will
+            damage you!
           </div>
           <div>
-            <strong style={{ color: '#A5B4FC' }}>AEGIS SHIELD & OVERDRIVE:</strong> Your Energy
-            Shield automatically recharges over time when out of fire. Reach 15-kill streaks to
-            trigger Overdrive (+35% fire rate).
+            <strong style={{ color: '#34F59A' }}>HEALTH PODS & SHIELD:</strong> Green Health Pods
+            deploy when HP drops below 75% — grab them before enemy bullets destroy them. Aegis
+            Shield recharges out of fire.
           </div>
           <div>
-            <strong style={{ color: 'var(--orange)' }}>REACTOR WARDEN:</strong> Survive until
-            07:00, dodge orange/red floor telegraphs, and defeat the boss to win.
+            <strong style={{ color: 'var(--magenta)' }}>XP & REACTOR WARDEN:</strong> Collect cyan
+            XP to unlock weapons & upgrades, then defeat Reactor Warden at 07:00.
           </div>
         </div>
 

@@ -213,4 +213,58 @@ describe('Combat, Shield Recharge, Health Drops & Weapons', () => {
     expect(sim.arenaPickups.some((p) => p.id === targetDrop.id)).toBe(false);
     expect(evs.some((e) => e.type === 'pickup_destroyed')).toBe(true);
   });
+
+  it('arms volatile explosion on Bulwark/Elite death that damages the player inside blast radius', () => {
+    const sim = new GameSimulation(createDefaultPersistentData(), {
+      rng: new SeededRng(380)
+    });
+    sim.startNewRun(380);
+    sim.enemies = [];
+
+    sim.enemies.push({
+      id: 777,
+      archetype: 'bulwark',
+      isElite: false,
+      x: sim.player.x + 2.2,
+      z: sim.player.z,
+      vx: 0,
+      vz: 0,
+      knockbackX: 0,
+      knockbackZ: 0,
+      facingAngle: 0,
+      hp: 5,
+      maxHp: 5,
+      speed: 0,
+      contactDamage: 0,
+      hitRadius: 0.95,
+      xpReward: 16,
+      scoreReward: 75,
+      damageScale: 1,
+      hitFlashTimer: 0,
+      spawnFlashTimer: 0,
+      phaseOffset: 0,
+      attackCooldownTimer: 0,
+      windupTimer: 0,
+      aimDirX: 0,
+      aimDirZ: 1,
+      orbitHitCooldownTimer: 0
+    });
+
+    // Kill Bulwark via Nova Burst -> arms VolatileExplosion
+    sim.weapons.novaBurst.unlocked = true;
+    sim.weapons.novaBurst.cooldownTimer = 0;
+    const armEvents = sim.step(0.02, { moveX: 0, moveZ: 0, dashPressed: false });
+    expect(armEvents.some((e) => e.type === 'volatile_armed')).toBe(true);
+    expect(sim.volatileExplosions.length).toBe(1);
+
+    // Step past 0.85s fuse while standing inside radius -> takes 26 dmg (15 shield + 11 HP)
+    let exploded = false;
+    for (let i = 0; i < 25; i++) {
+      const evs = sim.step(0.04, { moveX: 0, moveZ: 0, dashPressed: false });
+      if (evs.some((e) => e.type === 'volatile_explode')) exploded = true;
+    }
+    expect(exploded).toBe(true);
+    expect(sim.player.shield).toBe(0);
+    expect(sim.player.hp).toBe(89);
+  });
 });

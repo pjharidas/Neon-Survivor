@@ -21,3 +21,8 @@
 - **Low-HP Health Drops:** Stopped spawning health pods at full HP; scattered Health Pods now deploy only when player HP drops `<= 75%` (capped at `2` active on map with `18s` respawn cooldown).
 - **Git Author Fix:** Configured local repo-only `user.name` / `user.email` to `Prathmesh Haridas <87001747+pjharidas@users.noreply.github.com>` and rebased commit authorship across `main`.
 
+## 2026-12-11 — Movement Mechanics, Volatile Big-Enemy Explosions, Graphics & Clear HUD Upgrade
+- **Movement Mechanics:** Added **Momentum Sprint** (`+18%` top speed ramp during sustained movement), 4 diagonal interactive **Turbo Boost Pads** (`+65%` speed surge + radial knockback), and **Phase Dodge** (dashing near enemy bullets or critical volatile blasts refunds 50% Dash cooldown, +8 Shield, and +1.2s Overdrive).
+- **Volatile Big-Enemy Explosions:** Bulwark (`3.8u` radius, `26` dmg, `0.85s` fuse) and Elite (`3.3u` radius, `22` dmg, `0.8s` fuse) deaths now arm glowing danger-ring fuse bombs that damage the player if still inside on detonation and chain-blast nearby enemies.
+- **Graphics & Clear HUD:** Generated procedural `CanvasTexture` beveled floor tiles & additive neon ground glow pools under entities, added diagonal conduit lanes, Boost Pad meshes, drifting dust motes, Bulwark volatile vents, Survivor pauldrons/thruster, and replaced the ambiguous top-left bars with 3 explicitly labeled, high-contrast meters (`HP`, `SHIELD`, `LVL x XP`) plus a `SPRINT`/`TURBO` indicator below Dash.
+

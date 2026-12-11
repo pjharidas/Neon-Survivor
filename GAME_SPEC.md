@@ -18,6 +18,10 @@
 - **Base Damage Multiplier:** 1.0 | **Crit Chance:** 15% (`1.75×` damage)
 - **Pickup / Magnet Radius:** 2.0 u
 - **Dash:** 1.5 s cooldown, 0.2 s duration, 16.5 u/s burst speed, invulnerable + radial kinetic shockwave
+- **Momentum Sprint:** Continuous movement builds up to `+18%` top speed (`2.5s` ramp; resets on HP damage)
+- **Turbo Boost Pads:** 4 diagonal arena pads granting `+65%` speed surge for `0.95s` (`4.0s` cooldown)
+- **Phase Dodge:** Dashing within `1.9u` of a hostile bullet or critical volatile blast refunds `50%` Dash cooldown, restores `+8` Shield, and grants `+1.2s` Overdrive
+- **Volatile Big-Enemy Explosions:** **Bulwarks** (`3.8u` radius, `26` dmg, `0.85s` fuse) and **Elites** (`3.3u` radius, `22` dmg, `0.8s` fuse) detonate after death, damaging the player if still inside the danger ring and blasting nearby enemies
 - **Hit Invulnerability:** 0.45 s after taking damage
 - **Starting Weapon:** Pulse Bolt (Level 1)
 - **Conditional Health Pods & Elites:** **Health Pods** (`+25 HP` & `+5 Max HP`) deploy across the arena only when HP drops `<= 75%` (max 2 on map, 18s respawn cooldown); **hostile enemy/boss bullets destroy scattered drops on impact**. Kill streaks trigger **Overdrive** (`+35%` fire rate every 20 kills), and **Elites** spawn every 18 kills dropping XP + Magnet/Overdrive pickups.
